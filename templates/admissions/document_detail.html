@@ -15,6 +15,7 @@
       <dt>来源地址</dt><dd><a href="{{ document.url }}" target="_blank" rel="noreferrer">{{ document.url }}</a></dd>
       <dt>本地路径</dt><dd class="mono">{{ document.storage_path|default:"-" }}</dd>
       <dt>内容类型</dt><dd>{{ document.content_type|default:"-" }}</dd>
+      <dt>文件大小</dt><dd>{{ preview.file_size|default:"-" }} bytes</dd>
       <dt>SHA256</dt><dd class="mono">{{ document.sha256|default:"-" }}</dd>
       <dt>采集时间</dt><dd>{{ document.fetched_at|date:"Y-m-d H:i:s"|default:"-" }}</dd>
     </dl>
@@ -59,11 +60,17 @@
   {% if preview.kind == "missing" %}
     <p class="notice">本地原文文件不存在。</p>
   {% elif preview.kind == "html" %}
+    <iframe class="raw-frame" src="{% url 'document_raw' document.id %}" sandbox=""></iframe>
     <div class="preview-tabs">
       <h3>正文文本</h3>
       <pre>{{ preview.text }}</pre>
-      <h3>HTML 片段</h3>
-      <pre>{{ preview.raw }}</pre>
+      <details>
+        <summary>HTML 源码</summary>
+        {% if preview.raw_truncated %}
+          <p class="notice">HTML 源码较大，当前页面只显示前 {{ preview.raw|length }} 字符。</p>
+        {% endif %}
+        <pre>{{ preview.raw }}</pre>
+      </details>
     </div>
   {% else %}
     <pre>{{ preview.text|default:"暂无可预览文本" }}</pre>

@@ -1,9 +1,10 @@
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, render
 
-from .services.document_utils import document_preview
+from .services.document_utils import document_preview, document_storage_path
 from .models import (
     AdmissionUnit,
     CharterCoverage,
@@ -74,6 +75,18 @@ def document_detail(request, document_id):
         "admissions/document_detail.html",
         {"document": document, "preview": document_preview(document), "charters": charters},
     )
+
+
+@login_required
+def document_raw(request, document_id):
+    document = get_object_or_404(SourceDocument, id=document_id)
+    path = document_storage_path(document)
+    if not path or not path.exists():
+        raise Http404("原始文件不存在")
+    content_type = document.content_type or "application/octet-stream"
+    response = FileResponse(path.open("rb"), content_type=content_type)
+    response["X-Frame-Options"] = "SAMEORIGIN"
+    return response
 
 
 @login_required

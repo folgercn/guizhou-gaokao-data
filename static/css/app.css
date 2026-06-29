@@ -198,6 +198,20 @@ pre {
   margin: 18px 0 8px;
 }
 
+.raw-frame {
+  background: #ffffff;
+  border: 1px solid #d8dee8;
+  border-radius: 8px;
+  height: 640px;
+  width: 100%;
+}
+
+summary {
+  cursor: pointer;
+  font-weight: 700;
+  margin: 16px 0 8px;
+}
+
 .notice {
   background: #fff7ed;
   border: 1px solid #fed7aa;

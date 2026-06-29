@@ -1,9 +1,11 @@
 from unittest.mock import Mock, patch
 
+from django.conf import settings
 from django.test import TestCase
 
 from admissions.models import CrawlRun, Source, SourceDocument
 from admissions.services import collect_source, seed_sources
+from admissions.services.document_utils import document_preview
 
 
 class SourceSeedTests(TestCase):
@@ -39,3 +41,22 @@ class CollectorTests(TestCase):
         self.assertEqual(SourceDocument.objects.count(), 1)
         self.assertEqual(first_run.documents_created, 1)
         self.assertEqual(second_run.documents_created, 0)
+
+    def test_document_preview_does_not_truncate_normal_charter_html(self):
+        source = Source.objects.create(title="测试源", source_type=Source.SourceType.CHARTER, url="https://example.test")
+        path = settings.DATA_DIR / "raw" / "tests" / "long.html"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tail = "（二）民族预科生预科期间学费：历史类（专项类）</span>"
+        path.write_text("<html><body>" + "招生章程" * 5000 + tail + "</body></html>", encoding="utf-8")
+        document = SourceDocument.objects.create(
+            source=source,
+            title="长章程",
+            url="https://example.test/long",
+            content_type="text/html",
+            storage_path="raw/tests/long.html",
+        )
+
+        preview = document_preview(document)
+
+        self.assertIn(tail, preview["raw"])
+        self.assertFalse(preview["raw_truncated"])

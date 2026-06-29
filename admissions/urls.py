@@ -8,6 +8,7 @@ urlpatterns = [
     path("colleges/", views.college_list, name="college_list"),
     path("documents/", views.document_list, name="document_list"),
     path("documents/<int:document_id>/", views.document_detail, name="document_detail"),
+    path("documents/<int:document_id>/raw/", views.document_raw, name="document_raw"),
     path("charters/", views.charter_list, name="charter_list"),
     path("logs/", views.crawl_logs, name="crawl_logs"),
 ]

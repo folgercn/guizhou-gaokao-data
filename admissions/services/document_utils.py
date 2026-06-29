@@ -24,18 +24,39 @@ def document_title(source, content, content_type):
     return title or source.title
 
 
-def document_preview(document, max_chars=12000):
-    path = _safe_storage_path(document.storage_path)
+def document_preview(document, max_chars=300000):
+    path = document_storage_path(document)
     if not path or not path.exists():
         return {"kind": "missing", "text": "", "path": str(path) if path else ""}
+    file_size = path.stat().st_size
     content_type = document.content_type.lower()
     if "pdf" in content_type or path.suffix.lower() == ".pdf":
-        return _pdf_preview(path, max_chars)
+        preview = _pdf_preview(path, max_chars)
+        preview["file_size"] = file_size
+        return preview
     if "html" in content_type or path.suffix.lower() in {".html", ".htm"}:
         raw = path.read_bytes()
-        return {"kind": "html", "text": _html_text(raw, max_chars), "raw": raw[:max_chars].decode("utf-8", errors="replace"), "path": str(path)}
+        raw_text = raw.decode("utf-8", errors="replace")
+        return {
+            "kind": "html",
+            "text": _html_text(raw, max_chars),
+            "raw": raw_text[:max_chars],
+            "raw_truncated": len(raw_text) > max_chars,
+            "file_size": file_size,
+            "path": str(path),
+        }
     raw = path.read_bytes()
-    return {"kind": "text", "text": raw[:max_chars].decode("utf-8", errors="replace"), "path": str(path)}
+    return {
+        "kind": "text",
+        "text": raw[:max_chars].decode("utf-8", errors="replace"),
+        "text_truncated": len(raw) > max_chars,
+        "file_size": file_size,
+        "path": str(path),
+    }
+
+
+def document_storage_path(document):
+    return _safe_storage_path(document.storage_path)
 
 
 def _safe_storage_path(storage_path):

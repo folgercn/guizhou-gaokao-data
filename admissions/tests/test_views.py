@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.conf import settings
 from django.test import TestCase
 from django.urls import reverse
 
@@ -48,6 +49,7 @@ class DashboardViewTests(TestCase):
         colleges = self.client.get(reverse("college_list"), {"q": "测试大学"})
         documents = self.client.get(reverse("document_list"), {"q": "测试大学"})
         detail = self.client.get(reverse("document_detail", args=[document.id]))
+        raw = self.client.get(reverse("document_raw", args=[document.id]))
         charters = self.client.get(reverse("charter_list"), {"q": "测试大学"})
 
         self.assertContains(sources, "阳光高考招生章程")
@@ -55,4 +57,25 @@ class DashboardViewTests(TestCase):
         self.assertContains(documents, "测试大学招生章程")
         self.assertContains(detail, "结构化摘要")
         self.assertContains(detail, "本地原文文件不存在")
+        self.assertEqual(raw.status_code, 404)
         self.assertContains(charters, "查看原文")
+
+    def test_document_raw_serves_saved_file(self):
+        user = get_user_model().objects.create_user(username="reader", password="secret")
+        self.client.force_login(user)
+        source = Source.objects.create(title="阳光高考招生章程", source_type=Source.SourceType.CHARTER, url="https://example.test")
+        path = settings.DATA_DIR / "raw" / "tests" / "view.html"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("<html><body>完整章程</body></html>", encoding="utf-8")
+        document = SourceDocument.objects.create(
+            source=source,
+            title="测试原文",
+            url="https://example.test/raw",
+            content_type="text/html",
+            storage_path="raw/tests/view.html",
+        )
+
+        response = self.client.get(reverse("document_raw", args=[document.id]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["X-Frame-Options"], "SAMEORIGIN")
