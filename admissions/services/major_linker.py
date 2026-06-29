@@ -130,6 +130,11 @@ def _catalog_level_for_unit_major(unit_major):
         return Major.EducationLevel.VOCATIONAL_COLLEGE
     if re.match(r"^[456789]", study_years):
         return Major.EducationLevel.UNDERGRADUATE
+    college_level = str(unit_major.unit.college.education_level or "")
+    if "专科" in college_level or "高职" in college_level:
+        return Major.EducationLevel.VOCATIONAL_COLLEGE
+    if "本科" in college_level:
+        return Major.EducationLevel.UNDERGRADUATE
     return ""
 
 

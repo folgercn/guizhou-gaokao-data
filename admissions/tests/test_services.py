@@ -1513,6 +1513,25 @@ class MajorLinkerTests(TestCase):
         self.assertEqual(undergraduate_row.major, undergraduate)
         self.assertEqual(vocational_row.major, vocational)
 
+    def test_link_admission_majors_uses_college_level_when_batch_and_study_year_are_ambiguous(self):
+        undergraduate = Major.objects.create(code="080703", name="通信工程", education_level=Major.EducationLevel.UNDERGRADUATE)
+        vocational = Major.objects.create(code="510215", name="动漫制作技术", education_level=Major.EducationLevel.VOCATIONAL_COLLEGE)
+        undergraduate_college = College.objects.create(name="测试本科大学", education_level="本科")
+        vocational_college = College.objects.create(name="测试职业学院", education_level="高职(专科)")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="普通类")
+        undergraduate_unit = AdmissionUnit.objects.create(batch=batch, college=undergraduate_college, group_code="0001")
+        vocational_unit = AdmissionUnit.objects.create(batch=batch, college=vocational_college, group_code="0002")
+        undergraduate_row = AdmissionUnitMajor.objects.create(unit=undergraduate_unit, major_code="101", major_name="通信工程", study_years="1")
+        vocational_row = AdmissionUnitMajor.objects.create(unit=vocational_unit, major_code="102", major_name="动漫制作技术", study_years="")
+
+        result = link_admission_majors_to_catalog()
+
+        undergraduate_row.refresh_from_db()
+        vocational_row.refresh_from_db()
+        self.assertEqual(result["linked"], 2)
+        self.assertEqual(undergraduate_row.major, undergraduate)
+        self.assertEqual(vocational_row.major, vocational)
+
     def test_link_admission_majors_strips_ocr_subject_suffix_by_level(self):
         undergraduate = Major.objects.create(code="100201K", name="临床医学", education_level=Major.EducationLevel.UNDERGRADUATE)
         vocational = Major.objects.create(code="520101K", name="临床医学", education_level=Major.EducationLevel.VOCATIONAL_COLLEGE)
