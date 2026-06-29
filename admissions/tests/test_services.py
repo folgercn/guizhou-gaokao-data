@@ -7,11 +7,12 @@ from zipfile import ZipFile
 from django.conf import settings
 from django.test import TestCase
 
-from admissions.models import AdmissionBatch, AdmissionResult, AdmissionUnit, AdmissionUnitMajor, CharterCoverage, CharterFact, College, CollegeMajorMetric, CollegeRank, CollegeVerificationEvidence, CrawlRun, Major, MajorCategory, ScoreSegment, Source, SourceDocument
+from admissions.models import AdmissionBatch, AdmissionResult, AdmissionUnit, AdmissionUnitMajor, CharterCoverage, CharterFact, College, CollegeMajorMetric, CollegeRank, CollegeVerificationEvidence, CrawlRun, EnrollmentPlan, Major, MajorCategory, ScoreSegment, Source, SourceDocument
 from admissions.services import collect_source, seed_sources
 from admissions.services.admission_plan_text import extract_admission_plan_text
 from admissions.services.admission_plan_parser import ocr_tsv_column_lines, parse_admission_plan_document, parse_plan_lines, save_plan_rows
 from admissions.services.admission_result_parser import parse_result_lines, save_admission_result_rows
+from admissions.services.batch_normalizer import normalize_admission_batches, normalize_batch_name
 from admissions.services.college_audit import audit_college_verification, normalized_evidence_conflicts
 from admissions.services.chsi_college import collect_chsi_college_evidence, parse_chsi_college_list, save_chsi_college_evidence
 from admissions.services.chsi_college_appraisal import parse_college_appraisal_rows, sync_chsi_college_appraisals
@@ -78,6 +79,48 @@ class UnlinkedMajorAuditTests(TestCase):
         for name, expected in cases.items():
             with self.subTest(name=name):
                 self.assertEqual(classify_unlinked_major_name(name), expected)
+
+
+class BatchNormalizerTests(TestCase):
+    def test_normalize_batch_name(self):
+        cases = {
+            "本科提前批CBE": "本科提前批C段",
+            "高职〈专科、)提前批": "高职（专科）提前批",
+            "2026年学费标准以上级主管部门批高职（专科）": "高职(专科)批",
+            "本科批普通类〈非定向)计划最低": "本科批",
+            "普通类": "普通类",
+        }
+        for raw, expected in cases.items():
+            with self.subTest(raw=raw):
+                self.assertEqual(normalize_batch_name(raw), expected)
+
+    def test_normalize_admission_batches_merges_when_no_unit_conflict(self):
+        college = College.objects.create(name="测试大学")
+        target = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="本科提前批C段")
+        dirty = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="本科提前批CBE")
+        unit = AdmissionUnit.objects.create(batch=dirty, college=college, group_code="0001")
+        plan = EnrollmentPlan.objects.create(year=2026, batch=dirty, unit=unit, plan_count=1)
+
+        result = normalize_admission_batches(year=2026, dry_run=False)
+
+        unit.refresh_from_db()
+        plan.refresh_from_db()
+        self.assertEqual(result["merged"], 1)
+        self.assertEqual(unit.batch, target)
+        self.assertEqual(plan.batch, target)
+        self.assertFalse(AdmissionBatch.objects.filter(id=dirty.id).exists())
+
+    def test_normalize_admission_batches_skips_unit_conflict(self):
+        college = College.objects.create(name="测试大学")
+        target = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="本科批")
+        dirty = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="本科批BBR")
+        AdmissionUnit.objects.create(batch=target, college=college, group_code="0001")
+        AdmissionUnit.objects.create(batch=dirty, college=college, group_code="0001")
+
+        result = normalize_admission_batches(year=2026, dry_run=False)
+
+        self.assertEqual(result["skipped"], 1)
+        self.assertTrue(AdmissionBatch.objects.filter(id=dirty.id).exists())
 
 
 class CollectorTests(TestCase):
