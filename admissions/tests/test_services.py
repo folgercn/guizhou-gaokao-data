@@ -25,6 +25,7 @@ from admissions.services.data_quality import build_data_quality_report, format_d
 from admissions.services.document_utils import document_preview
 from admissions.services.moe_college import parse_moe_college_rows, save_moe_college_evidence
 from admissions.services.major_linker import _normalize_major_name, link_admission_majors_to_catalog
+from admissions.services.ocr_noise_audit import ocr_noise_reasons
 from admissions.services.score_segment_parser import extract_score_segment_rows, parse_score_segment_document
 from admissions.services.undergraduate_major_catalog import parse_undergraduate_major_catalog_text, save_major_catalog_rows
 from admissions.services.unlinked_major_audit import classify_unlinked_major_name
@@ -143,6 +144,14 @@ class BatchNormalizerTests(TestCase):
         self.assertEqual(plan.batch, target)
         self.assertEqual(plan.unit, target_unit)
         self.assertFalse(AdmissionUnit.objects.filter(id=dirty_unit.id).exists())
+
+
+class OcrNoiseAuditTests(TestCase):
+    def test_ocr_noise_reasons(self):
+        self.assertIn("latin_run", ocr_noise_reasons("ABERweep金融职业(广西"))
+        self.assertIn("field_leak", ocr_noise_reasons("传播学学地点校区]"))
+        self.assertIn("unbalanced_bracket", ocr_noise_reasons("国际新闻与传播CEH:杭州钱塘校区]"))
+        self.assertEqual(ocr_noise_reasons("计算机科学与技术"), [])
 
 
 class CollectorTests(TestCase):
