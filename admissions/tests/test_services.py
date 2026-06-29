@@ -448,10 +448,26 @@ class CollegeVerificationTests(TestCase):
 
     def test_college_audit_ignores_format_differences_and_flags_real_conflicts(self):
         same = College.objects.create(name="格式大学")
+        authority_same = College.objects.create(name="主管部门格式大学")
+        unknown_level = College.objects.create(name="未知层次大学")
         real = College.objects.create(name="冲突大学")
         for value in ["高职(专科)", "专科"]:
             CollegeVerificationEvidence.objects.create(
                 college=same,
+                field_name=CollegeVerificationEvidence.FieldName.EDUCATION_LEVEL,
+                field_value=value,
+                source_kind=CollegeVerificationEvidence.SourceKind.CHSI_COLLEGE,
+            )
+        for value in ["国家民委", "国家民族事务委员会"]:
+            CollegeVerificationEvidence.objects.create(
+                college=authority_same,
+                field_name=CollegeVerificationEvidence.FieldName.AUTHORITY,
+                field_value=value,
+                source_kind=CollegeVerificationEvidence.SourceKind.CHSI_COLLEGE,
+            )
+        for value in ["未知", "本科"]:
+            CollegeVerificationEvidence.objects.create(
+                college=unknown_level,
                 field_name=CollegeVerificationEvidence.FieldName.EDUCATION_LEVEL,
                 field_value=value,
                 source_kind=CollegeVerificationEvidence.SourceKind.CHSI_COLLEGE,
@@ -469,9 +485,11 @@ class CollegeVerificationTests(TestCase):
         same.refresh_from_db()
         real.refresh_from_db()
         self.assertEqual(normalized_evidence_conflicts(same), [])
+        self.assertEqual(normalized_evidence_conflicts(authority_same), [])
+        self.assertEqual(normalized_evidence_conflicts(unknown_level), [])
         self.assertEqual(same.verification_status, "pending")
         self.assertEqual(real.verification_status, "needs_review")
-        self.assertEqual(result["processed"], 2)
+        self.assertEqual(result["processed"], 4)
         self.assertEqual(result["needs_review"], 1)
 
     def test_college_audit_keeps_invalid_colleges_rejected(self):

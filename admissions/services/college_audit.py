@@ -91,7 +91,10 @@ def normalized_evidence_conflicts(college):
     for item in college.verification_evidence.all():
         if not item.field_value or item.field_name in IGNORED_CONFLICT_FIELDS:
             continue
-        values_by_field[item.field_name].add(normalize_evidence_value(item.field_name, item.field_value))
+        normalized_value = normalize_evidence_value(item.field_name, item.field_value)
+        if not normalized_value:
+            continue
+        values_by_field[item.field_name].add(normalized_value)
         raw_values_by_field[item.field_name].add(item.field_value)
     return [
         {"field": CollegeVerificationEvidence.FieldName(field).label, "values": sorted(raw_values_by_field[field])}
@@ -103,8 +106,19 @@ def normalized_evidence_conflicts(college):
 def normalize_evidence_value(field_name, value):
     value = re.sub(r"\s+", "", value or "")
     if field_name == CollegeVerificationEvidence.FieldName.EDUCATION_LEVEL:
+        if value in {"未知", "暂无", "无"}:
+            return ""
         return "专科" if value in {"高职(专科)", "高职专科", "专科"} else value
     if field_name == CollegeVerificationEvidence.FieldName.AUTHORITY:
+        authority_aliases = {
+            "国家民委": "国家民族事务委员会",
+            "中央办公厅": "中共中央办公厅",
+            "中华妇女联合会": "中华全国妇女联合会",
+        }
+        if "中国民用航空局" in value:
+            return "中国民用航空局"
+        if value in authority_aliases:
+            return authority_aliases[value]
         value = value.replace("教育委员会", "教委")
         for suffix in ["教育厅", "教委", "教育局"]:
             if value.endswith(suffix):
