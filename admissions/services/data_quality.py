@@ -1,0 +1,79 @@
+from django.db.models import Count
+
+from admissions.models import (
+    AdmissionResult,
+    AdmissionUnitMajor,
+    CharterCoverage,
+    CharterFact,
+    College,
+    CollegeVerificationEvidence,
+    EnrollmentPlan,
+    ScoreSegment,
+    Source,
+    SourceDocument,
+)
+
+
+def build_data_quality_report():
+    report = {
+        "counts": _counts(),
+        "sources": list(Source.objects.values("source_type").annotate(count=Count("id")).order_by("source_type")),
+        "documents": list(SourceDocument.objects.values("source__source_type").annotate(count=Count("id")).order_by("source__source_type")),
+        "score_segments": list(ScoreSegment.objects.values("year", "track").annotate(count=Count("id")).order_by("year", "track")),
+        "admission_results": list(AdmissionResult.objects.values("year", "batch__track", "batch__batch_name").annotate(count=Count("id")).order_by("year", "batch__track", "batch__batch_name")),
+        "warnings": [],
+    }
+    report["warnings"].extend(_warnings(report))
+    return report
+
+
+def format_data_quality_report(report):
+    lines = ["数据质量审计"]
+    lines.append("核心数量:")
+    for key, value in report["counts"].items():
+        lines.append(f"- {key}: {value}")
+    lines.append("一分一段:")
+    for row in report["score_segments"]:
+        lines.append(f"- {row['year']} {row['track']}: {row['count']}")
+    lines.append("录取/投档结果:")
+    for row in report["admission_results"]:
+        lines.append(f"- {row['year']} {row['batch__track']} {row['batch__batch_name']}: {row['count']}")
+    lines.append("告警:")
+    if report["warnings"]:
+        lines.extend(f"- {warning}" for warning in report["warnings"])
+    else:
+        lines.append("- 无")
+    return "\n".join(lines)
+
+
+def _counts():
+    return {
+        "sources": Source.objects.count(),
+        "documents": SourceDocument.objects.count(),
+        "colleges": College.objects.count(),
+        "college_evidence": CollegeVerificationEvidence.objects.count(),
+        "charters": CharterCoverage.objects.count(),
+        "charter_facts": CharterFact.objects.count(),
+        "plan_majors_2026": AdmissionUnitMajor.objects.filter(unit__batch__year=2026).count(),
+        "plans": EnrollmentPlan.objects.count(),
+        "score_segments": ScoreSegment.objects.count(),
+        "admission_results": AdmissionResult.objects.count(),
+    }
+
+
+def _warnings(report):
+    warnings = []
+    counts = report["counts"]
+    if counts["score_segments"] == 0:
+        warnings.append("一分一段为空")
+    if counts["admission_results"] == 0:
+        warnings.append("录取/投档结果为空")
+    if counts["plan_majors_2026"] == 0:
+        warnings.append("2026 招生计划专业为空")
+    if AdmissionResult.objects.filter(unit_major__major_name__contains="一般统考生").exists():
+        warnings.append("录取结果专业名疑似混入招考类型：一般统考生")
+    if AdmissionResult.objects.filter(unit_major__major_name__regex=r"\d{4}.+一般统考生").exists():
+        warnings.append("录取结果专业名疑似串入下一行院校/专业")
+    if SourceDocument.objects.filter(source__source_type=Source.SourceType.ADMISSION_PLAN, metadata__admission_plan_text__status="low_quality").exists():
+        warnings.append("存在低质量招生计划 PDF 文本，需 OCR 或寻找可复制版本")
+    return warnings

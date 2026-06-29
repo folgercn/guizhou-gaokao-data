@@ -14,6 +14,7 @@ from admissions.services.college_audit import audit_college_verification, normal
 from admissions.services.chsi_college import collect_chsi_college_evidence, parse_chsi_college_list, save_chsi_college_evidence
 from admissions.services.college_verification import build_charter_evidence
 from admissions.services.charter_facts import parse_all_charter_facts, parse_charter_facts, snippets_for_keyword
+from admissions.services.data_quality import build_data_quality_report, format_data_quality_report
 from admissions.services.document_utils import document_preview
 from admissions.services.moe_college import parse_moe_college_rows, save_moe_college_evidence
 from admissions.services.score_segment_parser import extract_score_segment_rows, parse_score_segment_document
@@ -398,6 +399,15 @@ class AdmissionResultParserTests(TestCase):
         self.assertEqual(rows[1].plan_count, 6)
         self.assertEqual(rows[1].admitted_count, 0)
         self.assertEqual(rows[2].major_name, "法学试验班(含双学士学位项目)")
+
+
+class DataQualityTests(TestCase):
+    def test_data_quality_report_flags_empty_core_tables(self):
+        report = build_data_quality_report()
+        text = format_data_quality_report(report)
+
+        self.assertIn("一分一段为空", report["warnings"])
+        self.assertIn("录取/投档结果为空", text)
 
 
 class CharterFactTests(TestCase):
