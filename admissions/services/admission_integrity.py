@@ -171,7 +171,7 @@ def weak_candidate_names_from_major_examples(major_examples):
     colleges = sorted(_candidate_colleges_for_weak_match(), key=lambda row: len(row.name), reverse=True)
     for college in colleges:
         aliases = _college_name_aliases(college.name)
-        if any(any(alias and alias in text for alias in aliases) for text in texts):
+        if any(any(_alias_matches(alias, text) for alias in aliases) for text in texts):
             names.append(college.name)
     return _drop_less_specific_college_names(names)[:5]
 
@@ -183,17 +183,40 @@ def _candidate_colleges_for_weak_match():
 def _college_name_aliases(name):
     compact = _compact(name)
     aliases = {compact}
+    no_brackets = re.sub(r"[（(]([^）)]+)[）)]", r"\1", compact)
+    aliases.add(no_brackets)
+    bracket_match = re.match(r"(.+?)[（(]([^）)]+)[）)]$", compact)
+    if bracket_match:
+        aliases.add((bracket_match.group(1), bracket_match.group(2).replace("校区", "")))
     if len(compact) < 6:
         return aliases
+    if compact.endswith("分校"):
+        base = compact[: -len("分校")]
+        aliases.add(f"校{base}分")
     for suffix in ["职业技术学院", "工程技术学院", "酒店管理学院", "信息工程学院", "技术学院", "管理学院", "学院", "学校", "大学"]:
-        if compact.endswith(suffix) and len(compact) > len(suffix):
-            prefix = compact[: -len(suffix)]
+        candidate = no_brackets if no_brackets.endswith(suffix) else compact
+        if candidate.endswith(suffix) and len(candidate) > len(suffix):
+            prefix = candidate[: -len(suffix)]
             aliases.add(f"{suffix}{prefix}")
             if suffix == "学院":
                 aliases.add(f"院{prefix}学")
             for size in range(1, min(4, len(prefix)) + 1):
                 aliases.add(f"{prefix[-size:]}{suffix}{prefix[:-size]}")
     return aliases
+
+
+def _alias_matches(alias, text):
+    if isinstance(alias, tuple):
+        offset = 0
+        for part in alias:
+            if not part:
+                continue
+            index = text.find(part, offset)
+            if index < 0:
+                return False
+            offset = index + len(part)
+        return True
+    return bool(alias and alias in text)
 
 
 def _drop_less_specific_college_names(names):
@@ -260,6 +283,28 @@ def repair_rejected_admission_units(year=None, track="", dry_run=True, limit=Non
     for unit in units:
         item = _repair_one_rejected_unit(unit, dry_run=dry_run)
         result["checked"] += 1
+        result[item["action"]] += 1
+        result["items"].append(item)
+    return result
+
+
+def repair_rejected_admission_units_from_weak_candidates(year=None, track="", dry_run=True, limit=None):
+    result = {"checked": 0, "repaired": 0, "skipped": 0, "items": []}
+    audit = rejected_college_admission_units(
+        limit=limit or 0,
+        year=year,
+        track=track,
+        triage_level="manual",
+        weak_candidate_count=1,
+    )
+    for row in audit["rows"]:
+        result["checked"] += 1
+        target = next((item["college"] for item in row["weak_candidates"] if item["college"]), None)
+        if not target:
+            item = _repair_item(row["unit"], "skipped", reason="weak_candidate_missing", dry_run=dry_run)
+        else:
+            item = repair_rejected_admission_unit_to_college(row["unit"].id, target.id, dry_run=dry_run)
+            item["reason"] = item["reason"] or "unique_weak_candidate"
         result[item["action"]] += 1
         result["items"].append(item)
     return result

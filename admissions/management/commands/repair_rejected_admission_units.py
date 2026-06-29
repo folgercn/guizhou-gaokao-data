@@ -1,6 +1,10 @@
 from django.core.management.base import BaseCommand
 
-from admissions.services.admission_integrity import repair_rejected_admission_unit_to_college, repair_rejected_admission_units
+from admissions.services.admission_integrity import (
+    repair_rejected_admission_unit_to_college,
+    repair_rejected_admission_units,
+    repair_rejected_admission_units_from_weak_candidates,
+)
 
 
 class Command(BaseCommand):
@@ -12,6 +16,7 @@ class Command(BaseCommand):
         parser.add_argument("--limit", type=int, help="最多处理 N 条")
         parser.add_argument("--unit-id", type=int, help="手动指定要修复的污染招生单元 ID")
         parser.add_argument("--target-college-id", type=int, help="手动指定目标院校 ID")
+        parser.add_argument("--from-unique-weak-candidate", action="store_true", help="按唯一弱候选院校预览/修复")
         parser.add_argument("--apply", action="store_true", help="实际写库；默认只预览")
 
     def handle(self, *args, **options):
@@ -32,12 +37,20 @@ class Command(BaseCommand):
                 f"=> {target}；专业 {item['major_count']}；{item['action']}；原因 {reason}"
             )
             return
-        result = repair_rejected_admission_units(
-            year=options.get("year"),
-            track=options.get("track") or "",
-            dry_run=not options["apply"],
-            limit=options.get("limit"),
-        )
+        if options["from_unique_weak_candidate"]:
+            result = repair_rejected_admission_units_from_weak_candidates(
+                year=options.get("year"),
+                track=options.get("track") or "",
+                dry_run=not options["apply"],
+                limit=options.get("limit"),
+            )
+        else:
+            result = repair_rejected_admission_units(
+                year=options.get("year"),
+                track=options.get("track") or "",
+                dry_run=not options["apply"],
+                limit=options.get("limit"),
+            )
         mode = "写入" if options["apply"] else "预览"
         self.stdout.write(f"{mode}污染招生单元修复：检查 {result['checked']}，修复 {result['repaired']}，跳过 {result['skipped']}")
         for item in result["items"]:
