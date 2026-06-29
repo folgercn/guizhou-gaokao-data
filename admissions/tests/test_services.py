@@ -11,7 +11,7 @@ from admissions.models import AdmissionBatch, AdmissionResult, AdmissionUnit, Ad
 from admissions.services import collect_source, seed_sources
 from admissions.services.admission_plan_text import extract_admission_plan_text
 from admissions.services.admission_plan_parser import ocr_tsv_column_lines, parse_admission_plan_document, parse_plan_lines, save_plan_rows
-from admissions.services.admission_integrity import cleaned_college_name_candidate, rejected_college_admission_units, rejected_unit_repair_candidates, rejected_unit_source_context, repair_rejected_admission_units, weak_candidate_names_from_context, weak_candidates_from_context
+from admissions.services.admission_integrity import cleaned_college_name_candidate, rejected_college_admission_units, rejected_unit_repair_candidates, rejected_unit_source_context, repair_rejected_admission_unit_to_college, repair_rejected_admission_units, weak_candidate_names_from_context, weak_candidates_from_context
 from admissions.services.admission_result_parser import parse_result_lines, save_admission_result_rows
 from admissions.services.batch_normalizer import normalize_admission_batches, normalize_batch_name
 from admissions.services.college_audit import audit_college_verification, college_verification_issue_summary, college_verification_issues, normalized_evidence_conflicts
@@ -1047,6 +1047,38 @@ class AdmissionPlanParserTests(TestCase):
         self.assertEqual(result["repaired"], 1)
         self.assertEqual(major.unit, candidate_unit)
         self.assertEqual(plan.unit, candidate_unit)
+        self.assertFalse(AdmissionUnit.objects.filter(id=rejected_unit.id).exists())
+
+    def test_repair_rejected_admission_unit_to_college_retargets_unit_without_existing_target(self):
+        rejected = College.objects.create(name="重庆三峡医药高等专科学校40C", verification_status="rejected")
+        target_college = College.objects.create(name="重庆三峡医药高等专科学校")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="高职(专科)批")
+        unit = AdmissionUnit.objects.create(batch=batch, college=rejected, group_code="0361")
+        AdmissionUnitMajor.objects.create(unit=unit, major_code="501", major_name="临床医学")
+
+        result = repair_rejected_admission_unit_to_college(unit.id, target_college.id, dry_run=False)
+
+        unit.refresh_from_db()
+        self.assertEqual(result["action"], "repaired")
+        self.assertEqual(result["target_college"], target_college.name)
+        self.assertEqual(unit.college, target_college)
+
+    def test_repair_rejected_admission_unit_to_college_merges_existing_target_unit(self):
+        rejected = College.objects.create(name="德阳城市轨道交通职业学院E", verification_status="rejected")
+        target_college = College.objects.create(name="德阳城市轨道交通职业学院")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="高职(专科)批")
+        rejected_unit = AdmissionUnit.objects.create(batch=batch, college=rejected, group_code="0430")
+        target_unit = AdmissionUnit.objects.create(batch=batch, college=target_college, group_code="0430")
+        major = AdmissionUnitMajor.objects.create(unit=rejected_unit, major_code="502", major_name="城市轨道交通通信信号技术")
+        plan = EnrollmentPlan.objects.create(year=2026, batch=batch, unit=rejected_unit, unit_major=major, plan_count=2)
+
+        result = repair_rejected_admission_unit_to_college(rejected_unit.id, target_college.id, dry_run=False)
+
+        major.refresh_from_db()
+        plan.refresh_from_db()
+        self.assertEqual(result["action"], "repaired")
+        self.assertEqual(major.unit, target_unit)
+        self.assertEqual(plan.unit, target_unit)
         self.assertFalse(AdmissionUnit.objects.filter(id=rejected_unit.id).exists())
 
     def test_repair_rejected_admission_units_skips_major_conflicts(self):

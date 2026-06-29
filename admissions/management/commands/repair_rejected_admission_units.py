@@ -1,6 +1,6 @@
 from django.core.management.base import BaseCommand
 
-from admissions.services.admission_integrity import repair_rejected_admission_units
+from admissions.services.admission_integrity import repair_rejected_admission_unit_to_college, repair_rejected_admission_units
 
 
 class Command(BaseCommand):
@@ -10,9 +10,28 @@ class Command(BaseCommand):
         parser.add_argument("--year", type=int, help="按年份过滤")
         parser.add_argument("--track", choices=["history", "physics"], help="按首选科目过滤")
         parser.add_argument("--limit", type=int, help="最多处理 N 条")
+        parser.add_argument("--unit-id", type=int, help="手动指定要修复的污染招生单元 ID")
+        parser.add_argument("--target-college-id", type=int, help="手动指定目标院校 ID")
         parser.add_argument("--apply", action="store_true", help="实际写库；默认只预览")
 
     def handle(self, *args, **options):
+        if options.get("unit_id") or options.get("target_college_id"):
+            if not options.get("unit_id") or not options.get("target_college_id"):
+                self.stderr.write("--unit-id 和 --target-college-id 必须同时提供")
+                return
+            item = repair_rejected_admission_unit_to_college(
+                options["unit_id"],
+                options["target_college_id"],
+                dry_run=not options["apply"],
+            )
+            mode = "写入" if options["apply"] else "预览"
+            target = item["target_college"] or "-"
+            reason = item["reason"] or "-"
+            self.stdout.write(
+                f"{mode}手动修复：单元#{item['unit_id']} {item['track']} {item['batch']} {item['group_code']} "
+                f"=> {target}；专业 {item['major_count']}；{item['action']}；原因 {reason}"
+            )
+            return
         result = repair_rejected_admission_units(
             year=options.get("year"),
             track=options.get("track") or "",
