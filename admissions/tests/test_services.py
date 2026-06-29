@@ -12,6 +12,7 @@ from admissions.services.admission_plan_parser import parse_admission_plan_docum
 from admissions.services.admission_result_parser import parse_result_lines, save_admission_result_rows
 from admissions.services.college_audit import audit_college_verification, normalized_evidence_conflicts
 from admissions.services.chsi_college import collect_chsi_college_evidence, parse_chsi_college_list, save_chsi_college_evidence
+from admissions.services.chsi_profile_detail import parse_chsi_profile_detail, parse_intro_url
 from admissions.services.college_verification import build_charter_evidence
 from admissions.services.charter_facts import parse_all_charter_facts, parse_charter_facts, snippets_for_keyword
 from admissions.services.data_quality import build_data_quality_report, format_data_quality_report
@@ -218,6 +219,93 @@ class CollegeVerificationTests(TestCase):
         self.assertEqual(same.verification_status, "pending")
         self.assertEqual(real.verification_status, "needs_review")
         self.assertEqual(result["needs_review"], 1)
+
+
+class ChsiProfileDetailTests(TestCase):
+    def test_parse_intro_url_uses_school_specific_category(self):
+        html = """
+        <html><body>
+        <a href="/sch/schoolInfoMain--schId-5410609.dhtml">学校首页</a>
+        <a href="/sch/schoolInfo--schId-5410609,categoryId-5410626,mindex-1.dhtml">学校简介</a>
+        </body></html>
+        """
+
+        result = parse_intro_url(html, "https://gaokao.chsi.com.cn/sch/schoolInfoMain--schId-5410609.dhtml")
+
+        self.assertEqual(result, "https://gaokao.chsi.com.cn/sch/schoolInfo--schId-5410609,categoryId-5410626,mindex-1.dhtml")
+
+    def test_parse_chsi_profile_detail_extracts_intro(self):
+        html = """
+        <html><body>
+        <title>北京大学_院校信息库_阳光高考</title>
+        官方网址：<span>https://www.pku.edu.cn</span>
+        招生网址：<span>https://www.gotopku.cn</span>
+        <nav>学校简介</nav>
+        <h2>院校简介</h2>
+        <p>学校信息更新时间：2026-05-12 14:33</p>
+        <h3>学校简介</h3>
+        <p>北京大学创办于1898年，是中国近现代第一所国立综合性大学。</p>
+        <p>学校长期坚持基础研究、人才培养和社会服务并重，形成多学科协调发展的办学格局，为国家现代高等教育发展提供了重要支撑。</p>
+        <h3>周边环境</h3>
+        <p>燕园。</p>
+        </body></html>
+        """
+
+        result = parse_chsi_profile_detail(html)
+
+        self.assertIn("北京大学创办于1898年", result["intro"])
+        self.assertNotIn("燕园", result["intro"])
+        self.assertEqual(result["official_site"], "https://www.pku.edu.cn")
+        self.assertEqual(result["admission_site"], "https://www.gotopku.cn")
+
+    def test_parse_chsi_profile_detail_extracts_real_page_intro_shape(self):
+        html = """
+        <html><body>
+        <h2>院校简介</h2>
+        <p>学校信息更新时间：2026-04-27 14:52</p>
+        <p>学校领导</p>
+        <p>七台河职业学院成立于2005年。</p>
+        <p>学院面向多个省区招生，建有实训基地和校企合作平台，办学坚持以立德树人为己任，持续服务地方产业和技术技能人才培养，形成了较为稳定的职业教育办学基础。</p>
+        <p>学校简介</p>
+        <h3>周边环境</h3>
+        <p>环境内容。</p>
+        </body></html>
+        """
+
+        result = parse_chsi_profile_detail(html)
+
+        self.assertIn("七台河职业学院成立于2005年", result["intro"])
+        self.assertNotIn("环境内容", result["intro"])
+
+    def test_parse_chsi_profile_detail_ignores_empty_js_site_labels(self):
+        html = """
+        <html><body>
+        官方网址：<a class="gfwz" href="" target="_blank"></a>
+        招生网址：<a class="zswz" href="" target="_blank"></a>
+        官方电话：<span class="gfdh"></span>
+        <nav>学校简介</nav>
+        <h3>学校简介</h3>
+        <p>测试大学简介。</p>
+        </body></html>
+        """
+
+        result = parse_chsi_profile_detail(html)
+
+        self.assertEqual(result["official_site"], "")
+        self.assertEqual(result["admission_site"], "")
+
+    def test_parse_chsi_profile_detail_rejects_too_short_intro(self):
+        html = """
+        <html><body>
+        <h2>院校简介</h2>
+        <p>学校简介</p>
+        <p>党委书记：测试</p>
+        </body></html>
+        """
+
+        result = parse_chsi_profile_detail(html)
+
+        self.assertEqual(result["intro"], "")
 
 
 class AdmissionPlanParserTests(TestCase):
