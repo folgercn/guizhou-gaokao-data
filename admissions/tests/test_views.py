@@ -252,9 +252,21 @@ class DashboardViewTests(TestCase):
 
         response = self.client.get(reverse("college_detail", args=[college.id]))
 
-        self.assertContains(response, "核验证据")
+        self.assertContains(response, "证据字段覆盖")
+        self.assertContains(response, "证据来源对照")
+        self.assertContains(response, "原始核验证据")
         self.assertContains(response, "冲突提示")
+        self.assertContains(response, "主管部门")
+        self.assertContains(response, "冲突")
         self.assertContains(response, "贵州省教育厅")
+
+        filtered = self.client.get(
+            reverse("college_detail", args=[college.id]),
+            {"evidence_field": CollegeVerificationEvidence.FieldName.AUTHORITY},
+        )
+
+        self.assertContains(filtered, "教育部名单")
+        self.assertContains(filtered, "招生章程")
 
     def test_college_list_filters_verification_fields(self):
         user = get_user_model().objects.create_user(username="college-filter", password="secret")
@@ -293,3 +305,9 @@ class DashboardViewTests(TestCase):
         self.assertContains(response, "需复核")
         self.assertContains(response, "2 条证据")
         self.assertNotContains(response, "民办测试学院")
+
+        field_response = self.client.get(reverse("college_list"), {"evidence_field": CollegeVerificationEvidence.FieldName.AUTHORITY})
+
+        self.assertContains(field_response, "主管部门")
+        self.assertContains(field_response, "公办测试大学")
+        self.assertNotContains(field_response, "民办测试学院")

@@ -34,6 +34,12 @@
     <option value="single"{% if evidence == "single" %} selected{% endif %}>单来源</option>
     <option value="multiple"{% if evidence == "multiple" %} selected{% endif %}>多来源</option>
   </select>
+  <select name="evidence_field">
+    <option value="">全部证据字段</option>
+    {% for value, label in evidence_fields %}
+      <option value="{{ value }}"{% if evidence_field == value %} selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
   <label class="inline-check">
     <input type="checkbox" name="has_conflict" value="1"{% if has_conflict %} checked{% endif %}>
     只看冲突

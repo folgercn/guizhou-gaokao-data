@@ -6,12 +6,14 @@ from django.shortcuts import get_object_or_404, render
 
 from .services.admission_integrity import rejected_college_admission_units
 from .services.college_audit import college_conflict_ids, college_name_candidates, normalized_evidence_conflicts
+from .services.college_evidence_summary import college_evidence_field_coverage, grouped_college_evidence
 from .services.document_utils import document_preview, document_storage_path
 from .models import (
     AdmissionUnit,
     AdmissionUnitMajor,
     CharterCoverage,
     College,
+    CollegeVerificationEvidence,
     CrawlRun,
     ExamTrack,
     Source,
@@ -249,6 +251,7 @@ def college_list(request):
     status = request.GET.get("status", "").strip()
     has_conflict = request.GET.get("has_conflict", "").strip()
     evidence = request.GET.get("evidence", "").strip()
+    evidence_field = request.GET.get("evidence_field", "").strip()
     colleges = College.objects.annotate(
         evidence_count=Count("verification_evidence", distinct=True),
         source_count=Count("verification_evidence__source_kind", distinct=True),
@@ -267,6 +270,8 @@ def college_list(request):
         colleges = colleges.filter(source_count=1)
     elif evidence == "multiple":
         colleges = colleges.filter(source_count__gte=2)
+    if evidence_field:
+        colleges = colleges.filter(verification_evidence__field_name=evidence_field).distinct()
     if has_conflict:
         colleges = colleges.filter(id__in=college_conflict_ids())
     provinces = College.objects.exclude(province="").values_list("province", flat=True).distinct().order_by("province")
@@ -284,6 +289,8 @@ def college_list(request):
             "status": status,
             "has_conflict": has_conflict,
             "evidence": evidence,
+            "evidence_field": evidence_field,
+            "evidence_fields": CollegeVerificationEvidence.FieldName.choices,
             "provinces": provinces,
             "ownerships": College.Ownership.choices,
             "statuses": VerificationStatus.choices,
@@ -294,7 +301,11 @@ def college_list(request):
 @login_required
 def college_detail(request, college_id):
     college = get_object_or_404(College.objects.select_related("source_document"), id=college_id)
+    evidence_field = request.GET.get("evidence_field", "").strip()
     evidence = college.verification_evidence.select_related("source_document").order_by("field_name", "source_kind")
+    if evidence_field:
+        evidence = evidence.filter(field_name=evidence_field)
+    evidence = list(evidence)
     conflicts = normalized_evidence_conflicts(college)
     candidates = college_name_candidates(college) if college.verification_status != VerificationStatus.VERIFIED else []
     admission_usage = list(college.admission_units.values("batch__year", "batch__track").annotate(total=Count("id")).order_by("batch__year", "batch__track"))
@@ -302,7 +313,18 @@ def college_detail(request, college_id):
     return render(
         request,
         "admissions/college_detail.html",
-        {"college": college, "evidence": evidence, "conflicts": conflicts, "charters": charters, "candidates": candidates, "admission_usage": admission_usage},
+        {
+            "college": college,
+            "evidence": evidence,
+            "evidence_groups": grouped_college_evidence(evidence),
+            "evidence_coverage": college_evidence_field_coverage(college),
+            "evidence_field": evidence_field,
+            "evidence_fields": CollegeVerificationEvidence.FieldName.choices,
+            "conflicts": conflicts,
+            "charters": charters,
+            "candidates": candidates,
+            "admission_usage": admission_usage,
+        },
     )
 
 @login_required

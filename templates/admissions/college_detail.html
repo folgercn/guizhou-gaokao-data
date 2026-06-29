@@ -97,7 +97,67 @@
 </section>
 
 <section>
-  <h2>核验证据</h2>
+  <h2>证据字段覆盖</h2>
+  <p class="muted">重点核验：院校名称、主管部门、办学性质、办学层次、985/211/双一流、官网和招生网。</p>
+  <table>
+    <thead><tr><th>字段</th><th>状态</th></tr></thead>
+    <tbody>
+      {% for item in evidence_coverage %}
+        <tr>
+          <td>{{ item.field_label }}</td>
+          <td>{% if item.covered %}已有证据{% else %}缺证据{% endif %}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2>证据来源对照</h2>
+  <form class="filters" method="get">
+    <select name="evidence_field">
+      <option value="">全部字段</option>
+      {% for value, label in evidence_fields %}
+        <option value="{{ value }}"{% if evidence_field == value %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">查看</button>
+  </form>
+  <table>
+    <thead><tr><th>字段</th><th>取值</th><th>来源</th><th>状态</th></tr></thead>
+    <tbody>
+      {% for group in evidence_groups %}
+        {% for value in group.values %}
+          <tr>
+            <td>{{ group.field_label }}</td>
+            <td>{{ value.value }}</td>
+            <td>
+              {% for item in value.items %}
+                <div>
+                  {{ item.get_source_kind_display }}
+                  {% if item.source_document %}
+                    · <a href="{% url 'document_detail' item.source_document.id %}">来源文档</a>
+                  {% elif item.source_url %}
+                    · <a href="{{ item.source_url }}" target="_blank" rel="noreferrer">来源链接</a>
+                  {% endif %}
+                  <span class="muted">{{ item.source_title|default:"" }}</span>
+                </div>
+              {% endfor %}
+            </td>
+            <td>{% if group.has_conflict %}冲突{% else %}一致{% endif %}</td>
+          </tr>
+        {% empty %}
+          <tr><td>{{ group.field_label }}</td><td colspan="3">暂无取值。</td></tr>
+        {% endfor %}
+      {% empty %}
+        <tr><td colspan="4">暂无核验证据。</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2>原始核验证据</h2>
   <table>
     <thead><tr><th>字段</th><th>核验值</th><th>来源</th><th>链接/文档</th><th>确认</th></tr></thead>
     <tbody>
