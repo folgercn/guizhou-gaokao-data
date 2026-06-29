@@ -36,7 +36,7 @@ from admissions.services.plan_quality_marker import classify_quality_status, mar
 from admissions.services.score_segment_parser import extract_score_segment_rows, parse_score_segment_document
 from admissions.services.special_type_marker import classify_special_type, mark_special_plan_majors
 from admissions.services.undergraduate_major_catalog import parse_undergraduate_major_catalog_text, save_major_catalog_rows
-from admissions.services.unlinked_major_audit import classify_unlinked_major, classify_unlinked_major_name
+from admissions.services.unlinked_major_audit import audit_unlinked_plan_majors, classify_unlinked_major, classify_unlinked_major_name
 from admissions.services.vocational_major_catalog import parse_vocational_major_catalog_docx, save_vocational_major_catalog_rows
 
 
@@ -106,6 +106,19 @@ class UnlinkedMajorAuditTests(TestCase):
         )
 
         self.assertEqual(classify_unlinked_major(row), AdmissionUnitMajor.SpecialType.MANUAL_REVIEW)
+
+    def test_audit_unlinked_plan_majors_filters_by_reason(self):
+        college = College.objects.create(name="测试大学")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="history", batch_name="本科批")
+        unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001")
+        AdmissionUnitMajor.objects.create(unit=unit, major_code="101", major_name="少数民族预科")
+        AdmissionUnitMajor.objects.create(unit=unit, major_code="102", major_name="未知专业")
+
+        report = audit_unlinked_plan_majors(year=2026, reason="preparatory")
+
+        self.assertEqual(report["total"], 1)
+        self.assertEqual(report["by_reason"], {"preparatory": 1})
+        self.assertEqual(report["top_names"], [("少数民族预科", 1)])
 
 
 class SpecialTypeMarkerTests(TestCase):
