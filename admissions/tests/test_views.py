@@ -110,6 +110,7 @@ class DashboardViewTests(TestCase):
         self.assertContains(response, "0001")
         self.assertContains(response, "候选大学")
         self.assertContains(response, "弱候选大学")
+        self.assertContains(response, "可自动修复")
         self.assertContains(response, "法学")
         self.assertContains(response, "原文片段")
         self.assertContains(response, "原文")

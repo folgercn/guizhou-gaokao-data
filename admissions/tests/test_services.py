@@ -837,6 +837,7 @@ class AdmissionPlanParserTests(TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["unit"], rejected_unit)
         self.assertEqual(rows[0]["major_count"], 1)
+        self.assertEqual(rows[0]["triage"]["label"], "缺少上下文")
 
     def test_rejected_college_admission_unit_audit_suggests_same_code_candidate(self):
         rejected = College.objects.create(name="", verification_status="rejected")
@@ -850,6 +851,27 @@ class AdmissionPlanParserTests(TestCase):
         candidates = rejected_unit_repair_candidates(rejected_unit)
 
         self.assertEqual(candidates, [candidate_unit])
+
+        result = rejected_college_admission_units()
+        self.assertEqual(result["rows"][0]["triage"]["label"], "可自动修复")
+        self.assertIn("候选大学", result["rows"][0]["triage"]["detail"])
+
+    def test_rejected_college_admission_unit_triage_flags_low_quality_context_gap(self):
+        source = Source.objects.create(title="招生计划", source_type=Source.SourceType.ADMISSION_PLAN, url="https://example.test/plan")
+        document = SourceDocument.objects.create(
+            source=source,
+            title="低质计划",
+            url="https://example.test/plan.pdf",
+            metadata={"admission_plan_text": {"status": "low_quality", "text_path": "missing.txt"}},
+        )
+        rejected = College.objects.create(name="", verification_status="rejected")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="history", batch_name="本科批")
+        unit = AdmissionUnit.objects.create(batch=batch, college=rejected, group_code="0001", source_document=document)
+        AdmissionUnitMajor.objects.create(unit=unit, major_code="101", major_name="法学")
+
+        result = rejected_college_admission_units()
+
+        self.assertEqual(result["rows"][0]["triage"]["label"], "低质文本")
 
     def test_rejected_college_admission_unit_audit_extracts_source_context(self):
         source = Source.objects.create(title="招生计划", source_type=Source.SourceType.ADMISSION_PLAN, url="https://example.test/plan")

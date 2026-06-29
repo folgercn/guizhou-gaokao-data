@@ -34,6 +34,7 @@ def rejected_college_admission_units(limit=50, year=None, track=""):
         majors = list(unit.unit_majors.order_by("major_code").values_list("major_code", "major_name")[:3])
         candidates = rejected_unit_repair_candidates(unit)
         context = rejected_unit_source_context(unit, majors)
+        weak_candidates = weak_candidates_from_context(context)
         rows.append(
             {
                 "unit": unit,
@@ -42,7 +43,8 @@ def rejected_college_admission_units(limit=50, year=None, track=""):
                 "repair_candidates": candidates,
                 "source_context": context,
                 "weak_candidate_names": weak_candidate_names_from_context(context),
-                "weak_candidates": weak_candidates_from_context(context),
+                "weak_candidates": weak_candidates,
+                "triage": rejected_unit_triage(unit, candidates, weak_candidates, context),
             }
         )
     return {"total": total, "displayed": len(rows), "with_candidates": with_candidates, "without_candidates": without_candidates, "rows": rows}
@@ -61,6 +63,23 @@ def rejected_unit_repair_candidates(unit, limit=5):
         .order_by("college__name")
     )
     return list(candidates[:limit])
+
+
+def rejected_unit_triage(unit, candidates, weak_candidates, context):
+    if len(candidates) == 1:
+        if _has_unit_major_conflicts(unit, candidates[0]):
+            return {"level": "manual", "label": "候选冲突", "detail": "同代码候选已有相同专业，需人工确认后合并"}
+        return {"level": "safe", "label": "可自动修复", "detail": f"同批次同专业组唯一候选：{candidates[0].college.name}"}
+    linked_weak = [item for item in weak_candidates if item["college"]]
+    if linked_weak:
+        names = " / ".join(item["name"] for item in linked_weak[:3])
+        return {"level": "manual", "label": "弱候选核验", "detail": f"原文邻近位置出现可点击院校：{names}"}
+    if context:
+        return {"level": "manual", "label": "回看原文", "detail": "能定位原文片段，但无唯一候选，需对照 PDF 页面"}
+    source_status = unit.source_document.metadata.get("admission_plan_text", {}).get("status", "") if unit.source_document else ""
+    if source_status == "low_quality":
+        return {"level": "risk", "label": "低质文本", "detail": "低质量 PDF/OCR 未能定位片段，需打开原文核验"}
+    return {"level": "risk", "label": "缺少上下文", "detail": "没有可用原文片段或候选，暂不自动处理"}
 
 
 def rejected_unit_source_context(unit, majors=None, radius=1):
