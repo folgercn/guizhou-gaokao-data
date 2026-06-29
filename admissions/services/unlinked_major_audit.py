@@ -6,7 +6,7 @@ from admissions.models import AdmissionUnitMajor
 
 def audit_unlinked_plan_majors(year=2026, limit=30):
     rows = (
-        AdmissionUnitMajor.objects.filter(unit__batch__year=year, major__isnull=True)
+        AdmissionUnitMajor.objects.filter(unit__batch__year=year, major__isnull=True, major_category__isnull=True)
         .select_related("unit__batch", "unit__college")
         .order_by("major_name")
     )

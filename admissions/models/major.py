@@ -30,6 +30,22 @@ class Major(TimeStampedModel):
         return f"{self.code} {self.name}"
 
 
+class MajorCategory(TimeStampedModel):
+    code = models.CharField("专业类代码", max_length=20, unique=True)
+    name = models.CharField("专业类名称", max_length=120)
+    education_level = models.CharField("目录层次", max_length=40, choices=Major.EducationLevel.choices, blank=True)
+    discipline = models.CharField("学科门类/专业大类", max_length=80, blank=True)
+    notes = models.TextField("备注", blank=True)
+
+    class Meta:
+        verbose_name = "国家专业类目录"
+        verbose_name_plural = "国家专业类目录"
+        ordering = ["code"]
+
+    def __str__(self):
+        return f"{self.code} {self.name}"
+
+
 class CollegeMajor(TimeStampedModel):
     college = models.ForeignKey(College, verbose_name="院校", on_delete=models.CASCADE, related_name="college_majors")
     major = models.ForeignKey(Major, verbose_name="专业", on_delete=models.PROTECT, related_name="college_majors")

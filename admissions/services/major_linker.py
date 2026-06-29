@@ -1,10 +1,11 @@
 import re
 
-from admissions.models import AdmissionUnitMajor, Major
+from admissions.models import AdmissionUnitMajor, Major, MajorCategory
 
 
 def link_admission_majors_to_catalog(limit=None, force=False, progress=None):
     major_map = _major_name_map()
+    category_map = _major_category_name_map()
     queryset = AdmissionUnitMajor.objects.select_related("major", "unit__batch").order_by("id")
     if not force:
         queryset = queryset.filter(major__isnull=True)
@@ -12,25 +13,34 @@ def link_admission_majors_to_catalog(limit=None, force=False, progress=None):
         queryset = queryset[:limit]
 
     total = queryset.count() if hasattr(queryset, "count") else len(queryset)
-    linked = skipped = cleared = 0
+    linked = category_linked = skipped = cleared = 0
     for index, unit_major in enumerate(queryset, start=1):
         level = _catalog_level_for_unit_major(unit_major)
         major = _match_major(major_map, level, unit_major.major_name) if level else None
+        category = _match_major_category(category_map, level, unit_major.major_name) if level and not major else None
         if major:
-            if unit_major.major_id != major.id:
+            if unit_major.major_id != major.id or unit_major.major_category_id:
                 unit_major.major = major
-                unit_major.save(update_fields=["major", "updated_at"])
+                unit_major.major_category = None
+                unit_major.save(update_fields=["major", "major_category", "updated_at"])
             linked += 1
-        elif force and unit_major.major_id:
+        elif category:
+            if unit_major.major_category_id != category.id or unit_major.major_id:
+                unit_major.major = None
+                unit_major.major_category = category
+                unit_major.save(update_fields=["major", "major_category", "updated_at"])
+            category_linked += 1
+        elif force and (unit_major.major_id or unit_major.major_category_id):
             unit_major.major = None
-            unit_major.save(update_fields=["major", "updated_at"])
+            unit_major.major_category = None
+            unit_major.save(update_fields=["major", "major_category", "updated_at"])
             cleared += 1
             skipped += 1
         else:
             skipped += 1
         if progress and (index == 1 or index % 1000 == 0 or index == total):
-            progress(index, total, linked, skipped, cleared)
-    return {"total": total, "linked": linked, "skipped": skipped, "cleared": cleared}
+            progress(index, total, linked + category_linked, skipped, cleared)
+    return {"total": total, "linked": linked, "category_linked": category_linked, "skipped": skipped, "cleared": cleared}
 
 
 def _major_name_map():
@@ -39,6 +49,15 @@ def _major_name_map():
         level = _catalog_level_for_major(major)
         if level:
             items.setdefault((level, _normalize_major_name(major.name)), major)
+    return items
+
+
+def _major_category_name_map():
+    items = {}
+    for category in MajorCategory.objects.all().order_by("code"):
+        level = _catalog_level_for_major_category(category)
+        if level:
+            items.setdefault((level, _normalize_major_name(category.name)), category)
     return items
 
 
@@ -54,6 +73,14 @@ def _match_major(major_map, level, major_name):
         major = major_map.get((level, candidate))
         if major:
             return major
+    return None
+
+
+def _match_major_category(category_map, level, major_name):
+    for candidate in _normalized_major_name_candidates(major_name):
+        category = category_map.get((level, candidate))
+        if category:
+            return category
     return None
 
 
@@ -88,5 +115,13 @@ def _catalog_level_for_major(major):
     if major.education_level == Major.EducationLevel.VOCATIONAL_COLLEGE:
         return Major.EducationLevel.VOCATIONAL_COLLEGE
     if major.education_level in {Major.EducationLevel.UNDERGRADUATE, Major.EducationLevel.VOCATIONAL_UNDERGRADUATE, ""}:
+        return Major.EducationLevel.UNDERGRADUATE
+    return ""
+
+
+def _catalog_level_for_major_category(category):
+    if category.education_level == Major.EducationLevel.VOCATIONAL_COLLEGE:
+        return Major.EducationLevel.VOCATIONAL_COLLEGE
+    if category.education_level in {Major.EducationLevel.UNDERGRADUATE, Major.EducationLevel.VOCATIONAL_UNDERGRADUATE, ""}:
         return Major.EducationLevel.UNDERGRADUATE
     return ""

@@ -1,4 +1,4 @@
-from django.db.models import Count
+from django.db.models import Count, Q
 
 from admissions.models import (
     AdmissionResult,
@@ -11,6 +11,7 @@ from admissions.models import (
     CollegeVerificationEvidence,
     EnrollmentPlan,
     Major,
+    MajorCategory,
     ScoreSegment,
     Source,
     SourceDocument,
@@ -58,10 +59,11 @@ def _counts():
         "college_ranks": CollegeRank.objects.count(),
         "major_metrics": CollegeMajorMetric.objects.count(),
         "majors": Major.objects.count(),
+        "major_categories": MajorCategory.objects.count(),
         "charters": CharterCoverage.objects.count(),
         "charter_facts": CharterFact.objects.count(),
         "plan_majors_2026": AdmissionUnitMajor.objects.filter(unit__batch__year=2026).count(),
-        "plan_majors_linked_to_catalog": AdmissionUnitMajor.objects.filter(major__isnull=False).count(),
+        "plan_majors_linked_to_catalog": AdmissionUnitMajor.objects.filter(Q(major__isnull=False) | Q(major_category__isnull=False)).count(),
         "plans": EnrollmentPlan.objects.count(),
         "score_segments": ScoreSegment.objects.count(),
         "admission_results": AdmissionResult.objects.count(),
@@ -81,6 +83,8 @@ def _warnings(report):
         warnings.append("院校专业评价指标为空")
     if counts["majors"] == 0:
         warnings.append("国家专业目录为空")
+    if counts["major_categories"] == 0:
+        warnings.append("国家专业类目录为空")
     if AdmissionResult.objects.filter(unit_major__major_name__contains="一般统考生").exists():
         warnings.append("录取结果专业名疑似混入招考类型：一般统考生")
     if AdmissionResult.objects.filter(unit_major__major_name__regex=r"\d{4}.+一般统考生").exists():

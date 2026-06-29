@@ -3,7 +3,7 @@ from django.db import models
 from .base import ExamTrack, TimeStampedModel
 from .college import College
 from .document import SourceDocument
-from .major import Major
+from .major import Major, MajorCategory
 
 
 class AdmissionBatch(TimeStampedModel):
@@ -60,6 +60,7 @@ class AdmissionUnitMajor(TimeStampedModel):
 
     unit = models.ForeignKey(AdmissionUnit, verbose_name="志愿单位/专业组", on_delete=models.CASCADE, related_name="unit_majors")
     major = models.ForeignKey(Major, verbose_name="专业目录", on_delete=models.SET_NULL, null=True, blank=True)
+    major_category = models.ForeignKey(MajorCategory, verbose_name="专业类目录", on_delete=models.SET_NULL, null=True, blank=True)
     major_code = models.CharField("招生专业代码", max_length=60)
     major_name = models.CharField("招生专业名称", max_length=160)
     plan_count = models.PositiveIntegerField("计划数", null=True, blank=True)

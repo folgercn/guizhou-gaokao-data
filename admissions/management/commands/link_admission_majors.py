@@ -22,7 +22,7 @@ class Command(BaseCommand):
         )
         self.stdout.write(
             self.style.SUCCESS(
-                f"招生专业关联完成：总计 {result['total']}，已关联 {result['linked']}，跳过 {result['skipped']}"
-                f"，清理 {result['cleared']}"
+                f"招生专业关联完成：总计 {result['total']}，单专业 {result['linked']}，跳过 {result['skipped']}"
+                f"，专业类 {result['category_linked']}，清理 {result['cleared']}"
             )
         )

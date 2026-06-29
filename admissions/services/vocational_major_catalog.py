@@ -4,7 +4,7 @@ from io import BytesIO
 from zipfile import ZipFile
 from xml.etree import ElementTree as ET
 
-from admissions.models import Major, Source, SourceDocument
+from admissions.models import Major, MajorCategory, Source, SourceDocument
 from admissions.services.collector import fetch_url_document
 from admissions.services.document_utils import document_storage_path
 
@@ -20,6 +20,7 @@ class VocationalMajorCatalogRow:
     name: str
     education_level: str
     discipline: str
+    category_code: str
     category: str
 
 
@@ -57,7 +58,9 @@ def parse_vocational_major_catalog_docx(content):
 
 def save_vocational_major_catalog_rows(rows):
     created = updated = 0
+    category_rows = {}
     for row in rows:
+        category_rows[(row.category_code, row.category, row.education_level)] = row.discipline
         _, was_created = Major.objects.update_or_create(
             code=row.code,
             defaults={
@@ -66,6 +69,21 @@ def save_vocational_major_catalog_rows(rows):
                 "discipline": row.discipline,
                 "category": row.category,
             },
+        )
+        created += int(was_created)
+        updated += int(not was_created)
+    categories = _save_vocational_major_categories(category_rows)
+    return {"created": created, "updated": updated, "categories_created": categories["created"], "categories_updated": categories["updated"]}
+
+
+def _save_vocational_major_categories(category_rows):
+    created = updated = 0
+    for (code, name, education_level), discipline in category_rows.items():
+        if not code or not name:
+            continue
+        _, was_created = MajorCategory.objects.update_or_create(
+            code=code,
+            defaults={"name": name, "education_level": education_level, "discipline": discipline},
         )
         created += int(was_created)
         updated += int(not was_created)
@@ -111,7 +129,7 @@ def _parse_catalog_table(table, education_level):
         if len(cells) == 1:
             text = cells[0]
             if re.match(r"^\d{2}.+大类$", text):
-                discipline = text
+                discipline = _label_name(text)
                 category = ""
             elif re.match(r"^\d{4}.+类$", text):
                 category = text
@@ -123,7 +141,8 @@ def _parse_catalog_table(table, education_level):
                     name=cells[2],
                     education_level=education_level,
                     discipline=discipline,
-                    category=category,
+                    category_code=_leading_code(category),
+                    category=_label_name(category),
                 )
             )
     return rows
@@ -131,6 +150,15 @@ def _parse_catalog_table(table, education_level):
 
 def _node_text(node):
     return "".join(text.text or "" for text in node.findall(".//w:t", DOCX_NS)).strip()
+
+
+def _leading_code(text):
+    match = re.match(r"^(\d+)", text or "")
+    return match.group(1) if match else ""
+
+
+def _label_name(text):
+    return re.sub(r"^\d+", "", text or "").strip()
 
 
 _SECTION_LEVELS = {

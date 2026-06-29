@@ -7,7 +7,7 @@ from zipfile import ZipFile
 from django.conf import settings
 from django.test import TestCase
 
-from admissions.models import AdmissionBatch, AdmissionResult, AdmissionUnit, AdmissionUnitMajor, CharterCoverage, CharterFact, College, CollegeMajorMetric, CollegeRank, CollegeVerificationEvidence, CrawlRun, Major, ScoreSegment, Source, SourceDocument
+from admissions.models import AdmissionBatch, AdmissionResult, AdmissionUnit, AdmissionUnitMajor, CharterCoverage, CharterFact, College, CollegeMajorMetric, CollegeRank, CollegeVerificationEvidence, CrawlRun, Major, MajorCategory, ScoreSegment, Source, SourceDocument
 from admissions.services import collect_source, seed_sources
 from admissions.services.admission_plan_text import extract_admission_plan_text
 from admissions.services.admission_plan_parser import ocr_tsv_column_lines, parse_admission_plan_document, parse_plan_lines, save_plan_rows
@@ -579,6 +579,9 @@ class UndergraduateMajorCatalogTests(TestCase):
         major = Major.objects.get(code="010101")
         self.assertEqual(major.name, "哲学")
         self.assertEqual(major.education_level, Major.EducationLevel.UNDERGRADUATE)
+        category = MajorCategory.objects.get(code="0101")
+        self.assertEqual(category.name, "哲学类")
+        self.assertEqual(category.education_level, Major.EducationLevel.UNDERGRADUATE)
 
 
 class VocationalMajorCatalogTests(TestCase):
@@ -613,8 +616,8 @@ class VocationalMajorCatalogTests(TestCase):
 
         self.assertEqual(len(rows), 3)
         self.assertEqual(rows[0].education_level, Major.EducationLevel.VOCATIONAL_COLLEGE)
-        self.assertEqual(rows[0].discipline, "41农林牧渔大类")
-        self.assertEqual(rows[0].category, "4101农业类")
+        self.assertEqual(rows[0].discipline, "农林牧渔大类")
+        self.assertEqual(rows[0].category, "农业类")
         self.assertEqual(rows[1].code, "520101K")
         self.assertEqual(rows[2].education_level, Major.EducationLevel.VOCATIONAL_UNDERGRADUATE)
 
@@ -634,6 +637,9 @@ class VocationalMajorCatalogTests(TestCase):
         major = Major.objects.get(code="530701")
         self.assertEqual(major.name, "电子商务")
         self.assertEqual(major.education_level, Major.EducationLevel.VOCATIONAL_COLLEGE)
+        category = MajorCategory.objects.get(code="5307")
+        self.assertEqual(category.name, "电子商务类")
+        self.assertEqual(category.education_level, Major.EducationLevel.VOCATIONAL_COLLEGE)
 
 
 class MajorLinkerTests(TestCase):
@@ -750,6 +756,20 @@ class MajorLinkerTests(TestCase):
         self.assertEqual(pharmacy_row.major, undergraduate)
         self.assertEqual(nursing_row.major, vocational)
         self.assertEqual(chinese_row.major, chinese)
+
+    def test_link_admission_majors_links_major_category(self):
+        category = MajorCategory.objects.create(code="0809", name="计算机类", education_level=Major.EducationLevel.UNDERGRADUATE)
+        college = College.objects.create(name="测试大学")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="本科批")
+        unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001")
+        unit_major = AdmissionUnitMajor.objects.create(unit=unit, major_code="101", major_name="计算机类")
+
+        result = link_admission_majors_to_catalog()
+
+        unit_major.refresh_from_db()
+        self.assertEqual(result["category_linked"], 1)
+        self.assertIsNone(unit_major.major)
+        self.assertEqual(unit_major.major_category, category)
 
 
 class ScoreSegmentParserTests(TestCase):

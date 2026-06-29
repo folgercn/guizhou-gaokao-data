@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from admissions.models import College, CollegeMajor, CollegeMajorMetric, CollegeRank, CollegeTag, CollegeVerificationEvidence, Major
+from admissions.models import College, CollegeMajor, CollegeMajorMetric, CollegeRank, CollegeTag, CollegeVerificationEvidence, Major, MajorCategory
 
 
 class CollegeTagInline(admin.TabularInline):
@@ -52,6 +52,13 @@ class MajorAdmin(admin.ModelAdmin):
     list_display = ["code", "name", "education_level", "discipline", "category", "degree_type", "study_years"]
     list_filter = ["education_level", "discipline", "category"]
     search_fields = ["code", "name", "discipline", "category"]
+
+
+@admin.register(MajorCategory)
+class MajorCategoryAdmin(admin.ModelAdmin):
+    list_display = ["code", "name", "education_level", "discipline"]
+    list_filter = ["education_level", "discipline"]
+    search_fields = ["code", "name", "discipline"]
 
 
 @admin.register(CollegeMajor)
