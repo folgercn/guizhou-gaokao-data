@@ -6,6 +6,7 @@ db.sqlite3
 data/raw/
 data/extracted/
 data/processed/
+data/backups/
 .DS_Store
 .pytest_cache/
 htmlcov/
