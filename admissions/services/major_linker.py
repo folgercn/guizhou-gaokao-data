@@ -93,17 +93,39 @@ def _normalized_major_name_candidates(name):
     base = _normalize_major_name(name)
     candidates = [base]
     candidates.extend(_noisy_prefix_candidates(base))
-    for suffix in ["思想政治", "不限", "物理", "化学", "生物", "政治", "历史", "地理"]:
+    for suffix in ["思想政治", "普通类", "普通", "航海类", "航海", "不限", "物理", "化学", "生物", "政治", "历史", "地理"]:
         if base.endswith(suffix) and len(base) >= len(suffix) + 2:
-            candidates.append(base[: -len(suffix)])
+            stripped = base[: -len(suffix)]
+            _append_normalized_candidate(candidates, stripped)
+            _append_normalized_candidate(candidates, re.sub(r"[A-Z]$", "", stripped))
+            _append_subject_tail_candidates(candidates, stripped)
     for suffix in ["理", "文"]:
         if base.endswith(suffix) and len(base) >= 4:
-            candidates.append(base[: -len(suffix)])
+            _append_normalized_candidate(candidates, base[: -len(suffix)])
     if base.endswith(("医学", "药学", "护理学", "中药学", "中医学")):
         candidates.append(base)
     if not base.endswith("学") and len(base) > 2:
         candidates.append(f"{base}学")
     return list(dict.fromkeys(candidate for candidate in candidates if candidate))
+
+
+def _append_normalized_candidate(candidates, value):
+    value = str(value or "").strip()
+    if not value:
+        return
+    candidates.append(value)
+    normalized = _normalize_major_name(value)
+    if normalized != value:
+        candidates.append(normalized)
+
+
+def _append_subject_tail_candidates(candidates, value):
+    value = str(value or "").strip()
+    for suffix in ["思想政治", "不限", "物理", "化学", "生物", "政治", "历史", "地理"]:
+        if value.endswith(suffix) and len(value) >= len(suffix) + 2:
+            stripped = value[: -len(suffix)]
+            _append_normalized_candidate(candidates, stripped)
+            _append_normalized_candidate(candidates, re.sub(r"[A-Z]$", "", stripped))
 
 
 def _noisy_prefix_candidates(base):
