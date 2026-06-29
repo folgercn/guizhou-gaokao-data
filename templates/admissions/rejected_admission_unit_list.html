@@ -20,12 +20,18 @@
       <option value="{{ value }}"{% if track == value %} selected{% endif %}>{{ label }}</option>
     {% endfor %}
   </select>
+  <select name="triage">
+    <option value="">全部处理建议</option>
+    {% for item in triage_groups %}
+      <option value="{{ item.value }}"{% if triage == item.value %} selected{% endif %}>{{ item.label }}（{{ item.total }}）</option>
+    {% endfor %}
+  </select>
   <button type="submit">筛选</button>
 </form>
 
 <section>
   <h2>总数 {{ total }}</h2>
-  <p class="muted">有候选 {{ with_candidates }}，无候选 {{ without_candidates }}</p>
+  <p class="muted">当前筛选 {{ total }} / 全部 {{ overall_total }}；有候选 {{ with_candidates }}，无候选 {{ without_candidates }}</p>
   <table>
     <thead>
       <tr>

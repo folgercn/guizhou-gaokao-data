@@ -125,18 +125,26 @@ def plan_major_list(request):
 def rejected_admission_unit_list(request):
     year = int(request.GET.get("year") or 0) or None
     track = request.GET.get("track", "").strip()
+    triage = request.GET.get("triage", "").strip()
     result = rejected_college_admission_units(limit=0, year=year, track=track)
-    page = Paginator(result["rows"], 50).get_page(request.GET.get("page"))
+    rows = result["rows"]
+    if triage:
+        rows = [row for row in rows if row["triage"]["level"] == triage]
+    triage_groups = _count_rejected_unit_triage_groups(result["rows"])
+    page = Paginator(rows, 50).get_page(request.GET.get("page"))
     return render(
         request,
         "admissions/rejected_admission_unit_list.html",
         {
             "page": page,
-            "total": result["total"],
+            "total": len(rows),
+            "overall_total": result["total"],
             "with_candidates": result["with_candidates"],
             "without_candidates": result["without_candidates"],
             "year": year or "",
             "track": track,
+            "triage": triage,
+            "triage_groups": triage_groups,
             "tracks": ExamTrack.choices,
         },
     )
@@ -145,6 +153,14 @@ def rejected_admission_unit_list(request):
 def _choice_labeled_groups(rows, choices, field):
     labels = dict(choices)
     return [{field: row[field], "label": labels.get(row[field], row[field] or "-"), "total": row["total"]} for row in rows]
+
+
+def _count_rejected_unit_triage_groups(rows):
+    labels = {"safe": "可自动修复", "manual": "人工核验", "risk": "高风险"}
+    counts = {key: 0 for key in labels}
+    for row in rows:
+        counts[row["triage"]["level"]] = counts.get(row["triage"]["level"], 0) + 1
+    return [{"value": key, "label": labels.get(key, key), "total": value} for key, value in counts.items() if value]
 
 
 @login_required

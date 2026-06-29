@@ -117,6 +117,12 @@ class DashboardViewTests(TestCase):
         self.assertContains(response, "原文")
         self.assertNotContains(response, "物理专业")
 
+        manual_response = self.client.get(reverse("rejected_admission_unit_list"), {"year": "2026", "track": "history", "triage": "safe"})
+
+        self.assertEqual(manual_response.status_code, 200)
+        self.assertContains(manual_response, "可自动修复")
+        self.assertContains(manual_response, "候选大学")
+
     def test_college_list_filters_by_evidence_source_count(self):
         user = get_user_model().objects.create_user(username="college", password="secret")
         self.client.force_login(user)
