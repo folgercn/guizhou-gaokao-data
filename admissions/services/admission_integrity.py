@@ -5,7 +5,7 @@ from pathlib import Path
 from django.conf import settings
 from django.db import transaction
 
-from admissions.models import AdmissionResult, AdmissionUnit, AdmissionUnitMajor, College, EnrollmentPlan, VerificationStatus
+from admissions.models import AdmissionResult, AdmissionUnit, AdmissionUnitMajor, College, EnrollmentPlan, VerificationStatus, VolunteerChoice
 
 
 def rejected_college_admission_units(limit=50, year=None, track="", triage_level=""):
@@ -211,6 +211,40 @@ def repair_rejected_admission_units(year=None, track="", dry_run=True, limit=Non
     return result
 
 
+def purge_rejected_plan_units(year, track="", dry_run=True, limit=None):
+    result = {"checked": 0, "purged": 0, "skipped": 0, "items": []}
+    units = (
+        AdmissionUnit.objects.filter(batch__year=year, college__verification_status=VerificationStatus.REJECTED)
+        .select_related("college", "batch")
+        .order_by("batch__track", "batch__batch_name", "group_code", "id")
+    )
+    if track:
+        units = units.filter(batch__track=track)
+    if limit:
+        units = units[:limit]
+    for unit in units:
+        item = purge_rejected_plan_unit(unit.id, dry_run=dry_run)
+        result["checked"] += 1
+        result[item["action"]] += 1
+        result["items"].append(item)
+    return result
+
+
+@transaction.atomic
+def purge_rejected_plan_unit(unit_id, dry_run=True):
+    unit = AdmissionUnit.objects.select_related("batch", "college").get(id=unit_id)
+    item = _purge_item(unit, "purged", dry_run=dry_run)
+    reason = _blocked_purge_reason(unit)
+    if reason:
+        return _purge_item(unit, "skipped", reason=reason, dry_run=dry_run)
+    if dry_run:
+        return item
+    EnrollmentPlan.objects.filter(unit=unit).delete()
+    unit.unit_majors.all().delete()
+    unit.delete()
+    return item
+
+
 @transaction.atomic
 def repair_rejected_admission_unit_to_college(unit_id, target_college_id, dry_run=True):
     unit = AdmissionUnit.objects.select_related("batch", "college").get(id=unit_id)
@@ -266,6 +300,32 @@ def _repair_one_rejected_unit(unit, dry_run=True):
 def _has_unit_major_conflicts(source_unit, target_unit):
     target_keys = set(target_unit.unit_majors.values_list("major_code", "major_name"))
     return any(key in target_keys for key in source_unit.unit_majors.values_list("major_code", "major_name"))
+
+
+def _blocked_purge_reason(unit):
+    if unit.college.verification_status != VerificationStatus.REJECTED:
+        return "college_not_rejected"
+    if AdmissionResult.objects.filter(unit=unit).exists():
+        return "has_admission_results"
+    if VolunteerChoice.objects.filter(unit=unit).exists():
+        return "has_volunteer_choices"
+    return ""
+
+
+def _purge_item(unit, action, reason="", dry_run=False):
+    return {
+        "action": action,
+        "unit_id": unit.id,
+        "college": unit.college.name,
+        "year": unit.batch.year,
+        "track": unit.batch.track,
+        "batch": unit.batch.batch_name,
+        "group_code": unit.group_code,
+        "major_count": unit.unit_majors.count(),
+        "plan_count": EnrollmentPlan.objects.filter(unit=unit).count(),
+        "reason": reason,
+        "dry_run": dry_run,
+    }
 
 
 def _repair_item(unit, action, target=None, target_college=None, reason="", candidates=None, dry_run=False):

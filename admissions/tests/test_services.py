@@ -11,7 +11,7 @@ from admissions.models import AdmissionBatch, AdmissionResult, AdmissionUnit, Ad
 from admissions.services import collect_source, seed_sources
 from admissions.services.admission_plan_text import extract_admission_plan_text
 from admissions.services.admission_plan_parser import ocr_tsv_column_lines, parse_admission_plan_document, parse_plan_lines, save_plan_rows
-from admissions.services.admission_integrity import cleaned_college_name_candidate, rejected_college_admission_units, rejected_unit_repair_candidates, rejected_unit_source_context, repair_rejected_admission_unit_to_college, repair_rejected_admission_units, weak_candidate_names_from_context, weak_candidates_from_context
+from admissions.services.admission_integrity import cleaned_college_name_candidate, purge_rejected_plan_unit, purge_rejected_plan_units, rejected_college_admission_units, rejected_unit_repair_candidates, rejected_unit_source_context, repair_rejected_admission_unit_to_college, repair_rejected_admission_units, weak_candidate_names_from_context, weak_candidates_from_context
 from admissions.services.admission_result_parser import parse_result_lines, save_admission_result_rows
 from admissions.services.batch_normalizer import normalize_admission_batches, normalize_batch_name
 from admissions.services.college_audit import audit_college_verification, college_verification_issue_summary, college_verification_issues, normalized_evidence_conflicts
@@ -1106,6 +1106,46 @@ class AdmissionPlanParserTests(TestCase):
         self.assertEqual(result["repaired"], 0)
         self.assertEqual(result["skipped"], 1)
         self.assertTrue(AdmissionUnit.objects.filter(id=rejected_unit.id).exists())
+
+    def test_purge_rejected_plan_units_dry_run_preserves_rows(self):
+        rejected = College.objects.create(name="污染", verification_status="rejected")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="本科批")
+        unit = AdmissionUnit.objects.create(batch=batch, college=rejected, group_code="4200")
+        major = AdmissionUnitMajor.objects.create(unit=unit, major_code="501", major_name="误识别专业")
+        EnrollmentPlan.objects.create(year=2026, batch=batch, unit=unit, unit_major=major, plan_count=1)
+
+        result = purge_rejected_plan_units(year=2026, track="physics", dry_run=True)
+
+        self.assertEqual(result["checked"], 1)
+        self.assertEqual(result["purged"], 1)
+        self.assertTrue(AdmissionUnit.objects.filter(id=unit.id).exists())
+        self.assertTrue(EnrollmentPlan.objects.filter(unit=unit).exists())
+
+    def test_purge_rejected_plan_unit_deletes_plan_major_and_unit(self):
+        rejected = College.objects.create(name="污染", verification_status="rejected")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="本科批")
+        unit = AdmissionUnit.objects.create(batch=batch, college=rejected, group_code="4200")
+        major = AdmissionUnitMajor.objects.create(unit=unit, major_code="501", major_name="误识别专业")
+        EnrollmentPlan.objects.create(year=2026, batch=batch, unit=unit, unit_major=major, plan_count=1)
+
+        result = purge_rejected_plan_unit(unit.id, dry_run=False)
+
+        self.assertEqual(result["action"], "purged")
+        self.assertFalse(EnrollmentPlan.objects.filter(unit_id=unit.id).exists())
+        self.assertFalse(AdmissionUnitMajor.objects.filter(id=major.id).exists())
+        self.assertFalse(AdmissionUnit.objects.filter(id=unit.id).exists())
+
+    def test_purge_rejected_plan_unit_skips_admission_results(self):
+        rejected = College.objects.create(name="污染", verification_status="rejected")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="本科批")
+        unit = AdmissionUnit.objects.create(batch=batch, college=rejected, group_code="4200")
+        AdmissionResult.objects.create(year=2026, batch=batch, college=rejected, unit=unit, min_score=500, min_rank=10000)
+
+        result = purge_rejected_plan_unit(unit.id, dry_run=False)
+
+        self.assertEqual(result["action"], "skipped")
+        self.assertEqual(result["reason"], "has_admission_results")
+        self.assertTrue(AdmissionUnit.objects.filter(id=unit.id).exists())
 
     def test_parse_admission_plan_document_skips_marked_success_without_force(self):
         source = Source.objects.create(title="专业目录", source_type=Source.SourceType.ADMISSION_PLAN, url="https://example.test")
