@@ -15,11 +15,12 @@ class ChsiCharterSpider(scrapy.Spider):
         "ROBOTSTXT_OBEY": False,
     }
 
-    def __init__(self, max_pages=1, max_schools=None, year=None, *args, **kwargs):
+    def __init__(self, max_pages=1, max_schools=None, year=None, skip_school_ids="", *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.max_pages = int(max_pages)
         self.max_schools = int(max_schools) if max_schools else None
         self.year = int(year) if year else None
+        self.skip_school_ids = {value for value in skip_school_ids.split(",") if value}
         self.seen = 0
 
     async def start(self):
@@ -33,6 +34,8 @@ class ChsiCharterSpider(scrapy.Spider):
     def parse_list(self, response, page):
         year = self.year or parse_year(response.text)
         for school in parse_school_cards(response.text):
+            if school.school_id in self.skip_school_ids:
+                continue
             if self.max_schools and self.seen >= self.max_schools:
                 return
             self.seen += 1

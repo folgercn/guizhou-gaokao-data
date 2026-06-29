@@ -4,6 +4,7 @@ from admissions.models import CharterCoverage, Source, SourceDocument
 from admissions.scrapers.items import CharterItem
 from admissions.scrapers.pipelines import ChsiCharterPipeline
 from admissions.services.chsi_parser import parse_latest_charter_link, parse_school_cards, parse_year
+from admissions.services.charter_storage import save_charter_item
 
 
 LIST_HTML = """
@@ -44,27 +45,43 @@ class ChsiParserTests(TestCase):
 
 
 class ChsiPipelineTests(TestCase):
-    def test_pipeline_records_coverage_and_document(self):
-        source = Source.objects.create(title="阳光高考招生章程", source_type=Source.SourceType.CHARTER, url="https://example.test")
+    def test_pipeline_collects_items_without_database_writes(self):
         pipeline = ChsiCharterPipeline()
-        pipeline.source = source
-        item = CharterItem(
-            year=2026,
-            list_page=1,
-            school_id="48",
-            school_name="南开大学",
-            province="天津",
-            authority="教育部",
-            tags=["本科"],
-            has_info=True,
-            detail_url="https://example.test/detail",
-            charter_url="https://example.test/doc",
-            charter_title="南开大学2026年本科招生章程",
-            html="<html><title>章程原文</title><body>招生章程正文</body></html>".encode(),
-            status_code=200,
-        )
+        pipeline.items = []
+        pipeline.total = 1
+        pipeline.log_every = 20
+        pipeline.started_at = 1
+        pipeline.count = 0
 
-        pipeline._process_item_sync(item)
+        pipeline.process_item(_charter_item(), None)
+
+        self.assertEqual(len(pipeline.items), 1)
+        self.assertEqual(CharterCoverage.objects.count(), 0)
+
+
+class CharterStorageTests(TestCase):
+    def test_save_charter_item_records_coverage_and_document(self):
+        source = Source.objects.create(title="阳光高考招生章程", source_type=Source.SourceType.CHARTER, url="https://example.test")
+
+        save_charter_item(source, _charter_item())
 
         self.assertEqual(CharterCoverage.objects.filter(status=CharterCoverage.Status.FETCHED).count(), 1)
         self.assertEqual(SourceDocument.objects.count(), 1)
+
+
+def _charter_item():
+    return CharterItem(
+        year=2026,
+        list_page=1,
+        school_id="48",
+        school_name="南开大学",
+        province="天津",
+        authority="教育部",
+        tags=["本科"],
+        has_info=True,
+        detail_url="https://example.test/detail",
+        charter_url="https://example.test/doc",
+        charter_title="南开大学2026年本科招生章程",
+        html="<html><title>章程原文</title><body>招生章程正文</body></html>".encode(),
+        status_code=200,
+    )
