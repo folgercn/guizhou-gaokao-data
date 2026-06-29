@@ -2,6 +2,7 @@ import re
 from collections import defaultdict
 
 from admissions.models import College, CollegeVerificationEvidence, VerificationStatus
+from admissions.services.college_integrity import invalid_college_reason
 
 
 IGNORED_CONFLICT_FIELDS = {"code", "school_identifier"}
@@ -15,8 +16,14 @@ def audit_college_verification(limit=None):
     verified = 0
     needs_review = 0
     pending = 0
+    rejected = 0
     for college in colleges:
         processed += 1
+        if invalid_college_reason(college):
+            college.verification_status = VerificationStatus.REJECTED
+            rejected += 1
+            college.save(update_fields=["verification_status"])
+            continue
         conflicts = normalized_evidence_conflicts(college)
         source_count = (
             college.verification_evidence.values_list("source_kind", flat=True).distinct().count()
@@ -31,13 +38,15 @@ def audit_college_verification(limit=None):
             college.verification_status = VerificationStatus.PENDING
             pending += 1
         college.save(update_fields=["verification_status"])
-    return {"processed": processed, "verified": verified, "needs_review": needs_review, "pending": pending}
+    return {"processed": processed, "verified": verified, "needs_review": needs_review, "pending": pending, "rejected": rejected}
 
 
 def college_verification_issues(limit=50):
     issues = []
     for college in College.objects.prefetch_related("verification_evidence").order_by("verification_status", "name"):
         conflicts = normalized_evidence_conflicts(college)
+        if invalid_college_reason(college):
+            continue
         source_kinds = sorted(set(college.verification_evidence.values_list("source_kind", flat=True)))
         if conflicts:
             issues.append(

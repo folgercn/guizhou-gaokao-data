@@ -14,6 +14,7 @@ from admissions.services.admission_plan_parser import ocr_tsv_column_lines, pars
 from admissions.services.admission_result_parser import parse_result_lines, save_admission_result_rows
 from admissions.services.batch_normalizer import normalize_admission_batches, normalize_batch_name
 from admissions.services.college_audit import audit_college_verification, college_verification_issues, normalized_evidence_conflicts
+from admissions.services.college_integrity import audit_invalid_colleges, mark_invalid_colleges
 from admissions.services.chsi_college import collect_chsi_college_evidence, parse_chsi_college_list, save_chsi_college_evidence
 from admissions.services.chsi_college_appraisal import parse_college_appraisal_rows, sync_chsi_college_appraisals
 from admissions.services.chsi_major_metrics import parse_major_metric_rows, save_major_metric_rows
@@ -468,6 +469,15 @@ class CollegeVerificationTests(TestCase):
         self.assertEqual(result["processed"], 2)
         self.assertEqual(result["needs_review"], 1)
 
+    def test_college_audit_keeps_invalid_colleges_rejected(self):
+        invalid = College.objects.create(name="0元/年；办学地点：滨海校区]")
+
+        result = audit_college_verification()
+
+        invalid.refresh_from_db()
+        self.assertEqual(result["rejected"], 1)
+        self.assertEqual(invalid.verification_status, "rejected")
+
     def test_college_verification_issues_explains_conflicts_and_missing_sources(self):
         conflict = College.objects.create(name="冲突大学")
         pending = College.objects.create(name="待核验大学")
@@ -492,6 +502,26 @@ class CollegeVerificationTests(TestCase):
         self.assertIn("主管部门", issues[0]["details"])
         self.assertEqual(issues[1]["reason"], "证据源不足")
         self.assertEqual(issues[1]["source_count"], 1)
+
+    def test_invalid_college_audit_marks_obvious_ocr_fragments_only(self):
+        invalid = College.objects.create(name="0元/年）；办学地点：滨海校区]")
+        valid = College.objects.create(name="正常大学")
+        CollegeVerificationEvidence.objects.create(
+            college=valid,
+            field_name=CollegeVerificationEvidence.FieldName.NAME,
+            field_value="正常大学",
+            source_kind=CollegeVerificationEvidence.SourceKind.MOE_LIST,
+        )
+
+        rows = audit_invalid_colleges()
+        result = mark_invalid_colleges()
+
+        invalid.refresh_from_db()
+        valid.refresh_from_db()
+        self.assertEqual([item["college"] for item in rows], [invalid])
+        self.assertEqual(result["marked"], 1)
+        self.assertEqual(invalid.verification_status, "rejected")
+        self.assertNotEqual(valid.verification_status, "rejected")
 
 
 class ChsiProfileDetailTests(TestCase):

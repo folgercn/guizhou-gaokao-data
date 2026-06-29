@@ -17,7 +17,8 @@ class Command(BaseCommand):
         self.stdout.write(
             self.style.SUCCESS(
                 f"院校核验审计完成：本次处理 {result['processed']}，"
-                f"已核验 {result['verified']}，需复核 {result['needs_review']}，待核验 {result['pending']}"
+                f"已核验 {result['verified']}，需复核 {result['needs_review']}，"
+                f"待核验 {result['pending']}，已废弃 {result['rejected']}"
             )
         )
         if options["show_issues"]:

@@ -14,10 +14,24 @@
 .venv/bin/python manage.py audit_colleges
 ```
 
+审计明显由 OCR/切行产生的无效院校：
+
+```bash
+.venv/bin/python manage.py audit_invalid_colleges --limit 0
+```
+
+确认无误后只标记为“已废弃”，不删除原始记录：
+
+```bash
+.venv/bin/python manage.py audit_invalid_colleges --fix --limit 0
+.venv/bin/python manage.py audit_colleges --show-issues --issue-limit 20
+```
+
 页面核验入口：
 
 - `/colleges/?status=needs_review`：主管部门、办学层次等字段有冲突。
 - `/colleges/?status=pending`：证据源不足，后续补来源。
+- `/colleges/?status=rejected`：明显无效或已废弃院校记录。
 - `/colleges/?ownership=public`：公办院校。
 - `/colleges/?ownership=private`：民办院校。
 - `/colleges/?ownership=sino_foreign`：中外合作办学院校。
