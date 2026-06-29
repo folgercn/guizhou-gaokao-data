@@ -86,6 +86,9 @@ class UnlinkedMajorAuditTests(TestCase):
             "历史学类]": "ocr_noise",
             "英语学限限": "ocr_noise",
             "护理学色弱考生不予录取，学地": "ocr_noise",
+            "低空智联网技术高职（专科）": "ocr_noise",
+            "云计算技术应用Q1828泉州经贸职业技术学院（福建20泉州）R": "ocr_noise",
+            "互联网金融应用、代码Bete+专业再选科目计划语种学”学费": "ocr_noise",
             "汉语言文学思想政治": "subject_suffix",
             "司法警务": "military_police",
         }
@@ -119,6 +122,8 @@ class UnlinkedMajorAuditTests(TestCase):
         self.assertEqual(report["total"], 1)
         self.assertEqual(report["by_reason"], {"preparatory": 1})
         self.assertEqual(report["top_names"], [("少数民族预科", 1)])
+        self.assertEqual(report["details"][0]["major_code"], "101")
+        self.assertEqual(report["details"][0]["reason"], "preparatory")
 
 
 class SpecialTypeMarkerTests(TestCase):
@@ -165,12 +170,19 @@ class PlanQualityMarkerTests(TestCase):
     def test_ocr_noise_reasons_allows_simple_campus_suffixes(self):
         self.assertNotIn("field_leak", ocr_noise_reasons("护理学（东莞校区）"))
         self.assertNotIn("field_leak", ocr_noise_reasons("人工智能（中卫校区）"))
+        self.assertNotIn("field_leak", ocr_noise_reasons("制药工程（国家卓越工程师学院）"))
+        self.assertNotIn("field_leak", ocr_noise_reasons("环境工程（绿色钛现代产业学院）"))
+        self.assertNotIn("field_leak", ocr_noise_reasons("计算机科学与技术（知行创新班101计划拔尖基地班）"))
+        self.assertNotIn("field_leak", ocr_noise_reasons("资源勘查工程（国家一流及特色专业，卓越工程师培养计划）"))
 
         self.assertIn("field_leak", ocr_noise_reasons("财务管理年校区"))
         self.assertIn("field_leak", ocr_noise_reasons("学前教育类，学点:校区"))
         self.assertIn("field_leak", ocr_noise_reasons("酒店管理(数智酒店与运营管理方向)泉州校区]"))
         self.assertIn("field_leak", ocr_noise_reasons("英语学限限"))
         self.assertIn("field_leak", ocr_noise_reasons("护理学色弱考生不予录取，学地"))
+        self.assertIn("field_leak", ocr_noise_reasons("低空智联网技术高职（专科）"))
+        self.assertIn("field_leak", ocr_noise_reasons("云计算技术应用Q1828泉州经贸职业技术学院（福建20泉州）R"))
+        self.assertIn("field_leak", ocr_noise_reasons("互联网金融应用、代码Bete+专业再选科目计划语种学”学费"))
 
     def test_classify_quality_status(self):
         college = College.objects.create(name="测试大学")

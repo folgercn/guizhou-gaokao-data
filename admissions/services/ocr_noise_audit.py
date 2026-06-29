@@ -59,7 +59,7 @@ def ocr_noise_reasons(text):
         reasons.append("too_long")
     if value.count("[") != value.count("]") or value.count("（") != value.count("）"):
         reasons.append("unbalanced_bracket")
-    if re.search(r"(学地点|办学地点|办学地|学点|学费|限不限|不限限|限限|色盲|色弱|不予录取)", value) or _looks_like_campus_field_leak(value):
+    if _looks_like_field_leak(value) or _looks_like_campus_field_leak(value):
         reasons.append("field_leak")
     return reasons
 
@@ -71,6 +71,19 @@ def _looks_like_campus_field_leak(value):
     if re.search(r"[（(][^（）()]{1,20}校区[）)]$", text) and len(text) <= 40:
         return False
     return bool(re.search(r"(年校区|校区\]|校区.*校区|[:：;；，,].*校区|校区.*[:：;；，,])", text)) or len(text) > 40
+
+
+def _looks_like_field_leak(value):
+    text = str(value or "")
+    if re.search(r"(学地点|办学地点|办学地|学点|学费|限不限|不限限|限限|色盲|色弱|不予录取|不招色|考生慎报)", text):
+        return True
+    if re.search(r"(代码|再选科目|语种|学费)", text) and re.search(r"(专业|院|校区|不限|\d)", text):
+        return True
+    if re.search(r"(职业技术学院|职业学院)", text) and len(text) > 12:
+        return True
+    if re.search(r"(高职[（(]专科[）)]|本科批|专科批)", text):
+        return True
+    return False
 
 
 def _strip_valid_major_acronyms(value):

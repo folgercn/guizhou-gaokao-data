@@ -14,23 +14,18 @@ def audit_unlinked_plan_majors(year=2026, limit=30, reason=""):
     by_reason = Counter()
     top_names = Counter()
     examples = {}
+    details = []
     for row in rows:
         row_reason = classify_unlinked_major(row)
         if reason and row_reason != reason:
             continue
         by_reason[row_reason] += 1
         top_names[row.major_name] += 1
+        if len(details) < limit:
+            details.append(_detail(row, row_reason))
         examples.setdefault(
             row_reason,
-            {
-                "major_name": row.major_name,
-                "quality_status": row.quality_status,
-                "special_type": row.special_type,
-                "college": row.unit.college.name,
-                "batch": row.unit.batch.batch_name,
-                "track": row.unit.batch.track,
-                "study_years": row.study_years,
-            },
+            _detail(row, row_reason),
         )
     return {
         "year": year,
@@ -38,6 +33,7 @@ def audit_unlinked_plan_majors(year=2026, limit=30, reason=""):
         "by_reason": dict(by_reason.most_common()),
         "top_names": top_names.most_common(limit),
         "examples": examples,
+        "details": details,
     }
 
 
@@ -66,3 +62,19 @@ def classify_unlinked_major_name(name):
     if re.search(r"(生物|化学|物理|历史|地理|政治|思想政治|不限)$", text):
         return "subject_suffix"
     return "manual_review"
+
+
+def _detail(row, reason):
+    return {
+        "id": row.id,
+        "reason": reason,
+        "major_code": row.major_code,
+        "major_name": row.major_name,
+        "quality_status": row.quality_status,
+        "special_type": row.special_type,
+        "college": row.unit.college.name,
+        "group_code": row.unit.group_code,
+        "batch": row.unit.batch.batch_name,
+        "track": row.unit.batch.track,
+        "study_years": row.study_years,
+    }

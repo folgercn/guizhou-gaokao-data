@@ -26,3 +26,11 @@ class Command(BaseCommand):
         self.stdout.write("高频专业名:")
         for name, count in report["top_names"]:
             self.stdout.write(f"- {name}: {count}")
+        self.stdout.write("明细:")
+        for row in report["details"]:
+            self.stdout.write(
+                "- "
+                f"#{row['id']} {row['college']} {row['track']} {row['batch']} "
+                f"组{row['group_code']} 专业{row['major_code']} "
+                f"[{row['reason']}] {row['major_name']}"
+            )
