@@ -116,7 +116,7 @@ def _parse_catalog_table(table, education_level):
             elif re.match(r"^\d{4}.+类$", text):
                 category = text
             continue
-        if len(cells) >= 3 and re.fullmatch(r"\d{6}", cells[1]):
+        if len(cells) >= 3 and re.fullmatch(r"\d{6}[A-Z]?", cells[1]):
             rows.append(
                 VocationalMajorCatalogRow(
                     code=cells[1],

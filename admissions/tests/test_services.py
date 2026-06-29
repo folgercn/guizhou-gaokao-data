@@ -577,6 +577,7 @@ class VocationalMajorCatalogTests(TestCase):
                             ["41农林牧渔大类"],
                             ["4101农业类"],
                             ["1", "410101", "种子生产与经营"],
+                            ["2", "520101K", "临床医学"],
                         ],
                     ),
                     ("p", "高等职业教育本科专业"),
@@ -593,11 +594,12 @@ class VocationalMajorCatalogTests(TestCase):
             )
         )
 
-        self.assertEqual(len(rows), 2)
+        self.assertEqual(len(rows), 3)
         self.assertEqual(rows[0].education_level, Major.EducationLevel.VOCATIONAL_COLLEGE)
         self.assertEqual(rows[0].discipline, "41农林牧渔大类")
         self.assertEqual(rows[0].category, "4101农业类")
-        self.assertEqual(rows[1].education_level, Major.EducationLevel.VOCATIONAL_UNDERGRADUATE)
+        self.assertEqual(rows[1].code, "520101K")
+        self.assertEqual(rows[2].education_level, Major.EducationLevel.VOCATIONAL_UNDERGRADUATE)
 
     def test_save_vocational_major_catalog_rows_upserts_level(self):
         rows = parse_vocational_major_catalog_docx(
@@ -693,6 +695,44 @@ class MajorLinkerTests(TestCase):
         self.assertEqual(result["linked"], 2)
         self.assertEqual(undergraduate_row.major, undergraduate)
         self.assertEqual(vocational_row.major, vocational)
+
+    def test_link_admission_majors_strips_ocr_subject_suffix_by_level(self):
+        undergraduate = Major.objects.create(code="100201K", name="临床医学", education_level=Major.EducationLevel.UNDERGRADUATE)
+        vocational = Major.objects.create(code="520101K", name="临床医学", education_level=Major.EducationLevel.VOCATIONAL_COLLEGE)
+        college = College.objects.create(name="测试医学院")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="普通类")
+        unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001")
+        undergraduate_row = AdmissionUnitMajor.objects.create(unit=unit, major_code="101", major_name="临床医学生物", study_years="5")
+        vocational_row = AdmissionUnitMajor.objects.create(unit=unit, major_code="102", major_name="临床医学生物", study_years="3")
+
+        result = link_admission_majors_to_catalog()
+
+        undergraduate_row.refresh_from_db()
+        vocational_row.refresh_from_db()
+        self.assertEqual(result["linked"], 2)
+        self.assertEqual(undergraduate_row.major, undergraduate)
+        self.assertEqual(vocational_row.major, vocational)
+
+    def test_link_admission_majors_strips_short_subject_suffix(self):
+        undergraduate = Major.objects.create(code="100701", name="药学", education_level=Major.EducationLevel.UNDERGRADUATE)
+        vocational = Major.objects.create(code="520201", name="护理", education_level=Major.EducationLevel.VOCATIONAL_COLLEGE)
+        chinese = Major.objects.create(code="050101", name="汉语言文学", education_level=Major.EducationLevel.UNDERGRADUATE)
+        college = College.objects.create(name="测试大学")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="普通类")
+        unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001")
+        pharmacy_row = AdmissionUnitMajor.objects.create(unit=unit, major_code="101", major_name="药学生物", study_years="4")
+        nursing_row = AdmissionUnitMajor.objects.create(unit=unit, major_code="102", major_name="护理生物", study_years="3")
+        chinese_row = AdmissionUnitMajor.objects.create(unit=unit, major_code="103", major_name="汉语言文学思想政治", study_years="4")
+
+        result = link_admission_majors_to_catalog()
+
+        pharmacy_row.refresh_from_db()
+        nursing_row.refresh_from_db()
+        chinese_row.refresh_from_db()
+        self.assertEqual(result["linked"], 3)
+        self.assertEqual(pharmacy_row.major, undergraduate)
+        self.assertEqual(nursing_row.major, vocational)
+        self.assertEqual(chinese_row.major, chinese)
 
 
 class ScoreSegmentParserTests(TestCase):

@@ -15,7 +15,7 @@ def link_admission_majors_to_catalog(limit=None, force=False, progress=None):
     linked = skipped = cleared = 0
     for index, unit_major in enumerate(queryset, start=1):
         level = _catalog_level_for_unit_major(unit_major)
-        major = major_map.get((level, _normalize_major_name(unit_major.major_name))) if level else None
+        major = _match_major(major_map, level, unit_major.major_name) if level else None
         if major:
             if unit_major.major_id != major.id:
                 unit_major.major = major
@@ -47,6 +47,27 @@ def _normalize_major_name(name):
     text = re.sub(r"[（(〈<《].*$", "", text)
     text = re.sub(r"(专业|类)$", "", text) if len(text) > 4 else text
     return re.sub(r"\s+", "", text)
+
+
+def _match_major(major_map, level, major_name):
+    for candidate in _normalized_major_name_candidates(major_name):
+        major = major_map.get((level, candidate))
+        if major:
+            return major
+    return None
+
+
+def _normalized_major_name_candidates(name):
+    base = _normalize_major_name(name)
+    candidates = [base]
+    for suffix in ["思想政治", "不限", "物理", "化学", "生物", "政治", "历史", "地理"]:
+        if base.endswith(suffix) and len(base) >= len(suffix) + 2:
+            candidates.append(base[: -len(suffix)])
+    if base.endswith(("医学", "药学", "护理学", "中药学", "中医学")):
+        candidates.append(base)
+    if not base.endswith("学") and len(base) > 2:
+        candidates.append(f"{base}学")
+    return list(dict.fromkeys(candidate for candidate in candidates if candidate))
 
 
 def _catalog_level_for_unit_major(unit_major):
