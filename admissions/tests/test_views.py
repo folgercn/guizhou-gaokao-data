@@ -82,9 +82,18 @@ class DashboardViewTests(TestCase):
         user = get_user_model().objects.create_user(username="pollution", password="secret")
         self.client.force_login(user)
         source = Source.objects.create(title="招生计划", source_type=Source.SourceType.ADMISSION_PLAN, url="https://example.test/plan")
-        document = SourceDocument.objects.create(source=source, title="2026计划", url="https://example.test/plan.pdf")
+        text_path = settings.DATA_DIR / "extracted" / "tests" / "rejected_unit_context.txt"
+        text_path.parent.mkdir(parents=True, exist_ok=True)
+        text_path.write_text("0001候选大学101法学不限1不限45000\n0003弱候选大学（贵州贵阳）\n", encoding="utf-8")
+        document = SourceDocument.objects.create(
+            source=source,
+            title="2026计划",
+            url="https://example.test/plan.pdf",
+            metadata={"admission_plan_text": {"text_path": "extracted/tests/rejected_unit_context.txt"}},
+        )
         college = College.objects.create(name="", verification_status="rejected")
         candidate = College.objects.create(name="候选大学")
+        College.objects.create(name="弱候选大学")
         batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="history", batch_name="本科批")
         physics_batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="本科批")
         unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001", source_document=document)
@@ -100,6 +109,7 @@ class DashboardViewTests(TestCase):
         self.assertContains(response, "有候选 1")
         self.assertContains(response, "0001")
         self.assertContains(response, "候选大学")
+        self.assertContains(response, "弱候选大学")
         self.assertContains(response, "法学")
         self.assertContains(response, "原文片段")
         self.assertContains(response, "原文")

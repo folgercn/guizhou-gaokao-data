@@ -55,8 +55,14 @@
               {% endfor %}
             </td>
             <td>
-              {% for name in item.weak_candidate_names %}
-                <div>{{ name }}</div>
+              {% for weak in item.weak_candidates %}
+                <div>
+                  {% if weak.college %}
+                    <a href="{% url 'college_detail' weak.college.id %}">{{ weak.name }}</a>
+                  {% else %}
+                    {{ weak.name }}
+                  {% endif %}
+                </div>
               {% empty %}
                 -
               {% endfor %}

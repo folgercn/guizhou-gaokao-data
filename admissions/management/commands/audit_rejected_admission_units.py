@@ -22,7 +22,7 @@ class Command(BaseCommand):
             unit = item["unit"]
             majors = "；".join(f"{code}{name}" for code, name in item["major_examples"]) or "-"
             candidates = " / ".join(candidate.college.name for candidate in item["repair_candidates"]) or "-"
-            weak_candidates = " / ".join(item["weak_candidate_names"]) or "-"
+            weak_candidates = " / ".join(_weak_candidate_label(row) for row in item["weak_candidates"]) or "-"
             source_title = unit.source_document.title if unit.source_document else "-"
             self.stdout.write(
                 f"- 单元#{unit.id} 院校#{unit.college_id} {unit.college.name or '<空>'} "
@@ -31,3 +31,7 @@ class Command(BaseCommand):
             )
             if item["source_context"]:
                 self.stdout.write(f"  原文片段：{item['source_context'][:180]}")
+
+
+def _weak_candidate_label(row):
+    return f"{row['name']}#{row['college'].id}" if row["college"] else row["name"]

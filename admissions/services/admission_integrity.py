@@ -5,7 +5,7 @@ from pathlib import Path
 from django.conf import settings
 from django.db import transaction
 
-from admissions.models import AdmissionResult, AdmissionUnit, AdmissionUnitMajor, EnrollmentPlan, VerificationStatus
+from admissions.models import AdmissionResult, AdmissionUnit, AdmissionUnitMajor, College, EnrollmentPlan, VerificationStatus
 
 
 def rejected_college_admission_units(limit=50, year=None, track=""):
@@ -42,6 +42,7 @@ def rejected_college_admission_units(limit=50, year=None, track=""):
                 "repair_candidates": candidates,
                 "source_context": context,
                 "weak_candidate_names": weak_candidate_names_from_context(context),
+                "weak_candidates": weak_candidates_from_context(context),
             }
         )
     return {"total": total, "displayed": len(rows), "with_candidates": with_candidates, "without_candidates": without_candidates, "rows": rows}
@@ -111,6 +112,14 @@ def weak_candidate_names_from_context(context):
         if _looks_like_college_name(name) and name not in names:
             names.append(name)
     return names[:5]
+
+
+def weak_candidates_from_context(context):
+    candidates = []
+    for name in weak_candidate_names_from_context(context):
+        matches = list(College.objects.filter(name=name).exclude(verification_status=VerificationStatus.REJECTED)[:2])
+        candidates.append({"name": name, "college": matches[0] if len(matches) == 1 else None, "match_count": len(matches)})
+    return candidates
 
 
 def _looks_like_college_name(name):
