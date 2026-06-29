@@ -66,6 +66,7 @@ def save_major_catalog_rows(rows):
             code=row.code,
             defaults={
                 "name": row.name,
+                "education_level": Major.EducationLevel.UNDERGRADUATE,
                 "discipline": row.discipline,
                 "category": row.category,
                 "notes": row.notes,

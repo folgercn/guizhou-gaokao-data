@@ -6,8 +6,15 @@ from .document import SourceDocument
 
 
 class Major(TimeStampedModel):
+    class EducationLevel(models.TextChoices):
+        UNDERGRADUATE = "undergraduate", "普通本科"
+        VOCATIONAL_UNDERGRADUATE = "vocational_undergraduate", "职业本科"
+        VOCATIONAL_COLLEGE = "vocational_college", "高职专科"
+        SECONDARY_VOCATIONAL = "secondary_vocational", "中职"
+
     code = models.CharField("专业代码", max_length=20, unique=True)
     name = models.CharField("专业名称", max_length=120)
+    education_level = models.CharField("目录层次", max_length=40, choices=EducationLevel.choices, blank=True)
     discipline = models.CharField("学科门类", max_length=80, blank=True)
     category = models.CharField("专业类", max_length=80, blank=True)
     degree_type = models.CharField("授予学位", max_length=80, blank=True)

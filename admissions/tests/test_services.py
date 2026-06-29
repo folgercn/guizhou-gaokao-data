@@ -1,6 +1,8 @@
 import subprocess
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import Mock, patch
+from zipfile import ZipFile
 
 from django.conf import settings
 from django.test import TestCase
@@ -24,6 +26,32 @@ from admissions.services.moe_college import parse_moe_college_rows, save_moe_col
 from admissions.services.major_linker import _normalize_major_name, link_admission_majors_to_catalog
 from admissions.services.score_segment_parser import extract_score_segment_rows, parse_score_segment_document
 from admissions.services.undergraduate_major_catalog import parse_undergraduate_major_catalog_text, save_major_catalog_rows
+from admissions.services.vocational_major_catalog import parse_vocational_major_catalog_docx, save_vocational_major_catalog_rows
+
+
+def _docx_with_blocks(blocks):
+    def paragraph(text):
+        return f"<w:p><w:r><w:t>{text}</w:t></w:r></w:p>"
+
+    def table(rows):
+        row_xml = []
+        for row in rows:
+            cells = "".join(f"<w:tc><w:p><w:r><w:t>{cell}</w:t></w:r></w:p></w:tc>" for cell in row)
+            row_xml.append(f"<w:tr>{cells}</w:tr>")
+        return f"<w:tbl>{''.join(row_xml)}</w:tbl>"
+
+    body = []
+    for kind, payload in blocks:
+        body.append(paragraph(payload) if kind == "p" else table(payload))
+    xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        f"<w:body>{''.join(body)}</w:body></w:document>"
+    )
+    data = BytesIO()
+    with ZipFile(data, "w") as archive:
+        archive.writestr("word/document.xml", xml)
+    return data.getvalue()
 
 
 class SourceSeedTests(TestCase):
@@ -531,7 +559,62 @@ class UndergraduateMajorCatalogTests(TestCase):
 
         self.assertEqual(first["created"], 1)
         self.assertEqual(second["updated"], 1)
-        self.assertEqual(Major.objects.get(code="010101").name, "哲学")
+        major = Major.objects.get(code="010101")
+        self.assertEqual(major.name, "哲学")
+        self.assertEqual(major.education_level, Major.EducationLevel.UNDERGRADUATE)
+
+
+class VocationalMajorCatalogTests(TestCase):
+    def test_parse_vocational_major_catalog_docx(self):
+        rows = parse_vocational_major_catalog_docx(
+            _docx_with_blocks(
+                [
+                    ("p", "高等职业教育专科专业"),
+                    (
+                        "tbl",
+                        [
+                            ["序号", "专业代码", "专业名称"],
+                            ["41农林牧渔大类"],
+                            ["4101农业类"],
+                            ["1", "410101", "种子生产与经营"],
+                        ],
+                    ),
+                    ("p", "高等职业教育本科专业"),
+                    (
+                        "tbl",
+                        [
+                            ["序号", "专业代码", "专业名称"],
+                            ["21农林牧渔大类"],
+                            ["2101农业类"],
+                            ["1", "210101", "现代种业技术"],
+                        ],
+                    ),
+                ]
+            )
+        )
+
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0].education_level, Major.EducationLevel.VOCATIONAL_COLLEGE)
+        self.assertEqual(rows[0].discipline, "41农林牧渔大类")
+        self.assertEqual(rows[0].category, "4101农业类")
+        self.assertEqual(rows[1].education_level, Major.EducationLevel.VOCATIONAL_UNDERGRADUATE)
+
+    def test_save_vocational_major_catalog_rows_upserts_level(self):
+        rows = parse_vocational_major_catalog_docx(
+            _docx_with_blocks(
+                [
+                    ("p", "高等职业教育专科专业"),
+                    ("tbl", [["序号", "专业代码", "专业名称"], ["53财经商贸大类"], ["5307电子商务类"], ["1", "530701", "电子商务"]]),
+                ]
+            )
+        )
+
+        result = save_vocational_major_catalog_rows(rows)
+
+        self.assertEqual(result["created"], 1)
+        major = Major.objects.get(code="530701")
+        self.assertEqual(major.name, "电子商务")
+        self.assertEqual(major.education_level, Major.EducationLevel.VOCATIONAL_COLLEGE)
 
 
 class MajorLinkerTests(TestCase):
@@ -540,7 +623,7 @@ class MajorLinkerTests(TestCase):
         self.assertEqual(_normalize_major_name("护理〈康复护理)"), "护理")
 
     def test_link_admission_majors_to_catalog_links_exact_normalized_names(self):
-        major = Major.objects.create(code="080901", name="计算机科学与技术")
+        major = Major.objects.create(code="080901", name="计算机科学与技术", education_level=Major.EducationLevel.UNDERGRADUATE)
         college = College.objects.create(name="测试大学")
         batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="本科批")
         unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001")
@@ -555,7 +638,7 @@ class MajorLinkerTests(TestCase):
         self.assertEqual(AdmissionUnitMajor.objects.filter(major__isnull=True).count(), 1)
 
     def test_link_admission_majors_does_not_link_vocational_batches_to_undergraduate_catalog(self):
-        Major.objects.create(code="120801", name="电子商务")
+        Major.objects.create(code="120801", name="电子商务", education_level=Major.EducationLevel.UNDERGRADUATE)
         college = College.objects.create(name="测试职业学院")
         batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="高职(专科)批")
         unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001")
@@ -564,8 +647,52 @@ class MajorLinkerTests(TestCase):
         result = link_admission_majors_to_catalog()
 
         unit_major.refresh_from_db()
-        self.assertEqual(result["total"], 0)
+        self.assertEqual(result["total"], 1)
         self.assertIsNone(unit_major.major)
+
+    def test_link_admission_majors_links_vocational_batches_to_vocational_catalog(self):
+        undergraduate = Major.objects.create(code="120801", name="电子商务", education_level=Major.EducationLevel.UNDERGRADUATE)
+        vocational = Major.objects.create(code="530701", name="电子商务", education_level=Major.EducationLevel.VOCATIONAL_COLLEGE)
+        college = College.objects.create(name="测试职业学院")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="高职(专科)批")
+        unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001")
+        unit_major = AdmissionUnitMajor.objects.create(unit=unit, major=undergraduate, major_code="101", major_name="电子商务")
+
+        result = link_admission_majors_to_catalog(force=True)
+
+        unit_major.refresh_from_db()
+        self.assertEqual(result["linked"], 1)
+        self.assertEqual(unit_major.major, vocational)
+
+    def test_link_admission_majors_force_clears_wrong_level_links(self):
+        wrong = Major.objects.create(code="530701", name="电子商务", education_level=Major.EducationLevel.VOCATIONAL_COLLEGE)
+        college = College.objects.create(name="测试大学")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="本科批")
+        unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001")
+        unit_major = AdmissionUnitMajor.objects.create(unit=unit, major=wrong, major_code="101", major_name="电子商务")
+
+        result = link_admission_majors_to_catalog(force=True)
+
+        unit_major.refresh_from_db()
+        self.assertEqual(result["cleared"], 1)
+        self.assertIsNone(unit_major.major)
+
+    def test_link_admission_majors_uses_study_years_when_batch_is_plain_category(self):
+        undergraduate = Major.objects.create(code="080901", name="计算机科学与技术", education_level=Major.EducationLevel.UNDERGRADUATE)
+        vocational = Major.objects.create(code="530701", name="电子商务", education_level=Major.EducationLevel.VOCATIONAL_COLLEGE)
+        college = College.objects.create(name="测试大学")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="普通类")
+        unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001")
+        undergraduate_row = AdmissionUnitMajor.objects.create(unit=unit, major_code="101", major_name="计算机科学与技术", study_years="4")
+        vocational_row = AdmissionUnitMajor.objects.create(unit=unit, major_code="102", major_name="电子商务", study_years="3")
+
+        result = link_admission_majors_to_catalog()
+
+        undergraduate_row.refresh_from_db()
+        vocational_row.refresh_from_db()
+        self.assertEqual(result["linked"], 2)
+        self.assertEqual(undergraduate_row.major, undergraduate)
+        self.assertEqual(vocational_row.major, vocational)
 
 
 class ScoreSegmentParserTests(TestCase):

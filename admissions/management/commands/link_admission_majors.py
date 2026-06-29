@@ -11,8 +11,8 @@ class Command(BaseCommand):
         parser.add_argument("--force", action="store_true", help="重新关联已有专业目录引用的记录")
 
     def handle(self, *args, **options):
-        def progress(index, total, linked, skipped):
-            self.stdout.write(f"关联中: {index}/{total}，已关联 {linked}，跳过 {skipped}")
+        def progress(index, total, linked, skipped, cleared):
+            self.stdout.write(f"关联中: {index}/{total}，已关联 {linked}，跳过 {skipped}，清理 {cleared}")
             self.stdout.flush()
 
         result = link_admission_majors_to_catalog(
@@ -23,5 +23,6 @@ class Command(BaseCommand):
         self.stdout.write(
             self.style.SUCCESS(
                 f"招生专业关联完成：总计 {result['total']}，已关联 {result['linked']}，跳过 {result['skipped']}"
+                f"，清理 {result['cleared']}"
             )
         )

@@ -49,8 +49,8 @@ class CollegeVerificationEvidenceAdmin(admin.ModelAdmin):
 
 @admin.register(Major)
 class MajorAdmin(admin.ModelAdmin):
-    list_display = ["code", "name", "discipline", "category", "degree_type", "study_years"]
-    list_filter = ["discipline", "category"]
+    list_display = ["code", "name", "education_level", "discipline", "category", "degree_type", "study_years"]
+    list_filter = ["education_level", "discipline", "category"]
     search_fields = ["code", "name", "discipline", "category"]
 
 

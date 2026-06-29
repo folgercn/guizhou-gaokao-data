@@ -5,31 +5,40 @@ from admissions.models import AdmissionUnitMajor, Major
 
 def link_admission_majors_to_catalog(limit=None, force=False, progress=None):
     major_map = _major_name_map()
-    queryset = AdmissionUnitMajor.objects.select_related("major", "unit__batch").filter(unit__batch__batch_name__contains="本科").order_by("id")
+    queryset = AdmissionUnitMajor.objects.select_related("major", "unit__batch").order_by("id")
     if not force:
         queryset = queryset.filter(major__isnull=True)
     if limit:
         queryset = queryset[:limit]
 
     total = queryset.count() if hasattr(queryset, "count") else len(queryset)
-    linked = skipped = 0
+    linked = skipped = cleared = 0
     for index, unit_major in enumerate(queryset, start=1):
-        major = major_map.get(_normalize_major_name(unit_major.major_name))
-        if not major:
+        level = _catalog_level_for_unit_major(unit_major)
+        major = major_map.get((level, _normalize_major_name(unit_major.major_name))) if level else None
+        if major:
+            if unit_major.major_id != major.id:
+                unit_major.major = major
+                unit_major.save(update_fields=["major", "updated_at"])
+            linked += 1
+        elif force and unit_major.major_id:
+            unit_major.major = None
+            unit_major.save(update_fields=["major", "updated_at"])
+            cleared += 1
             skipped += 1
         else:
-            unit_major.major = major
-            unit_major.save(update_fields=["major", "updated_at"])
-            linked += 1
+            skipped += 1
         if progress and (index == 1 or index % 1000 == 0 or index == total):
-            progress(index, total, linked, skipped)
-    return {"total": total, "linked": linked, "skipped": skipped}
+            progress(index, total, linked, skipped, cleared)
+    return {"total": total, "linked": linked, "skipped": skipped, "cleared": cleared}
 
 
 def _major_name_map():
     items = {}
     for major in Major.objects.all().order_by("code"):
-        items.setdefault(_normalize_major_name(major.name), major)
+        level = _catalog_level_for_major(major)
+        if level:
+            items.setdefault((level, _normalize_major_name(major.name)), major)
     return items
 
 
@@ -38,3 +47,25 @@ def _normalize_major_name(name):
     text = re.sub(r"[（(〈<《].*$", "", text)
     text = re.sub(r"(专业|类)$", "", text) if len(text) > 4 else text
     return re.sub(r"\s+", "", text)
+
+
+def _catalog_level_for_unit_major(unit_major):
+    text = str(unit_major.unit.batch.batch_name or "")
+    if "专科" in text or "高职" in text:
+        return Major.EducationLevel.VOCATIONAL_COLLEGE
+    if "本科" in text:
+        return Major.EducationLevel.UNDERGRADUATE
+    study_years = str(unit_major.study_years or "").strip()
+    if study_years.startswith("3"):
+        return Major.EducationLevel.VOCATIONAL_COLLEGE
+    if re.match(r"^[456789]", study_years):
+        return Major.EducationLevel.UNDERGRADUATE
+    return ""
+
+
+def _catalog_level_for_major(major):
+    if major.education_level == Major.EducationLevel.VOCATIONAL_COLLEGE:
+        return Major.EducationLevel.VOCATIONAL_COLLEGE
+    if major.education_level in {Major.EducationLevel.UNDERGRADUATE, Major.EducationLevel.VOCATIONAL_UNDERGRADUATE, ""}:
+        return Major.EducationLevel.UNDERGRADUATE
+    return ""
