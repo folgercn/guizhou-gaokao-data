@@ -3,6 +3,18 @@ from collections import Counter
 
 from admissions.models import AdmissionBatch, AdmissionUnitMajor
 
+VALID_MAJOR_ACRONYMS = {
+    "ACA",
+    "ACCA",
+    "BIM",
+    "CDA",
+    "CFA",
+    "CIMA",
+    "ESG",
+    "IEEE",
+    "NIIT",
+}
+
 
 def audit_ocr_noise(year=2026, limit=30):
     major_rows = []
@@ -37,7 +49,7 @@ def ocr_noise_reasons(text):
     reasons = []
     if not value:
         return ["empty"]
-    if re.search(r"[A-Za-z]{3,}", value):
+    if re.search(r"[A-Za-z]{3,}", _strip_valid_major_acronyms(value)):
         reasons.append("latin_run")
     if re.search(r"\d{6,}", value):
         reasons.append("long_digit_run")
@@ -50,6 +62,13 @@ def ocr_noise_reasons(text):
     if re.search(r"(学地点|办学地点|校区|学费|限不限|不限限)", value):
         reasons.append("field_leak")
     return reasons
+
+
+def _strip_valid_major_acronyms(value):
+    cleaned = str(value or "")
+    for acronym in sorted(VALID_MAJOR_ACRONYMS, key=len, reverse=True):
+        cleaned = re.sub(re.escape(acronym), "", cleaned, flags=re.IGNORECASE)
+    return cleaned
 
 
 def _noisy_major_ids(year):

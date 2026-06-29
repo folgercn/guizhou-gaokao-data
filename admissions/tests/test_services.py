@@ -127,6 +127,25 @@ class SpecialTypeMarkerTests(TestCase):
 
 
 class PlanQualityMarkerTests(TestCase):
+    def test_ocr_noise_reasons_allows_known_major_acronyms(self):
+        clean_names = [
+            "会计学（ACCA方向）",
+            "金融学（CFA方向）",
+            "电子信息类（IEEE试点班，含双学士学位项目）",
+            "软件工程（NIIT班）",
+            "土木工程（BIM智慧建造方向）",
+            "财务管理（CIMA方向）",
+            "大数据管理与应用（CDA数据分析师）",
+            "会计学（数智与ESG会计方向）",
+            "会计学（含ACA方向、税务会计方向）",
+        ]
+
+        for name in clean_names:
+            self.assertNotIn("latin_run", ocr_noise_reasons(name), name)
+
+        self.assertIn("latin_run", ocr_noise_reasons("哲学Deacemensattyacal"))
+        self.assertIn("latin_run", ocr_noise_reasons("思想政治教育me湖南y农业入学aCAPESsp0AM45000学限限"))
+
     def test_classify_quality_status(self):
         college = College.objects.create(name="测试大学")
         batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="history", batch_name="本科批")
