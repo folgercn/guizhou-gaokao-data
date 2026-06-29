@@ -26,6 +26,7 @@ def build_data_quality_report():
         "documents": list(SourceDocument.objects.values("source__source_type").annotate(count=Count("id")).order_by("source__source_type")),
         "score_segments": list(ScoreSegment.objects.values("year", "track").annotate(count=Count("id")).order_by("year", "track")),
         "admission_results": list(AdmissionResult.objects.values("year", "batch__track", "batch__batch_name").annotate(count=Count("id")).order_by("year", "batch__track", "batch__batch_name")),
+        "rejected_admission_units": _rejected_admission_unit_breakdown(),
         "warnings": [],
     }
     report["warnings"].extend(_warnings(report))
@@ -43,6 +44,12 @@ def format_data_quality_report(report):
     lines.append("录取/投档结果:")
     for row in report["admission_results"]:
         lines.append(f"- {row['year']} {row['batch__track']} {row['batch__batch_name']}: {row['count']}")
+    lines.append("污染招生单元:")
+    if report["rejected_admission_units"]:
+        for row in report["rejected_admission_units"]:
+            lines.append(f"- {row['batch__year']} {row['batch__track']}: {row['count']}")
+    else:
+        lines.append("- 无")
     lines.append("告警:")
     if report["warnings"]:
         lines.extend(f"- {warning}" for warning in report["warnings"])
@@ -104,3 +111,12 @@ def _warnings(report):
     ):
         warnings.append("存在低质量招生计划 PDF 文本，需 OCR 或寻找可复制版本")
     return warnings
+
+
+def _rejected_admission_unit_breakdown():
+    return list(
+        AdmissionUnit.objects.filter(college__verification_status="rejected")
+        .values("batch__year", "batch__track")
+        .annotate(count=Count("id"))
+        .order_by("batch__year", "batch__track")
+    )

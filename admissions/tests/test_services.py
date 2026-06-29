@@ -1415,8 +1415,11 @@ class DataQualityTests(TestCase):
         AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001")
 
         report = build_data_quality_report()
+        text = format_data_quality_report(report)
 
         self.assertEqual(report["counts"]["rejected_college_admission_units"], 1)
+        self.assertEqual(report["rejected_admission_units"], [{"batch__year": 2026, "batch__track": "history", "count": 1}])
+        self.assertIn("污染招生单元:\n- 2026 history: 1", text)
         self.assertIn("存在 1 个招生单元关联已废弃院校，需回看原文修复归属", report["warnings"])
 
 
