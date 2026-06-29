@@ -5,7 +5,7 @@ from django.test import TestCase
 
 from admissions.models import CharterCoverage, College, CollegeVerificationEvidence, CrawlRun, Source, SourceDocument
 from admissions.services import collect_source, seed_sources
-from admissions.services.chsi_college import parse_chsi_college_list, save_chsi_college_evidence
+from admissions.services.chsi_college import collect_chsi_college_evidence, parse_chsi_college_list, save_chsi_college_evidence
 from admissions.services.college_verification import build_charter_evidence
 from admissions.services.document_utils import document_preview
 
@@ -108,6 +108,26 @@ class CollegeVerificationTests(TestCase):
         self.assertEqual(college.code, "10001")
         self.assertTrue(college.is_double_first_class)
         self.assertEqual(result["created"], 6)
+
+    @patch("admissions.services.chsi_college.fetch_url_document")
+    def test_collect_chsi_college_evidence_reports_progress(self, mocked_fetch):
+        source = Source.objects.create(
+            title="阳光高考院校库",
+            source_type=Source.SourceType.COLLEGE_PROFILE,
+            url="https://gaokao.chsi.com.cn/sch/",
+            parser_key="chsi_college_index",
+        )
+        path = settings.DATA_DIR / "raw" / "tests" / "chsi_college.html"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(CHSI_COLLEGE_HTML, encoding="utf-8")
+        document = SourceDocument.objects.create(source=source, title="院校库", url="https://example.test/sch", storage_path="raw/tests/chsi_college.html")
+        mocked_fetch.return_value = (document, True)
+        calls = []
+
+        result = collect_chsi_college_evidence(progress=lambda *args: calls.append(args))
+
+        self.assertEqual(result["seen"], 1)
+        self.assertEqual(calls[0][1], 1)
 
 
 CHSI_COLLEGE_HTML = """

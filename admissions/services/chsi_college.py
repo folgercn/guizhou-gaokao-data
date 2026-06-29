@@ -27,7 +27,7 @@ class ChsiCollege:
     detail_url: str
 
 
-def collect_chsi_college_evidence(pages=1, start_page=1):
+def collect_chsi_college_evidence(pages=1, start_page=1, progress=None):
     source = Source.objects.get(parser_key="chsi_college_index")
     created = 0
     updated = 0
@@ -36,11 +36,19 @@ def collect_chsi_college_evidence(pages=1, start_page=1):
         url = LIST_URL.format(start=(page - 1) * 20)
         document, _ = fetch_url_document(source, url, title=f"阳光高考院校库 第{page}页", metadata={"page": page})
         html = (Path(settings.DATA_DIR) / document.storage_path).read_text(encoding="utf-8", errors="replace")
+        page_seen = 0
+        page_created = 0
+        page_updated = 0
         for item in parse_chsi_college_list(html, url):
+            page_seen += 1
             seen += 1
             result = save_chsi_college_evidence(item, document)
             created += result["created"]
             updated += result["updated"]
+            page_created += result["created"]
+            page_updated += result["updated"]
+        if progress:
+            progress(page, page_seen, page_created, page_updated, seen, created, updated)
     return {"seen": seen, "created": created, "updated": updated}
 
 
