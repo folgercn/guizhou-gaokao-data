@@ -65,6 +65,7 @@ def college_verification_issues(limit=50, priority=False):
                     "plan_usage": _format_plan_usage(plan_usage),
                     "plan_usage_2026": plan_usage.get(2026, 0),
                     "name_candidates": college_name_candidates(college),
+                    "name_flags": suspicious_college_name_reasons(college.name),
                 }
             )
         elif len(source_kinds) < 2:
@@ -78,6 +79,7 @@ def college_verification_issues(limit=50, priority=False):
                     "plan_usage": _format_plan_usage(plan_usage),
                     "plan_usage_2026": plan_usage.get(2026, 0),
                     "name_candidates": college_name_candidates(college),
+                    "name_flags": suspicious_college_name_reasons(college.name),
                 }
             )
     if priority:
@@ -121,6 +123,22 @@ def college_name_candidates(college, limit=5):
         .order_by("verification_status", "name")[:limit]
     )
     return list(rows)
+
+
+def suspicious_college_name_reasons(name):
+    text = str(name or "").strip()
+    reasons = []
+    if re.search(r"[\u4e00-\u9fff][A-Za-z]$", text):
+        reasons.append("末尾英文疑似OCR")
+    if re.search(r"[\u4e00-\u9fff]\d+[A-Za-z]$", text):
+        reasons.append("末尾数字英文疑似OCR")
+    if re.search(r"[\u4e00-\u9fff][A-Za-z][\u4e00-\u9fff]", text):
+        reasons.append("英文夹入中文")
+    if re.search(r"\d+[A-Za-z][\u4e00-\u9fff]", text):
+        reasons.append("数字英文夹入中文")
+    if text.endswith(("招飞局", "招生办", "考试院")):
+        reasons.append("机构名非院校")
+    return reasons
 
 
 def _conflict_details(conflicts):

@@ -14,7 +14,7 @@ from admissions.services.admission_plan_parser import ocr_tsv_column_lines, pars
 from admissions.services.admission_integrity import rejected_college_admission_units, rejected_unit_repair_candidates, rejected_unit_source_context, repair_rejected_admission_units, weak_candidate_names_from_context, weak_candidates_from_context
 from admissions.services.admission_result_parser import parse_result_lines, save_admission_result_rows
 from admissions.services.batch_normalizer import normalize_admission_batches, normalize_batch_name
-from admissions.services.college_audit import audit_college_verification, college_verification_issue_summary, college_verification_issues, normalized_evidence_conflicts
+from admissions.services.college_audit import audit_college_verification, college_verification_issue_summary, college_verification_issues, normalized_evidence_conflicts, suspicious_college_name_reasons
 from admissions.services.college_integrity import audit_invalid_colleges, mark_invalid_colleges
 from admissions.services.chsi_college import collect_chsi_college_evidence, parse_chsi_college_list, save_chsi_college_evidence
 from admissions.services.chsi_college_appraisal import parse_college_appraisal_rows, sync_chsi_college_appraisals
@@ -543,6 +543,7 @@ class CollegeVerificationTests(TestCase):
         self.assertEqual(issues[1]["source_count"], 1)
         self.assertEqual(issues[1]["plan_usage"], "2026: 1")
         self.assertEqual(issues[1]["name_candidates"], [candidate])
+        self.assertEqual(issues[1]["name_flags"], [])
 
         summary = college_verification_issue_summary()
 
@@ -559,6 +560,13 @@ class CollegeVerificationTests(TestCase):
 
         self.assertEqual([item["college"] for item in issues], [used, unused])
         self.assertEqual(issues[0]["plan_usage_2026"], 1)
+
+    def test_suspicious_college_name_reasons_flags_ocr_and_org_names(self):
+        self.assertEqual(suspicious_college_name_reasons("桂林生命与健康职业技术学H院"), ["英文夹入中文"])
+        self.assertEqual(suspicious_college_name_reasons("江西财经大学现代经济管理24J学院"), ["数字英文夹入中文"])
+        self.assertEqual(suspicious_college_name_reasons("重庆三峡医药高等专科学校40C"), ["末尾数字英文疑似OCR"])
+        self.assertEqual(suspicious_college_name_reasons("德阳城市轨道交通职业学院E"), ["末尾英文疑似OCR"])
+        self.assertEqual(suspicious_college_name_reasons("空军招飞局"), ["机构名非院校"])
 
     def test_invalid_college_audit_marks_obvious_ocr_fragments_only(self):
         invalid = College.objects.create(name="0元/年）；办学地点：滨海校区]")
