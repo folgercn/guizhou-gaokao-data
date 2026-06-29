@@ -1036,6 +1036,8 @@ class AdmissionPlanParserTests(TestCase):
         College.objects.create(name="成都理工大学工程技术学院")
         College.objects.create(name="北京师范大学(珠海校区)")
         College.objects.create(name="东北大学秦皇岛分校")
+        College.objects.create(name="大连理工大学")
+        College.objects.create(name="北京交通大学")
 
         names = weak_candidate_names_from_major_examples(
             [
@@ -1043,6 +1045,8 @@ class AdmissionPlanParserTests(TestCase):
                 ("102", "会计学技术学院成都理工大学工程"),
                 ("103", "北京师范大学汉语言文学(高校专项计划(国家公费师范(珠海校区)生))"),
                 ("104", "工商管理类校东北大学秦皇岛分"),
+                ("105", "工商管理学院大连理工大学城市"),
+                ("106", "会计学(中外合作办学)北京交通大学(威海校区)"),
             ]
         )
 
@@ -1050,6 +1054,8 @@ class AdmissionPlanParserTests(TestCase):
         self.assertIn("成都理工大学工程技术学院", names)
         self.assertIn("北京师范大学(珠海校区)", names)
         self.assertIn("东北大学秦皇岛分校", names)
+        self.assertNotIn("大连理工大学", names)
+        self.assertNotIn("北京交通大学", names)
 
     def test_rejected_college_admission_unit_uses_major_examples_as_weak_candidates(self):
         rejected = College.objects.create(name="", verification_status="rejected")

@@ -216,7 +216,15 @@ def _alias_matches(alias, text):
                 return False
             offset = index + len(part)
         return True
-    return bool(alias and alias in text)
+    if not alias:
+        return False
+    if alias.endswith("大学"):
+        for match in re.finditer(re.escape(alias), text):
+            next_char = text[match.end() : match.end() + 1]
+            if next_char not in "（(" and not re.match(r"[\u4e00-\u9fff]", next_char):
+                return True
+        return False
+    return alias in text
 
 
 def _drop_less_specific_college_names(names):
