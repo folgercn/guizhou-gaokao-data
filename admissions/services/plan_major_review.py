@@ -2,6 +2,7 @@ import re
 from pathlib import Path
 
 from django.conf import settings
+from django.db.models import Count
 from django.utils import timezone
 
 from admissions.models import AdmissionUnitMajor
@@ -52,12 +53,60 @@ def update_plan_major_review(row, user, review_status, review_note):
     return row
 
 
+def audit_plan_major_review(year=2026, track="", limit=10):
+    rows = AdmissionUnitMajor.objects.filter(unit__batch__year=year).select_related("unit__batch", "unit__college", "reviewed_by")
+    if track:
+        rows = rows.filter(unit__batch__track=track)
+    pending = rows.filter(review_status=AdmissionUnitMajor.ReviewStatus.PENDING)
+    reviewed = rows.exclude(review_status=AdmissionUnitMajor.ReviewStatus.PENDING)
+    return {
+        "year": year,
+        "track": track,
+        "total": rows.count(),
+        "pending": pending.count(),
+        "reviewed": reviewed.count(),
+        "by_status": _count_values(rows, "review_status"),
+        "pending_by_quality": _count_values(pending, "quality_status"),
+        "reviewers": _reviewer_counts(reviewed),
+        "pending_examples": _review_examples(pending, limit),
+    }
+
+
 def _catalog_status(row):
     if row.major_id:
         return f"已关联专业：{row.major.name}"
     if row.major_category_id:
         return f"已关联专业类：{row.major_category.name}"
     return "未关联目录"
+
+
+def _count_values(queryset, field):
+    return list(queryset.values(field).order_by(field).annotate(total=Count("id")))
+
+
+def _reviewer_counts(queryset):
+    return list(
+        queryset.values("reviewed_by__username")
+        .order_by("reviewed_by__username")
+        .annotate(total=Count("id"))
+    )
+
+
+def _review_examples(queryset, limit):
+    examples = []
+    for row in queryset.exclude(quality_status=AdmissionUnitMajor.QualityStatus.OK).order_by("quality_status", "unit__batch__track", "unit__college__name", "major_code")[:limit]:
+        examples.append(
+            {
+                "id": row.id,
+                "college": row.unit.college.name,
+                "track": row.unit.batch.track,
+                "batch": row.unit.batch.batch_name,
+                "major_code": row.major_code,
+                "major_name": row.major_name,
+                "quality_status": row.quality_status,
+            }
+        )
+    return examples
 
 
 def _source_context(document, row, radius=1):

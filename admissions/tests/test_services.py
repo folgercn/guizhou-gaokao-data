@@ -32,7 +32,7 @@ from admissions.services.moe_college import parse_moe_college_rows, save_moe_col
 from admissions.services.major_linker import _normalize_major_name, link_admission_majors_to_catalog
 from admissions.services.ocr_noise_audit import ocr_noise_reasons
 from admissions.services.plan_major_cleaner import clean_plan_major_name, clean_plan_major_names
-from admissions.services.plan_major_review import plan_major_review_info, update_plan_major_review
+from admissions.services.plan_major_review import audit_plan_major_review, plan_major_review_info, update_plan_major_review
 from admissions.services.plan_quality_audit import audit_plan_major_quality
 from admissions.services.plan_quality_marker import classify_quality_status, mark_plan_major_quality
 from admissions.services.score_segment_parser import extract_score_segment_rows, parse_score_segment_document
@@ -263,6 +263,28 @@ class PlanMajorReviewTests(TestCase):
         self.assertEqual(row.review_note, "对照原文确认")
         self.assertEqual(row.reviewed_by, user)
         self.assertIsNotNone(row.reviewed_at)
+
+    def test_audit_plan_major_review_groups_progress(self):
+        user = get_user_model().objects.create_user(username="reviewer", password="secret")
+        college = College.objects.create(name="测试大学")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="history", batch_name="本科批")
+        physics_batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="本科批")
+        unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001")
+        physics_unit = AdmissionUnit.objects.create(batch=physics_batch, college=college, group_code="0002")
+        pending = AdmissionUnitMajor.objects.create(unit=unit, major_code="101", major_name="英语学限限", quality_status=AdmissionUnitMajor.QualityStatus.OCR_SUSPECT)
+        confirmed = AdmissionUnitMajor.objects.create(unit=unit, major_code="102", major_name="法学", review_status=AdmissionUnitMajor.ReviewStatus.CONFIRMED, reviewed_by=user)
+        AdmissionUnitMajor.objects.create(unit=physics_unit, major_code="501", major_name="物理专业")
+
+        report = audit_plan_major_review(year=2026, track="history")
+
+        self.assertEqual(report["total"], 2)
+        self.assertEqual(report["pending"], 1)
+        self.assertEqual(report["reviewed"], 1)
+        self.assertEqual(report["by_status"], [{"review_status": "confirmed", "total": 1}, {"review_status": "pending", "total": 1}])
+        self.assertEqual(report["pending_by_quality"], [{"quality_status": AdmissionUnitMajor.QualityStatus.OCR_SUSPECT, "total": 1}])
+        self.assertEqual(report["reviewers"], [{"reviewed_by__username": "reviewer", "total": 1}])
+        self.assertEqual(report["pending_examples"][0]["id"], pending.id)
+        self.assertEqual(confirmed.review_status, AdmissionUnitMajor.ReviewStatus.CONFIRMED)
 
 
 class PlanQualityAuditTests(TestCase):
