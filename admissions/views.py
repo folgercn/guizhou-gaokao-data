@@ -8,6 +8,7 @@ from .services.admission_integrity import rejected_college_admission_units
 from .services.college_audit import college_conflict_ids, college_name_candidates, normalized_evidence_conflicts
 from .services.college_evidence_summary import college_evidence_field_coverage, grouped_college_evidence
 from .services.document_utils import document_preview, document_storage_path
+from .services.unlinked_major_audit import classify_unlinked_major
 from .models import (
     AdmissionUnit,
     AdmissionUnitMajor,
@@ -63,6 +64,7 @@ def plan_major_list(request):
     query = request.GET.get("q", "").strip()
     quality_status = request.GET.get("quality_status", "").strip()
     special_type = request.GET.get("special_type", "").strip()
+    issue_reason = request.GET.get("issue_reason", "").strip()
     track = request.GET.get("track", "").strip()
     year = int(request.GET.get("year") or 2026)
     base_rows = AdmissionUnitMajor.objects.filter(unit__batch__year=year)
@@ -86,7 +88,10 @@ def plan_major_list(request):
         rows = rows.filter(quality_status=quality_status)
     if special_type:
         rows = rows.filter(special_type=special_type)
+    if issue_reason:
+        rows = [row for row in rows if _plan_major_issue_reason(row) == issue_reason]
     page = Paginator(rows, 50).get_page(request.GET.get("page"))
+    _attach_plan_major_issue_labels(page.object_list)
     quality_groups = _choice_labeled_groups(
         base_rows
         .values("quality_status")
@@ -104,6 +109,7 @@ def plan_major_list(request):
         AdmissionUnitMajor.SpecialType.choices,
         "special_type",
     )
+    issue_groups = _plan_major_issue_groups(base_rows)
     return render(
         request,
         "admissions/plan_major_list.html",
@@ -114,11 +120,13 @@ def plan_major_list(request):
             "track": track,
             "quality_status": quality_status,
             "special_type": special_type,
+            "issue_reason": issue_reason,
             "tracks": ExamTrack.choices,
             "quality_statuses": AdmissionUnitMajor.QualityStatus.choices,
             "special_types": AdmissionUnitMajor.SpecialType.choices,
             "quality_groups": quality_groups,
             "special_groups": special_groups,
+            "issue_groups": issue_groups,
         },
     )
 
@@ -154,6 +162,44 @@ def rejected_admission_unit_list(request):
 def _choice_labeled_groups(rows, choices, field):
     labels = dict(choices)
     return [{field: row[field], "label": labels.get(row[field], row[field] or "-"), "total": row["total"]} for row in rows]
+
+
+def _plan_major_issue_groups(rows):
+    counts = {}
+    issue_rows = rows.filter(major__isnull=True, major_category__isnull=True).select_related("unit__batch", "unit__college")
+    for row in issue_rows:
+        reason = _plan_major_issue_reason(row)
+        counts[reason] = counts.get(reason, 0) + 1
+    labels = _plan_major_issue_reason_labels()
+    return [{"value": key, "label": labels.get(key, key), "total": counts[key]} for key in sorted(counts, key=lambda item: (-counts[item], item))]
+
+
+def _attach_plan_major_issue_labels(rows):
+    labels = _plan_major_issue_reason_labels()
+    for row in rows:
+        if row.major_id or row.major_category_id:
+            row.issue_reason_label = ""
+            continue
+        reason = _plan_major_issue_reason(row)
+        row.issue_reason_label = labels.get(reason, reason)
+
+
+def _plan_major_issue_reason(row):
+    return classify_unlinked_major(row)
+
+
+def _plan_major_issue_reason_labels():
+    return {
+        "art": "艺术类",
+        "empty": "空名称",
+        "experimental_class": "试验班/实验班",
+        "major_category": "专业类",
+        "manual_review": "人工核验",
+        "military_police": "军警特殊方向",
+        "ocr_noise": "OCR噪声",
+        "preparatory": "预科",
+        "subject_suffix": "选科尾巴",
+    }
 
 
 def _count_rejected_unit_triage_groups(rows):

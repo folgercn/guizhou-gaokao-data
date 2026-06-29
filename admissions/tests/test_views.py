@@ -77,7 +77,15 @@ class DashboardViewTests(TestCase):
         self.assertNotContains(response, "物理测试专业")
         self.assertContains(response, "需人工复核")
         self.assertContains(response, "预科")
+        self.assertContains(response, "问题原因")
         self.assertContains(response, "原文")
+
+        reason_response = self.client.get(reverse("plan_major_list"), {"issue_reason": "preparatory", "track": "history"})
+
+        self.assertEqual(reason_response.status_code, 200)
+        self.assertContains(reason_response, "少数民族预科")
+        self.assertContains(reason_response, "预科")
+        self.assertNotContains(reason_response, "物理测试专业")
 
     def test_rejected_admission_unit_page_renders_polluted_units(self):
         user = get_user_model().objects.create_user(username="pollution", password="secret")

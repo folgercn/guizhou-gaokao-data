@@ -31,6 +31,12 @@
       {% endif %}
     {% endfor %}
   </select>
+  <select name="issue_reason">
+    <option value="">全部问题原因</option>
+    {% for item in issue_groups %}
+      <option value="{{ item.value }}" {% if issue_reason == item.value %}selected{% endif %}>{{ item.label }}</option>
+    {% endfor %}
+  </select>
   <button type="submit">筛选</button>
 </form>
 
@@ -59,6 +65,19 @@
       </tbody>
     </table>
   </div>
+  <div>
+    <h2>问题原因</h2>
+    <table>
+      <thead><tr><th>原因</th><th>数量</th></tr></thead>
+      <tbody>
+        {% for item in issue_groups %}
+          <tr><td><a href="?year={{ year }}{% if track %}&track={{ track }}{% endif %}&issue_reason={{ item.value }}">{{ item.label }}</a></td><td>{{ item.total }}</td></tr>
+        {% empty %}
+          <tr><td colspan="2">暂无问题原因。</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </section>
 
 <section>
@@ -73,6 +92,7 @@
         <th>目录</th>
         <th>质量</th>
         <th>特殊</th>
+        <th>原因</th>
         <th>来源</th>
       </tr>
     </thead>
@@ -95,6 +115,13 @@
           <td>{{ row.get_quality_status_display }}</td>
           <td>{{ row.get_special_type_display|default:"-" }}</td>
           <td>
+            {% if not row.major and not row.major_category %}
+              {{ row.issue_reason_label|default:"-" }}
+            {% else %}
+              -
+            {% endif %}
+          </td>
+          <td>
             {% if row.source_document %}
               <a href="{% url 'document_detail' row.source_document.id %}">原文</a>
             {% else %}
@@ -103,7 +130,7 @@
           </td>
         </tr>
       {% empty %}
-        <tr><td colspan="8">没有符合条件的数据。</td></tr>
+        <tr><td colspan="9">没有符合条件的数据。</td></tr>
       {% endfor %}
     </tbody>
   </table>
