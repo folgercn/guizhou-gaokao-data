@@ -1,6 +1,8 @@
 import sys
 import time
 
+from asgiref.sync import sync_to_async
+
 from admissions.scrapers.items import CharterItem
 from admissions.services.charter_storage import save_charter_item
 
@@ -16,9 +18,9 @@ class ChsiCharterPipeline:
         self.saved = 0
         self.stats.update({"seen": 0, "saved": 0})
 
-    def process_item(self, item, spider):
+    async def process_item(self, item, spider):
         if isinstance(item, CharterItem):
-            save_charter_item(self.source, item)
+            await sync_to_async(save_charter_item, thread_sensitive=True)(self.source, item)
             self.count += 1
             self.saved += 1
             self.stats.update({"seen": self.count, "saved": self.saved})

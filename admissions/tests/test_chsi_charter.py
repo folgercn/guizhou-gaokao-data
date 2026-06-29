@@ -1,4 +1,5 @@
 from django.test import TestCase
+from asgiref.sync import async_to_sync
 
 from admissions.models import CharterCoverage, Source, SourceDocument
 from admissions.scrapers.items import CharterItem
@@ -56,7 +57,7 @@ class ChsiPipelineTests(TestCase):
         pipeline.count = 0
         pipeline.saved = 0
 
-        pipeline.process_item(_charter_item(), None)
+        async_to_sync(pipeline.process_item)(_charter_item(), None)
 
         self.assertEqual(pipeline.stats["saved"], 1)
         self.assertEqual(CharterCoverage.objects.filter(status=CharterCoverage.Status.FETCHED).count(), 1)
