@@ -30,6 +30,7 @@ class DashboardViewTests(TestCase):
         self.assertContains(dashboard, "院校待核验")
         self.assertContains(dashboard, "院校已废弃")
         self.assertContains(dashboard, "污染专业组")
+        self.assertContains(dashboard, "2026污染专业组")
         self.assertEqual(logs.status_code, 200)
         self.assertContains(logs, "采集日志")
 

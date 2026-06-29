@@ -34,6 +34,7 @@ def dashboard(request):
         "college_rejected": College.objects.filter(verification_status=VerificationStatus.REJECTED).count(),
         "admission_units": AdmissionUnit.objects.count(),
         "rejected_admission_units": AdmissionUnit.objects.filter(college__verification_status=VerificationStatus.REJECTED).count(),
+        "rejected_admission_units_2026": AdmissionUnit.objects.filter(batch__year=2026, college__verification_status=VerificationStatus.REJECTED).count(),
         "plan_majors_2026": AdmissionUnitMajor.objects.filter(unit__batch__year=2026).count(),
         "plan_quality_ok": AdmissionUnitMajor.objects.filter(unit__batch__year=2026, quality_status=AdmissionUnitMajor.QualityStatus.OK).count(),
         "plan_quality_ocr": AdmissionUnitMajor.objects.filter(unit__batch__year=2026, quality_status=AdmissionUnitMajor.QualityStatus.OCR_SUSPECT).count(),
