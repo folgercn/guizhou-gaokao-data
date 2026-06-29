@@ -232,7 +232,11 @@ def college_list(request):
     ownership = request.GET.get("ownership", "").strip()
     status = request.GET.get("status", "").strip()
     has_conflict = request.GET.get("has_conflict", "").strip()
-    colleges = College.objects.annotate(evidence_count=Count("verification_evidence", distinct=True)).order_by("name")
+    evidence = request.GET.get("evidence", "").strip()
+    colleges = College.objects.annotate(
+        evidence_count=Count("verification_evidence", distinct=True),
+        source_count=Count("verification_evidence__source_kind", distinct=True),
+    ).order_by("name")
     if query:
         colleges = colleges.filter(Q(name__icontains=query) | Q(authority__icontains=query) | Q(intro__icontains=query))
     if province:
@@ -241,6 +245,12 @@ def college_list(request):
         colleges = colleges.filter(ownership=ownership)
     if status:
         colleges = colleges.filter(verification_status=status)
+    if evidence == "none":
+        colleges = colleges.filter(source_count=0)
+    elif evidence == "single":
+        colleges = colleges.filter(source_count=1)
+    elif evidence == "multiple":
+        colleges = colleges.filter(source_count__gte=2)
     if has_conflict:
         colleges = colleges.filter(id__in=college_conflict_ids())
     provinces = College.objects.exclude(province="").values_list("province", flat=True).distinct().order_by("province")
@@ -255,6 +265,7 @@ def college_list(request):
             "ownership": ownership,
             "status": status,
             "has_conflict": has_conflict,
+            "evidence": evidence,
             "provinces": provinces,
             "ownerships": College.Ownership.choices,
             "statuses": VerificationStatus.choices,

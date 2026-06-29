@@ -28,6 +28,12 @@
       <option value="{{ value }}"{% if status == value %} selected{% endif %}>{{ label }}</option>
     {% endfor %}
   </select>
+  <select name="evidence">
+    <option value="">全部证据来源</option>
+    <option value="none"{% if evidence == "none" %} selected{% endif %}>无来源</option>
+    <option value="single"{% if evidence == "single" %} selected{% endif %}>单来源</option>
+    <option value="multiple"{% if evidence == "multiple" %} selected{% endif %}>多来源</option>
+  </select>
   <label class="inline-check">
     <input type="checkbox" name="has_conflict" value="1"{% if has_conflict %} checked{% endif %}>
     只看冲突
@@ -53,7 +59,7 @@
           {% if not college.is_985 and not college.is_211 and not college.is_double_first_class %}-{% endif %}
         </td>
         <td>{{ college.authority|default:"-" }}</td>
-        <td>{{ college.get_verification_status_display }}<div class="muted">{{ college.evidence_count }} 条证据</div></td>
+        <td>{{ college.get_verification_status_display }}<div class="muted">{{ college.source_count }} 个来源 / {{ college.evidence_count }} 条证据</div></td>
         <td>
           {% if college.source_document %}
             <a href="{% url 'document_detail' college.source_document.id %}">查看来源</a>

@@ -117,6 +117,20 @@ class DashboardViewTests(TestCase):
         self.assertContains(response, "原文")
         self.assertNotContains(response, "物理专业")
 
+    def test_college_list_filters_by_evidence_source_count(self):
+        user = get_user_model().objects.create_user(username="college", password="secret")
+        self.client.force_login(user)
+        no_evidence = College.objects.create(name="无证据大学", verification_status="pending")
+        with_evidence = College.objects.create(name="单证据大学", verification_status="pending")
+        CollegeVerificationEvidence.objects.create(college=with_evidence, field_name="name", field_value="单证据大学", source_kind="moe_list")
+
+        response = self.client.get(reverse("college_list"), {"status": "pending", "evidence": "none"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "无来源")
+        self.assertContains(response, no_evidence.name)
+        self.assertNotContains(response, with_evidence.name)
+
     def test_document_and_charter_pages_render_for_logged_in_user(self):
         user = get_user_model().objects.create_user(username="father", password="secret")
         self.client.force_login(user)
