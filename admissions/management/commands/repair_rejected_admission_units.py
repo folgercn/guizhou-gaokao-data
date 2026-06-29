@@ -3,6 +3,7 @@ from django.core.management.base import BaseCommand
 from admissions.services.admission_integrity import (
     repair_rejected_admission_unit_to_college,
     repair_rejected_admission_units,
+    repair_rejected_admission_units_from_same_code,
     repair_rejected_admission_units_from_weak_candidates,
 )
 
@@ -17,6 +18,7 @@ class Command(BaseCommand):
         parser.add_argument("--unit-id", type=int, help="手动指定要修复的污染招生单元 ID")
         parser.add_argument("--target-college-id", type=int, help="手动指定目标院校 ID")
         parser.add_argument("--from-unique-weak-candidate", action="store_true", help="按唯一弱候选院校预览/修复")
+        parser.add_argument("--from-same-code-candidate", action="store_true", help="按同年份同代码唯一院校预览/修复")
         parser.add_argument("--apply", action="store_true", help="实际写库；默认只预览")
 
     def handle(self, *args, **options):
@@ -37,8 +39,18 @@ class Command(BaseCommand):
                 f"=> {target}；专业 {item['major_count']}；{item['action']}；原因 {reason}"
             )
             return
+        if options["from_unique_weak_candidate"] and options["from_same_code_candidate"]:
+            self.stderr.write("--from-unique-weak-candidate 和 --from-same-code-candidate 只能选一个")
+            return
         if options["from_unique_weak_candidate"]:
             result = repair_rejected_admission_units_from_weak_candidates(
+                year=options.get("year"),
+                track=options.get("track") or "",
+                dry_run=not options["apply"],
+                limit=options.get("limit"),
+            )
+        elif options["from_same_code_candidate"]:
+            result = repair_rejected_admission_units_from_same_code(
                 year=options.get("year"),
                 track=options.get("track") or "",
                 dry_run=not options["apply"],

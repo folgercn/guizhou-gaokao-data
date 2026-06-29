@@ -326,6 +326,45 @@ def repair_rejected_admission_units_from_weak_candidates(year=None, track="", dr
     return result
 
 
+def repair_rejected_admission_units_from_same_code(year=None, track="", dry_run=True, limit=None):
+    result = {"checked": 0, "repaired": 0, "skipped": 0, "items": []}
+    units = (
+        AdmissionUnit.objects.filter(college__verification_status=VerificationStatus.REJECTED)
+        .select_related("college", "batch")
+        .order_by("batch__year", "batch__track", "group_code", "id")
+    )
+    if year:
+        units = units.filter(batch__year=year)
+    if track:
+        units = units.filter(batch__track=track)
+    if limit:
+        units = units[:limit]
+    for unit in units:
+        result["checked"] += 1
+        target_college = same_code_target_college(unit)
+        if not target_college:
+            item = _repair_item(unit, "skipped", reason="same_code_candidate_count", dry_run=dry_run)
+        else:
+            item = repair_rejected_admission_unit_to_college(unit.id, target_college.id, dry_run=dry_run)
+            item["reason"] = item["reason"] or "same_code_unique_college"
+        result[item["action"]] += 1
+        result["items"].append(item)
+    return result
+
+
+def same_code_target_college(unit):
+    college_ids = (
+        AdmissionUnit.objects.filter(batch__year=unit.batch.year, group_code=unit.group_code)
+        .exclude(college__verification_status=VerificationStatus.REJECTED)
+        .values_list("college_id", flat=True)
+        .distinct()
+    )
+    college_ids = list(college_ids)
+    if len(college_ids) != 1:
+        return None
+    return College.objects.get(id=college_ids[0])
+
+
 def purge_rejected_plan_units(year, track="", dry_run=True, limit=None):
     result = {"checked": 0, "purged": 0, "skipped": 0, "items": []}
     units = (
