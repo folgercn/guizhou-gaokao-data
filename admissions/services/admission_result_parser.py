@@ -3,6 +3,7 @@ import subprocess
 from dataclasses import dataclass
 
 from admissions.models import AdmissionBatch, AdmissionResult, AdmissionUnit, AdmissionUnitMajor, College, ExamTrack, SourceDocument
+from admissions.services.college_integrity import invalid_college_name_reason
 from admissions.services.document_utils import document_storage_path
 
 
@@ -107,8 +108,14 @@ def parse_result_lines(lines, context):
 def save_admission_result_rows(rows, document, progress=None):
     created = 0
     updated = 0
+    skipped = 0
     total = len(rows)
     for index, row in enumerate(rows, start=1):
+        if invalid_college_name_reason(row.college_name):
+            skipped += 1
+            if progress and (index == 1 or index % 1000 == 0 or index == total):
+                progress(index, total, created, updated)
+            continue
         college, _ = College.objects.get_or_create(name=row.college_name)
         batch, _ = AdmissionBatch.objects.get_or_create(
             year=2025,
@@ -148,7 +155,7 @@ def save_admission_result_rows(rows, document, progress=None):
             created += 1
         if progress and (index == 1 or index % 1000 == 0 or index == total):
             progress(index, total, created, updated)
-    return {"created": created, "updated": updated}
+    return {"created": created, "updated": updated, "skipped": skipped}
 
 
 def _row_from_match(data, context, major_name):

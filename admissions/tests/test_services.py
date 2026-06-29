@@ -1165,6 +1165,19 @@ class AdmissionResultParserTests(TestCase):
         self.assertEqual(result["created"], 1)
         self.assertTrue(AdmissionResult.objects.filter(college=college, min_score=513, min_rank=43548, notes__contains="招考类型：一般统考生").exists())
 
+    def test_save_admission_result_rows_skips_invalid_college_names(self):
+        source = Source.objects.create(title="录取结果", source_type=Source.SourceType.ADMISSION_RESULT, url="https://example.test")
+        document = SourceDocument.objects.create(source=source, title="贵州省2025年高考普通类本科批投档情况（首选科目物理）", url="https://example.test/result.pdf")
+        rows = parse_result_lines(
+            ["1   3021   0元/年；办学地点：滨海校区]   501       法学       一般统考生    1  1  513 43548"],
+            {"batch_name": "本科批", "track": "physics", "result_kind": "投档"},
+        )
+
+        result = save_admission_result_rows(rows, document)
+
+        self.assertEqual(result["skipped"], 1)
+        self.assertFalse(College.objects.filter(name__contains="办学地点").exists())
+
     def test_parse_result_lines_supports_three_number投档_table(self):
         rows = parse_result_lines(
             [
