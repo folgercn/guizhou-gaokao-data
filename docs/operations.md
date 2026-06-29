@@ -27,6 +27,12 @@
 .venv/bin/python manage.py audit_colleges --show-issues --issue-limit 20
 ```
 
+查看已废弃院校关联的招生单元，后续用于修复解析归属：
+
+```bash
+.venv/bin/python manage.py audit_rejected_admission_units --limit 50
+```
+
 页面核验入口：
 
 - `/colleges/?status=needs_review`：主管部门、办学层次等字段有冲突。

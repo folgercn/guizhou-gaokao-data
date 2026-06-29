@@ -11,6 +11,7 @@ from admissions.models import AdmissionBatch, AdmissionResult, AdmissionUnit, Ad
 from admissions.services import collect_source, seed_sources
 from admissions.services.admission_plan_text import extract_admission_plan_text
 from admissions.services.admission_plan_parser import ocr_tsv_column_lines, parse_admission_plan_document, parse_plan_lines, save_plan_rows
+from admissions.services.admission_integrity import rejected_college_admission_units
 from admissions.services.admission_result_parser import parse_result_lines, save_admission_result_rows
 from admissions.services.batch_normalizer import normalize_admission_batches, normalize_batch_name
 from admissions.services.college_audit import audit_college_verification, college_verification_issues, normalized_evidence_conflicts
@@ -795,6 +796,21 @@ class AdmissionPlanParserTests(TestCase):
 
         self.assertEqual(rows, [])
         self.assertFalse(College.objects.filter(name="").exists())
+
+    def test_rejected_college_admission_unit_audit_lists_polluted_units(self):
+        rejected = College.objects.create(name="", verification_status="rejected")
+        normal = College.objects.create(name="正常大学")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="history", batch_name="本科批")
+        rejected_unit = AdmissionUnit.objects.create(batch=batch, college=rejected, group_code="0001")
+        normal_unit = AdmissionUnit.objects.create(batch=batch, college=normal, group_code="0002")
+        AdmissionUnitMajor.objects.create(unit=rejected_unit, major_code="101", major_name="法学")
+        AdmissionUnitMajor.objects.create(unit=normal_unit, major_code="101", major_name="法学")
+
+        rows = rejected_college_admission_units()
+
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["unit"], rejected_unit)
+        self.assertEqual(rows[0]["major_count"], 1)
 
     def test_parse_admission_plan_document_skips_marked_success_without_force(self):
         source = Source.objects.create(title="专业目录", source_type=Source.SourceType.ADMISSION_PLAN, url="https://example.test")
