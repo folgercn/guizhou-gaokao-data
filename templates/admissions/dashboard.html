@@ -9,14 +9,14 @@
 </section>
 
 <section class="stats-grid">
-  <div><strong>{{ stats.sources }}</strong><span>数据源</span></div>
+  <a class="stat-card" href="{% url 'source_list' %}"><strong>{{ stats.sources }}</strong><span>数据源</span></a>
   <div><strong>{{ stats.enabled_sources }}</strong><span>启用采集</span></div>
-  <div><strong>{{ stats.documents }}</strong><span>原始文档</span></div>
-  <div><strong>{{ stats.colleges }}</strong><span>院校</span></div>
+  <a class="stat-card" href="{% url 'document_list' %}"><strong>{{ stats.documents }}</strong><span>原始文档</span></a>
+  <a class="stat-card" href="{% url 'college_list' %}"><strong>{{ stats.colleges }}</strong><span>院校</span></a>
   <div><strong>{{ stats.admission_units }}</strong><span>专业组</span></div>
   <div><strong>{{ stats.volunteer_plans }}</strong><span>我的方案</span></div>
-  <div><strong>{{ stats.charter_found }}</strong><span>章程院校</span></div>
-  <div><strong>{{ stats.charter_fetched }}</strong><span>已采章程</span></div>
+  <a class="stat-card" href="{% url 'charter_list' %}"><strong>{{ stats.charter_found }}</strong><span>章程院校</span></a>
+  <a class="stat-card" href="{% url 'charter_list' %}?status=fetched"><strong>{{ stats.charter_fetched }}</strong><span>已采章程</span></a>
   <div><strong>{{ stats.charter_no_info }}</strong><span>暂无章程</span></div>
   <div><strong>{{ stats.charter_failed }}</strong><span>章程失败</span></div>
 </section>
@@ -62,7 +62,7 @@
     <tbody>
       {% for doc in latest_docs %}
         <tr>
-          <td>{{ doc.title }}</td>
+          <td><a href="{% url 'document_detail' doc.id %}">{{ doc.title }}</a></td>
           <td>{{ doc.source.title }}</td>
           <td>{{ doc.get_status_display }}</td>
           <td>{{ doc.fetched_at|date:"Y-m-d H:i" }}</td>

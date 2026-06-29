@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}数据源 - 贵州高考志愿资料库{% endblock %}
+
+{% block content %}
+<section class="page-title">
+  <h1>数据源</h1>
+  <p>维护官方政策、招生章程、一分一段、院校资料等采集入口和采集参数。</p>
+</section>
+
+<form class="filters" method="get">
+  <input name="q" value="{{ query }}" placeholder="搜索来源、发布机构、URL">
+  <select name="type">
+    <option value="">全部类型</option>
+    {% for value, label in source_types %}
+      <option value="{{ value }}"{% if source_type == value %} selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit">搜索</button>
+</form>
+
+<table>
+  <thead><tr><th>来源</th><th>类型</th><th>采集参数</th><th>文档/日志</th><th>状态</th></tr></thead>
+  <tbody>
+    {% for source in page.object_list %}
+      <tr>
+        <td>
+          <a href="{{ source.url }}" target="_blank" rel="noreferrer">{{ source.title }}</a>
+          <div class="muted">{{ source.publisher|default:"-" }}</div>
+        </td>
+        <td>{{ source.get_source_type_display }}</td>
+        <td>并发 {{ source.concurrent_requests }} · 超时 {{ source.request_timeout_seconds }}s · 重试 {{ source.retry_times }}</td>
+        <td>{{ source.document_count }} / {{ source.run_count }}</td>
+        <td>{{ source.last_status|default:"-" }}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="5">没有匹配数据源。</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% include "admissions/pagination.html" with page=page %}
+{% endblock %}

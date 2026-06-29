@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block title %}院校 - 贵州高考志愿资料库{% endblock %}
+
+{% block content %}
+<section class="page-title">
+  <h1>院校</h1>
+  <p>查看院校基础资料、985/211/双一流标识、主管部门和来源状态。</p>
+</section>
+
+<form class="filters" method="get">
+  <input name="q" value="{{ query }}" placeholder="搜索院校、主管部门、简介">
+  <select name="province">
+    <option value="">全部省份</option>
+    {% for item in provinces %}
+      <option value="{{ item }}"{% if province == item %} selected{% endif %}>{{ item }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit">搜索</button>
+</form>
+
+<table>
+  <thead><tr><th>院校</th><th>地区</th><th>层次标签</th><th>主管部门</th><th>来源</th></tr></thead>
+  <tbody>
+    {% for college in page.object_list %}
+      <tr>
+        <td>
+          <strong>{{ college.name }}</strong>
+          <div class="muted">{{ college.code|default:"-" }}</div>
+        </td>
+        <td>{{ college.province }} {{ college.city }}</td>
+        <td>
+          {% if college.is_985 %}985 {% endif %}
+          {% if college.is_211 %}211 {% endif %}
+          {% if college.is_double_first_class %}双一流{% endif %}
+          {% if not college.is_985 and not college.is_211 and not college.is_double_first_class %}-{% endif %}
+        </td>
+        <td>{{ college.authority|default:"-" }}</td>
+        <td>
+          {% if college.source_document %}
+            <a href="{% url 'document_detail' college.source_document.id %}">查看来源</a>
+          {% else %}
+            {{ college.get_verification_status_display }}
+          {% endif %}
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="5">没有匹配院校。</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% include "admissions/pagination.html" with page=page %}
+{% endblock %}

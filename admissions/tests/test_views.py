@@ -2,6 +2,8 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
+from admissions.models import CharterCoverage, Source, SourceDocument
+
 
 class DashboardViewTests(TestCase):
     def test_dashboard_requires_login(self):
@@ -21,3 +23,36 @@ class DashboardViewTests(TestCase):
         self.assertContains(dashboard, "数据完整性概览")
         self.assertEqual(logs.status_code, 200)
         self.assertContains(logs, "采集日志")
+
+    def test_document_and_charter_pages_render_for_logged_in_user(self):
+        user = get_user_model().objects.create_user(username="father", password="secret")
+        self.client.force_login(user)
+        source = Source.objects.create(title="阳光高考招生章程", source_type=Source.SourceType.CHARTER, url="https://example.test")
+        document = SourceDocument.objects.create(
+            source=source,
+            title="测试大学招生章程",
+            url="https://example.test/doc",
+            content_type="text/html",
+            metadata={"school_name": "测试大学", "text_chars": 20},
+        )
+        CharterCoverage.objects.create(
+            source=source,
+            year=2026,
+            school_name="测试大学",
+            school_id="1",
+            status=CharterCoverage.Status.FETCHED,
+            source_document=document,
+        )
+
+        sources = self.client.get(reverse("source_list"), {"q": "阳光高考"})
+        colleges = self.client.get(reverse("college_list"), {"q": "测试大学"})
+        documents = self.client.get(reverse("document_list"), {"q": "测试大学"})
+        detail = self.client.get(reverse("document_detail", args=[document.id]))
+        charters = self.client.get(reverse("charter_list"), {"q": "测试大学"})
+
+        self.assertContains(sources, "阳光高考招生章程")
+        self.assertContains(colleges, "没有匹配院校")
+        self.assertContains(documents, "测试大学招生章程")
+        self.assertContains(detail, "结构化摘要")
+        self.assertContains(detail, "本地原文文件不存在")
+        self.assertContains(charters, "查看原文")

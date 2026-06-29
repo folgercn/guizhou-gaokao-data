@@ -1,7 +1,9 @@
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count
-from django.shortcuts import render
+from django.core.paginator import Paginator
+from django.db.models import Count, Q
+from django.shortcuts import get_object_or_404, render
 
+from .services.document_utils import document_preview
 from .models import (
     AdmissionUnit,
     CharterCoverage,
@@ -42,4 +44,84 @@ def crawl_logs(request):
     runs = CrawlRun.objects.select_related("source").order_by("-started_at")[:100]
     return render(request, "admissions/crawl_logs.html", {"runs": runs})
 
-# Create your views here.
+
+@login_required
+def document_list(request):
+    query = request.GET.get("q", "").strip()
+    source_type = request.GET.get("type", "").strip()
+    status = request.GET.get("status", "").strip()
+    docs = SourceDocument.objects.select_related("source").order_by("-fetched_at", "-created_at")
+    if query:
+        docs = docs.filter(Q(title__icontains=query) | Q(url__icontains=query) | Q(source__title__icontains=query))
+    if source_type:
+        docs = docs.filter(source__source_type=source_type)
+    if status:
+        docs = docs.filter(status=status)
+    page = Paginator(docs, 30).get_page(request.GET.get("page"))
+    return render(
+        request,
+        "admissions/document_list.html",
+        {"page": page, "query": query, "source_type": source_type, "status": status, "source_types": Source.SourceType.choices},
+    )
+
+
+@login_required
+def document_detail(request, document_id):
+    document = get_object_or_404(SourceDocument.objects.select_related("source"), id=document_id)
+    charters = CharterCoverage.objects.filter(source_document=document).order_by("school_name")
+    return render(
+        request,
+        "admissions/document_detail.html",
+        {"document": document, "preview": document_preview(document), "charters": charters},
+    )
+
+
+@login_required
+def source_list(request):
+    query = request.GET.get("q", "").strip()
+    source_type = request.GET.get("type", "").strip()
+    sources = Source.objects.annotate(
+        document_count=Count("documents", distinct=True),
+        run_count=Count("crawl_runs", distinct=True),
+    ).order_by("source_type", "title")
+    if query:
+        sources = sources.filter(Q(title__icontains=query) | Q(publisher__icontains=query) | Q(url__icontains=query))
+    if source_type:
+        sources = sources.filter(source_type=source_type)
+    page = Paginator(sources, 30).get_page(request.GET.get("page"))
+    return render(
+        request,
+        "admissions/source_list.html",
+        {"page": page, "query": query, "source_type": source_type, "source_types": Source.SourceType.choices},
+    )
+
+
+@login_required
+def college_list(request):
+    query = request.GET.get("q", "").strip()
+    province = request.GET.get("province", "").strip()
+    colleges = College.objects.order_by("name")
+    if query:
+        colleges = colleges.filter(Q(name__icontains=query) | Q(authority__icontains=query) | Q(intro__icontains=query))
+    if province:
+        colleges = colleges.filter(province=province)
+    provinces = College.objects.exclude(province="").values_list("province", flat=True).distinct().order_by("province")
+    page = Paginator(colleges, 50).get_page(request.GET.get("page"))
+    return render(request, "admissions/college_list.html", {"page": page, "query": query, "province": province, "provinces": provinces})
+
+
+@login_required
+def charter_list(request):
+    query = request.GET.get("q", "").strip()
+    status = request.GET.get("status", "").strip()
+    rows = CharterCoverage.objects.select_related("source_document", "source").order_by("school_name")
+    if query:
+        rows = rows.filter(Q(school_name__icontains=query) | Q(charter_title__icontains=query) | Q(province__icontains=query))
+    if status:
+        rows = rows.filter(status=status)
+    page = Paginator(rows, 50).get_page(request.GET.get("page"))
+    return render(
+        request,
+        "admissions/charter_list.html",
+        {"page": page, "query": query, "status": status, "statuses": CharterCoverage.Status.choices},
+    )

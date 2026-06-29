@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block title %}{{ document.title }} - 原始文档{% endblock %}
+
+{% block content %}
+<section class="page-title">
+  <h1>{{ document.title }}</h1>
+  <p>{{ document.source.title }} · {{ document.get_status_display }}</p>
+</section>
+
+<section class="detail-grid">
+  <div>
+    <h2>原始文档</h2>
+    <dl class="meta-list">
+      <dt>来源地址</dt><dd><a href="{{ document.url }}" target="_blank" rel="noreferrer">{{ document.url }}</a></dd>
+      <dt>本地路径</dt><dd class="mono">{{ document.storage_path|default:"-" }}</dd>
+      <dt>内容类型</dt><dd>{{ document.content_type|default:"-" }}</dd>
+      <dt>SHA256</dt><dd class="mono">{{ document.sha256|default:"-" }}</dd>
+      <dt>采集时间</dt><dd>{{ document.fetched_at|date:"Y-m-d H:i:s"|default:"-" }}</dd>
+    </dl>
+  </div>
+  <div>
+    <h2>结构化摘要</h2>
+    <dl class="meta-list">
+      {% for key, value in document.metadata.items %}
+        <dt>{{ key }}</dt><dd>{{ value }}</dd>
+      {% empty %}
+        <dt>状态</dt><dd>暂未解析结构化字段</dd>
+      {% endfor %}
+    </dl>
+  </div>
+</section>
+
+{% if charters %}
+<section>
+  <h2>关联招生章程</h2>
+  <table>
+    <thead><tr><th>年份</th><th>院校</th><th>所在地</th><th>主管部门</th><th>状态</th></tr></thead>
+    <tbody>
+      {% for row in charters %}
+        <tr>
+          <td>{{ row.year }}</td>
+          <td>{{ row.school_name }}</td>
+          <td>{{ row.province }}</td>
+          <td>{{ row.authority }}</td>
+          <td>{{ row.get_status_display }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+<section>
+  <h2>原文预览</h2>
+  {% if preview.error %}
+    <p class="notice">预览失败：{{ preview.error }}</p>
+  {% endif %}
+  {% if preview.kind == "missing" %}
+    <p class="notice">本地原文文件不存在。</p>
+  {% elif preview.kind == "html" %}
+    <div class="preview-tabs">
+      <h3>正文文本</h3>
+      <pre>{{ preview.text }}</pre>
+      <h3>HTML 片段</h3>
+      <pre>{{ preview.raw }}</pre>
+    </div>
+  {% else %}
+    <pre>{{ preview.text|default:"暂无可预览文本" }}</pre>
+  {% endif %}
+</section>
+{% endblock %}

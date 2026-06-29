@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}原始文档 - 贵州高考志愿资料库{% endblock %}
+
+{% block content %}
+<section class="page-title">
+  <h1>原始文档</h1>
+  <p>查看已保存的官方页面、PDF 和招生章程原文，可按标题、来源、URL 检索。</p>
+</section>
+
+<form class="filters" method="get">
+  <input name="q" value="{{ query }}" placeholder="搜索文档、来源、URL">
+  <select name="type">
+    <option value="">全部类型</option>
+    {% for value, label in source_types %}
+      <option value="{{ value }}"{% if source_type == value %} selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <select name="status">
+    <option value="">全部状态</option>
+    <option value="fetched"{% if status == "fetched" %} selected{% endif %}>已保存原文</option>
+    <option value="parsed"{% if status == "parsed" %} selected{% endif %}>已解析</option>
+    <option value="failed"{% if status == "failed" %} selected{% endif %}>解析/采集失败</option>
+    <option value="manual"{% if status == "manual" %} selected{% endif %}>人工录入</option>
+  </select>
+  <button type="submit">搜索</button>
+</form>
+
+<table>
+  <thead><tr><th>文档</th><th>类型</th><th>状态</th><th>采集时间</th><th>SHA256</th></tr></thead>
+  <tbody>
+    {% for doc in page.object_list %}
+      <tr>
+        <td>
+          <a href="{% url 'document_detail' doc.id %}">{{ doc.title }}</a>
+          <div class="muted">{{ doc.source.title }}</div>
+        </td>
+        <td>{{ doc.source.get_source_type_display }}</td>
+        <td>{{ doc.get_status_display }}</td>
+        <td>{{ doc.fetched_at|date:"Y-m-d H:i"|default:"-" }}</td>
+        <td class="mono">{{ doc.sha256|slice:":12" }}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="5">没有匹配文档。</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% include "admissions/pagination.html" with page=page %}
+{% endblock %}

@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block title %}招生章程 - 贵州高考志愿资料库{% endblock %}
+
+{% block content %}
+<section class="page-title">
+  <h1>招生章程</h1>
+  <p>按院校查询章程覆盖、原文链接、采集状态和结构化来源。</p>
+</section>
+
+<form class="filters" method="get">
+  <input name="q" value="{{ query }}" placeholder="搜索院校、标题、所在地">
+  <select name="status">
+    <option value="">全部状态</option>
+    {% for value, label in statuses %}
+      <option value="{{ value }}"{% if status == value %} selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit">搜索</button>
+</form>
+
+<table>
+  <thead><tr><th>院校</th><th>章程</th><th>标签</th><th>状态</th><th>原文</th></tr></thead>
+  <tbody>
+    {% for row in page.object_list %}
+      <tr>
+        <td>
+          <strong>{{ row.school_name }}</strong>
+          <div class="muted">{{ row.province }} · {{ row.authority }}</div>
+        </td>
+        <td>
+          {{ row.charter_title|default:"-" }}
+          <div class="muted">阳光高考ID：{{ row.school_id }}</div>
+        </td>
+        <td>{{ row.tags|join:" / " }}</td>
+        <td>{{ row.get_status_display }}</td>
+        <td>
+          {% if row.source_document %}
+            <a href="{% url 'document_detail' row.source_document.id %}">查看原文</a>
+          {% elif row.charter_url %}
+            <a href="{{ row.charter_url }}" target="_blank" rel="noreferrer">外部链接</a>
+          {% else %}
+            -
+          {% endif %}
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="5">没有匹配章程。</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% include "admissions/pagination.html" with page=page %}
+{% endblock %}
