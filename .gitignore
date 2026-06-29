@@ -4,6 +4,7 @@ __pycache__/
 *.py[cod]
 db.sqlite3
 data/raw/
+data/extracted/
 data/processed/
 .DS_Store
 .pytest_cache/

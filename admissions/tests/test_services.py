@@ -1,10 +1,14 @@
+import subprocess
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 from django.conf import settings
 from django.test import TestCase
 
-from admissions.models import CharterCoverage, CharterFact, College, CollegeVerificationEvidence, CrawlRun, Source, SourceDocument
+from admissions.models import AdmissionUnitMajor, CharterCoverage, CharterFact, College, CollegeVerificationEvidence, CrawlRun, Source, SourceDocument
 from admissions.services import collect_source, seed_sources
+from admissions.services.admission_plan_text import extract_admission_plan_text
+from admissions.services.admission_plan_parser import parse_admission_plan_document, parse_plan_lines, save_plan_rows
 from admissions.services.college_audit import audit_college_verification, normalized_evidence_conflicts
 from admissions.services.chsi_college import collect_chsi_college_evidence, parse_chsi_college_list, save_chsi_college_evidence
 from admissions.services.college_verification import build_charter_evidence
@@ -65,6 +69,38 @@ class CollectorTests(TestCase):
 
         self.assertIn(tail, preview["raw"])
         self.assertFalse(preview["raw_truncated"])
+
+    @patch("admissions.services.admission_plan_text.subprocess.run")
+    def test_extract_admission_plan_text_creates_searchable_cache(self, mocked_run):
+        def fake_run(args, **kwargs):
+            if args[0] == "pdftotext":
+                Path(args[-1]).write_text("贵州省招生专业目录\n" + "专业组 专业 " * 600, encoding="utf-8")
+                return subprocess.CompletedProcess(args, 0, "", "")
+            return subprocess.CompletedProcess(args, 0, "Pages: 12\n", "")
+
+        mocked_run.side_effect = fake_run
+        source = Source.objects.create(
+            title="贵州省2026年普通高校招生专业目录（物理类）",
+            source_type=Source.SourceType.ADMISSION_PLAN,
+            url="https://example.test/plan.pdf",
+        )
+        path = settings.DATA_DIR / "raw" / "tests" / "plan.pdf"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"%PDF-1.7 test")
+        document = SourceDocument.objects.create(
+            source=source,
+            title="招生专业目录",
+            url="https://example.test/plan.pdf",
+            content_type="application/pdf",
+            storage_path="raw/tests/plan.pdf",
+        )
+
+        result = extract_admission_plan_text(document)
+        preview = document_preview(document)
+
+        self.assertEqual(result["status"], "success")
+        self.assertEqual(result["pages"], 12)
+        self.assertIn("贵州省招生专业目录", preview["text"])
 
 
 class CollegeVerificationTests(TestCase):
@@ -179,6 +215,54 @@ class CollegeVerificationTests(TestCase):
         self.assertEqual(same.verification_status, "pending")
         self.assertEqual(real.verification_status, "needs_review")
         self.assertEqual(result["needs_review"], 1)
+
+
+class AdmissionPlanParserTests(TestCase):
+    def test_parse_plan_lines_extracts_college_and_major_rows(self):
+        rows = parse_plan_lines(
+            [
+                "本科提前批B段",
+                "0183北京语言大学（北京）2",
+                "501外国语言文学类（小语种）不限1英语46000",
+                "[单科成绩要求：外语口试",
+                "不低于60分]",
+                "502法语不限1英语46000",
+            ]
+        )
+
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0].batch_name, "本科提前批B段")
+        self.assertEqual(rows[0].college_code, "0183")
+        self.assertEqual(rows[0].major_code, "501")
+        self.assertEqual(rows[0].plan_count, 1)
+        self.assertIn("外语口试", rows[0].notes[0])
+        self.assertIn("不低于60分", rows[0].notes[1])
+
+    def test_save_plan_rows_uses_group_code_without_overwriting_college_code(self):
+        source = Source.objects.create(title="专业目录", source_type=Source.SourceType.ADMISSION_PLAN, url="https://example.test")
+        document = SourceDocument.objects.create(source=source, title="物理类专业目录", url="https://example.test/plan.pdf")
+        rows = parse_plan_lines(["本科提前批B段", "0183北京语言大学（北京）2", "501外国语言文学类不限1英语46000"])
+
+        result = save_plan_rows(rows, document, "physics")
+
+        college = College.objects.get(name="北京语言大学")
+        self.assertEqual(college.code, "")
+        self.assertEqual(result["created"], 1)
+        self.assertTrue(AdmissionUnitMajor.objects.filter(unit__group_code="0183", major_code="501").exists())
+
+    def test_parse_admission_plan_document_skips_marked_success_without_force(self):
+        source = Source.objects.create(title="专业目录", source_type=Source.SourceType.ADMISSION_PLAN, url="https://example.test")
+        document = SourceDocument.objects.create(
+            source=source,
+            title="物理类专业目录",
+            url="https://example.test/plan.pdf",
+            metadata={"admission_plan_parse": {"status": "success"}},
+        )
+
+        result = parse_admission_plan_document(document.id)
+
+        self.assertTrue(result["skipped"])
+        self.assertEqual(result["parsed"], 0)
 
 
 class CharterFactTests(TestCase):

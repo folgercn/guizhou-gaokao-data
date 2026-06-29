@@ -78,6 +78,9 @@ def _html_text(raw, max_chars):
 
 
 def _pdf_preview(path, max_chars):
+    extracted = _extracted_text_preview(path, max_chars)
+    if extracted:
+        return extracted
     try:
         from pypdf import PdfReader
 
@@ -86,3 +89,28 @@ def _pdf_preview(path, max_chars):
         return {"kind": "pdf", "text": text[:max_chars], "pages": len(reader.pages), "path": str(path)}
     except Exception as exc:
         return {"kind": "pdf", "text": "", "error": str(exc), "path": str(path)}
+
+
+def _extracted_text_preview(path, max_chars):
+    try:
+        from admissions.models import SourceDocument
+
+        relative_path = path.relative_to(Path(settings.DATA_DIR).resolve())
+        document = SourceDocument.objects.filter(storage_path=str(relative_path)).first()
+    except Exception:
+        return None
+    if not document:
+        return None
+    text_path = document.metadata.get("admission_plan_text", {}).get("text_path")
+    extracted_path = _safe_storage_path(text_path)
+    if not extracted_path or not extracted_path.exists():
+        return None
+    text = extracted_path.read_text(encoding="utf-8", errors="replace")
+    return {
+        "kind": "pdf",
+        "text": text[:max_chars],
+        "text_truncated": len(text) > max_chars,
+        "pages": document.metadata.get("admission_plan_text", {}).get("pages"),
+        "path": str(path),
+        "extracted_path": str(extracted_path),
+    }
