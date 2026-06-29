@@ -13,6 +13,7 @@ from admissions.services.admission_result_parser import parse_result_lines, save
 from admissions.services.college_audit import audit_college_verification, normalized_evidence_conflicts
 from admissions.services.chsi_college import collect_chsi_college_evidence, parse_chsi_college_list, save_chsi_college_evidence
 from admissions.services.chsi_profile_detail import parse_chsi_profile_detail, parse_intro_url
+from admissions.services.college_project_tags import parse_project_names, save_project_tags
 from admissions.services.college_verification import build_charter_evidence
 from admissions.services.charter_facts import parse_all_charter_facts, parse_charter_facts, snippets_for_keyword
 from admissions.services.data_quality import build_data_quality_report, format_data_quality_report
@@ -306,6 +307,38 @@ class ChsiProfileDetailTests(TestCase):
         result = parse_chsi_profile_detail(html)
 
         self.assertEqual(result["intro"], "")
+
+
+class CollegeProjectTagTests(TestCase):
+    def test_parse_project_names_extracts_only_school_lines(self):
+        html = """
+        <html><body>
+        <p>信息名称：</p><p>“211工程”学校名单</p>
+        <h1>“211工程”学校名单</h1>
+        <p>北京大学</p>
+        <p>中国地质大学</p>
+        <p>内容概述：经批准建设的学校名单</p>
+        <p>点击右上角</p>
+        </body></html>
+        """
+
+        result = parse_project_names(html, "“211工程”学校名单")
+
+        self.assertEqual(result, ["北京大学", "中国地质大学"])
+
+    def test_save_project_tags_maps_aliases_and_creates_evidence(self):
+        source = Source.objects.create(title="教育部名单", source_type=Source.SourceType.COLLEGE_PROFILE, url="https://example.test/moe")
+        document = SourceDocument.objects.create(source=source, title="211", url="https://example.test/211")
+        College.objects.create(name="中国地质大学(武汉)")
+        College.objects.create(name="中国地质大学(北京)")
+        College.objects.create(name="国防科技大学")
+
+        result = save_project_tags("211", ["中国地质大学", "国防科学技术大学", "不存在大学"], document, reset=True)
+
+        self.assertEqual(result.matched, 3)
+        self.assertEqual(result.unmatched, ["不存在大学"])
+        self.assertEqual(College.objects.filter(is_211=True).count(), 3)
+        self.assertEqual(CollegeVerificationEvidence.objects.filter(field_name=CollegeVerificationEvidence.FieldName.IS_211).count(), 3)
 
 
 class AdmissionPlanParserTests(TestCase):
