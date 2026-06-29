@@ -11,7 +11,7 @@ from admissions.models import AdmissionBatch, AdmissionResult, AdmissionUnit, Ad
 from admissions.services import collect_source, seed_sources
 from admissions.services.admission_plan_text import extract_admission_plan_text
 from admissions.services.admission_plan_parser import ocr_tsv_column_lines, parse_admission_plan_document, parse_plan_lines, save_plan_rows
-from admissions.services.admission_integrity import cleaned_college_name_candidate, purge_rejected_plan_unit, purge_rejected_plan_units, rejected_college_admission_units, rejected_unit_repair_candidates, rejected_unit_source_context, repair_rejected_admission_unit_to_college, repair_rejected_admission_units, weak_candidate_names_from_context, weak_candidates_from_context
+from admissions.services.admission_integrity import cleaned_college_name_candidate, purge_rejected_plan_unit, purge_rejected_plan_units, rejected_college_admission_units, rejected_unit_repair_candidates, rejected_unit_source_context, repair_rejected_admission_unit_to_college, repair_rejected_admission_units, weak_candidate_names_from_context, weak_candidate_names_from_major_examples, weak_candidates_from_context
 from admissions.services.admission_result_parser import parse_result_lines, save_admission_result_rows
 from admissions.services.batch_normalizer import normalize_admission_batches, normalize_batch_name
 from admissions.services.college_audit import audit_college_verification, college_verification_issue_summary, college_verification_issues, normalized_evidence_conflicts
@@ -1030,6 +1030,33 @@ class AdmissionPlanParserTests(TestCase):
 
         self.assertEqual(candidates[0]["college"], college)
         self.assertEqual(candidates[0]["match_count"], 1)
+
+    def test_weak_candidate_names_from_major_examples_handles_shifted_college_suffix(self):
+        College.objects.create(name="北京科技大学天津学院")
+        College.objects.create(name="成都理工大学工程技术学院")
+
+        names = weak_candidate_names_from_major_examples(
+            [
+                ("101", "国际经济与贸易学院北京科技大学天津"),
+                ("102", "会计学技术学院成都理工大学工程"),
+            ]
+        )
+
+        self.assertIn("北京科技大学天津学院", names)
+        self.assertIn("成都理工大学工程技术学院", names)
+
+    def test_rejected_college_admission_unit_uses_major_examples_as_weak_candidates(self):
+        rejected = College.objects.create(name="", verification_status="rejected")
+        college = College.objects.create(name="北京科技大学天津学院")
+        batch = AdmissionBatch.objects.create(year=2025, province="贵州", category="普通类", track="history", batch_name="本科批")
+        unit = AdmissionUnit.objects.create(batch=batch, college=rejected, group_code="0148")
+        AdmissionUnitMajor.objects.create(unit=unit, major_code="101", major_name="国际经济与贸易学院北京科技大学天津")
+
+        result = rejected_college_admission_units(year=2025, track="history")
+
+        self.assertEqual(result["rows"][0]["triage"]["label"], "弱候选核验")
+        self.assertEqual(result["rows"][0]["weak_candidates"][0]["college"], college)
+        self.assertEqual(result["rows"][0]["weak_candidates"][0]["source"], "专业名样例")
 
     def test_weak_candidates_from_rejected_college_name_uses_cleaned_name(self):
         college = College.objects.create(name="重庆三峡医药高等专科学校")

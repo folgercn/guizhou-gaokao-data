@@ -31,7 +31,7 @@ def rejected_college_admission_units(limit=50, year=None, track="", triage_level
         majors = list(unit.unit_majors.order_by("major_code").values_list("major_code", "major_name")[:3])
         candidates = rejected_unit_repair_candidates(unit)
         context = rejected_unit_source_context(unit, majors)
-        weak_candidates = weak_candidates_from_context(context, unit.college.name)
+        weak_candidates = weak_candidates_from_context(context, unit.college.name, majors)
         triage = rejected_unit_triage(unit, candidates, weak_candidates, context)
         if triage_level and triage["level"] != triage_level:
             continue
@@ -75,7 +75,8 @@ def rejected_unit_triage(unit, candidates, weak_candidates, context):
     linked_weak = [item for item in weak_candidates if item["college"]]
     if linked_weak:
         names = " / ".join(item["name"] for item in linked_weak[:3])
-        return {"level": "manual", "label": "弱候选核验", "detail": f"原文邻近位置出现可点击院校：{names}"}
+        sources = " / ".join(sorted({item["source"] for item in linked_weak}))
+        return {"level": "manual", "label": "弱候选核验", "detail": f"{sources} 出现可点击院校：{names}"}
     if context:
         return {"level": "manual", "label": "回看原文", "detail": "能定位原文片段，但无唯一候选，需对照 PDF 页面"}
     source_status = unit.source_document.metadata.get("admission_plan_text", {}).get("status", "") if unit.source_document else ""
@@ -135,20 +136,69 @@ def weak_candidate_names_from_context(context):
     return names[:5]
 
 
-def weak_candidates_from_context(context, rejected_college_name=""):
+def weak_candidates_from_context(context, rejected_college_name="", major_examples=None):
     candidates = []
-    for name in _weak_candidate_names(context, rejected_college_name):
+    for name, source in _weak_candidate_names(context, rejected_college_name, major_examples):
         matches = list(College.objects.filter(name=name).exclude(verification_status=VerificationStatus.REJECTED)[:2])
-        candidates.append({"name": name, "college": matches[0] if len(matches) == 1 else None, "match_count": len(matches)})
+        candidates.append({"name": name, "college": matches[0] if len(matches) == 1 else None, "match_count": len(matches), "source": source})
     return candidates
 
 
-def _weak_candidate_names(context, rejected_college_name=""):
-    names = weak_candidate_names_from_context(context)
+def _weak_candidate_names(context, rejected_college_name="", major_examples=None):
+    rows = [(name, "原文片段") for name in weak_candidate_names_from_context(context)]
     cleaned = cleaned_college_name_candidate(rejected_college_name)
-    if cleaned and cleaned not in names:
-        names.insert(0, cleaned)
-    return names[:5]
+    if cleaned:
+        rows.insert(0, (cleaned, "院校名清洗"))
+    rows.extend((name, "专业名样例") for name in weak_candidate_names_from_major_examples(major_examples or []))
+    seen = set()
+    result = []
+    for name, source in rows:
+        if name not in seen:
+            result.append((name, source))
+            seen.add(name)
+    return result[:5]
+
+
+def weak_candidate_names_from_major_examples(major_examples):
+    names = []
+    texts = [_compact(name) for _code, name in major_examples if name]
+    if not texts:
+        return []
+    colleges = sorted(_candidate_colleges_for_weak_match(), key=lambda row: len(row.name), reverse=True)
+    for college in colleges:
+        aliases = _college_name_aliases(college.name)
+        if any(any(alias and alias in text for alias in aliases) for text in texts):
+            names.append(college.name)
+    return _drop_less_specific_college_names(names)[:5]
+
+
+def _candidate_colleges_for_weak_match():
+    return College.objects.exclude(verification_status=VerificationStatus.REJECTED).order_by("name").only("name")
+
+
+def _college_name_aliases(name):
+    compact = _compact(name)
+    aliases = {compact}
+    if len(compact) < 6:
+        return aliases
+    for suffix in ["职业技术学院", "工程技术学院", "酒店管理学院", "信息工程学院", "技术学院", "管理学院", "学院", "学校", "大学"]:
+        if compact.endswith(suffix) and len(compact) > len(suffix):
+            prefix = compact[: -len(suffix)]
+            aliases.add(f"{suffix}{prefix}")
+            if suffix == "学院":
+                aliases.add(f"院{prefix}学")
+            for size in range(1, min(4, len(prefix)) + 1):
+                aliases.add(f"{prefix[-size:]}{suffix}{prefix[:-size]}")
+    return aliases
+
+
+def _drop_less_specific_college_names(names):
+    result = []
+    for name in names:
+        if any(name != other and name in other for other in names):
+            continue
+        result.append(name)
+    return result
 
 
 def cleaned_college_name_candidate(name):
