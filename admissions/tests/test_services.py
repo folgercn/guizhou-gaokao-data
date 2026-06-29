@@ -3,8 +3,9 @@ from unittest.mock import Mock, patch
 from django.conf import settings
 from django.test import TestCase
 
-from admissions.models import CharterCoverage, CollegeVerificationEvidence, CrawlRun, Source, SourceDocument
+from admissions.models import CharterCoverage, College, CollegeVerificationEvidence, CrawlRun, Source, SourceDocument
 from admissions.services import collect_source, seed_sources
+from admissions.services.chsi_college import parse_chsi_college_list, save_chsi_college_evidence
 from admissions.services.college_verification import build_charter_evidence
 from admissions.services.document_utils import document_preview
 
@@ -90,3 +91,37 @@ class CollegeVerificationTests(TestCase):
                 field_value="贵州省教育厅",
             ).exists()
         )
+
+    def test_parse_chsi_college_list_and_merge_existing_college(self):
+        source = Source.objects.create(title="阳光高考院校库", source_type=Source.SourceType.COLLEGE_PROFILE, url="https://example.test")
+        document = SourceDocument.objects.create(source=source, title="院校库", url="https://example.test/sch")
+        College.objects.create(name="北京大学", code="", province="", authority="")
+
+        item = parse_chsi_college_list(CHSI_COLLEGE_HTML, "https://gaokao.chsi.com.cn/sch/")[0]
+        result = save_chsi_college_evidence(item, document)
+
+        self.assertEqual(item.school_id, "1")
+        self.assertEqual(item.code, "10001")
+        self.assertEqual(item.province, "北京")
+        self.assertEqual(College.objects.filter(name="北京大学").count(), 1)
+        college = College.objects.get(name="北京大学")
+        self.assertEqual(college.code, "10001")
+        self.assertTrue(college.is_double_first_class)
+        self.assertEqual(result["created"], 6)
+
+
+CHSI_COLLEGE_HTML = """
+<div class="sch-list-container">
+  <div class="sch-item" @click="window.open('/sch/schoolInfo--schId-1.dhtml', '_blank')">
+    <img src='https://t1.chei.com.cn/common/xh/10001.jpg'>
+    <div class="info-box">
+      <div class="sch-title"><span class="name js-yxk-yxmc">北京大学</span></div>
+      <div class="sch-department">北京<span class="col-line">|</span><span class="item-depart-title">主管部门：</span>教育部</div>
+      <div class="sch-level">
+        <div class="sch-level-tag">本科</div>
+        <div class="sch-level-tag">“双一流”建设高校</div>
+      </div>
+    </div>
+  </div>
+</div>
+"""
