@@ -872,6 +872,27 @@ class MajorLinkerTests(TestCase):
         self.assertEqual(nursing_row.major, vocational)
         self.assertEqual(chinese_row.major, chinese)
 
+    def test_link_admission_majors_uses_noisy_prefix_candidates(self):
+        philosophy = Major.objects.create(code="010101", name="哲学", education_level=Major.EducationLevel.UNDERGRADUATE)
+        finance = Major.objects.create(code="120204", name="财务管理", education_level=Major.EducationLevel.UNDERGRADUATE)
+        museum = Major.objects.create(code="060104", name="文物与博物馆学", education_level=Major.EducationLevel.UNDERGRADUATE)
+        college = College.objects.create(name="测试大学")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="history", batch_name="本科批")
+        unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001")
+        philosophy_row = AdmissionUnitMajor.objects.create(unit=unit, major_code="101", major_name="哲学Deacemensattyacal", study_years="4")
+        finance_row = AdmissionUnitMajor.objects.create(unit=unit, major_code="102", major_name="财务管理年校区", study_years="4")
+        museum_row = AdmissionUnitMajor.objects.create(unit=unit, major_code="103", major_name="文物与博物馆学代码Bete+专业再选科目计划语种学”学费", study_years="4")
+
+        result = link_admission_majors_to_catalog()
+
+        philosophy_row.refresh_from_db()
+        finance_row.refresh_from_db()
+        museum_row.refresh_from_db()
+        self.assertEqual(result["linked"], 3)
+        self.assertEqual(philosophy_row.major, philosophy)
+        self.assertEqual(finance_row.major, finance)
+        self.assertEqual(museum_row.major, museum)
+
     def test_link_admission_majors_links_major_category(self):
         category = MajorCategory.objects.create(code="0809", name="计算机类", education_level=Major.EducationLevel.UNDERGRADUATE)
         college = College.objects.create(name="测试大学")

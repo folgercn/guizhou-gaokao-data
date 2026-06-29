@@ -87,6 +87,7 @@ def _match_major_category(category_map, level, major_name):
 def _normalized_major_name_candidates(name):
     base = _normalize_major_name(name)
     candidates = [base]
+    candidates.extend(_noisy_prefix_candidates(base))
     for suffix in ["思想政治", "不限", "物理", "化学", "生物", "政治", "历史", "地理"]:
         if base.endswith(suffix) and len(base) >= len(suffix) + 2:
             candidates.append(base[: -len(suffix)])
@@ -95,6 +96,19 @@ def _normalized_major_name_candidates(name):
     if not base.endswith("学") and len(base) > 2:
         candidates.append(f"{base}学")
     return list(dict.fromkeys(candidate for candidate in candidates if candidate))
+
+
+def _noisy_prefix_candidates(base):
+    candidates = []
+    for pattern in [
+        r"(代码|校选代码|再选科目|计划语种|学费|办学地点|学地点|学点|校区|年校区).*$",
+        r"[A-Za-z]{2,}.*$",
+        r"[，,;；。].*$",
+    ]:
+        cleaned = re.sub(pattern, "", base).strip()
+        if cleaned and cleaned != base and len(cleaned) >= 2:
+            candidates.append(cleaned)
+    return candidates
 
 
 def _catalog_level_for_unit_major(unit_major):
