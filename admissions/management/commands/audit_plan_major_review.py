@@ -11,15 +11,18 @@ class Command(BaseCommand):
         parser.add_argument("--year", type=int, default=2026)
         parser.add_argument("--track", choices=["", "physics", "history"], default="")
         parser.add_argument("--limit", type=int, default=10)
+        parser.add_argument("--issues-only", action="store_true", help="只统计质量状态非正常的专业")
 
     def handle(self, *args, **options):
-        report = audit_plan_major_review(year=options["year"], track=options["track"], limit=options["limit"])
+        report = audit_plan_major_review(year=options["year"], track=options["track"], limit=options["limit"], issues_only=options["issues_only"])
         review_labels = dict(AdmissionUnitMajor.ReviewStatus.choices)
         quality_labels = dict(AdmissionUnitMajor.QualityStatus.choices)
 
         title = f"{report['year']} 招生计划复核进度"
         if report["track"]:
             title = f"{title}（{report['track']}）"
+        if report["issues_only"]:
+            title = f"{title}（仅质量问题）"
         self.stdout.write(title)
         self.stdout.write(f"总数: {report['total']}")
         self.stdout.write(f"待复核: {report['pending']}")

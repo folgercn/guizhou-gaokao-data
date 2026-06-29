@@ -45,6 +45,7 @@ def dashboard(request):
         "plan_quality_unlinked": AdmissionUnitMajor.objects.filter(unit__batch__year=2026, quality_status=AdmissionUnitMajor.QualityStatus.UNLINKED).count(),
         "plan_quality_manual": AdmissionUnitMajor.objects.filter(unit__batch__year=2026, quality_status=AdmissionUnitMajor.QualityStatus.MANUAL_REVIEW).count(),
         "plan_review_pending": AdmissionUnitMajor.objects.filter(unit__batch__year=2026, review_status=AdmissionUnitMajor.ReviewStatus.PENDING).count(),
+        "plan_review_pending_issues": AdmissionUnitMajor.objects.filter(unit__batch__year=2026, review_status=AdmissionUnitMajor.ReviewStatus.PENDING).exclude(quality_status=AdmissionUnitMajor.QualityStatus.OK).count(),
         "plan_review_confirmed": AdmissionUnitMajor.objects.filter(unit__batch__year=2026, review_status=AdmissionUnitMajor.ReviewStatus.CONFIRMED).count(),
         "plan_review_fixed": AdmissionUnitMajor.objects.filter(unit__batch__year=2026, review_status=AdmissionUnitMajor.ReviewStatus.FIXED).count(),
         "plan_review_ignored": AdmissionUnitMajor.objects.filter(unit__batch__year=2026, review_status=AdmissionUnitMajor.ReviewStatus.IGNORED).count(),
@@ -71,6 +72,7 @@ def plan_major_list(request):
     review_status = request.GET.get("review_status", "").strip()
     special_type = request.GET.get("special_type", "").strip()
     issue_reason = request.GET.get("issue_reason", "").strip()
+    issue_only = request.GET.get("issue_only", "").strip() == "1"
     track = request.GET.get("track", "").strip()
     year = int(request.GET.get("year") or 2026)
     base_rows = AdmissionUnitMajor.objects.filter(unit__batch__year=year)
@@ -94,6 +96,8 @@ def plan_major_list(request):
         rows = rows.filter(quality_status=quality_status)
     if review_status:
         rows = rows.filter(review_status=review_status)
+    if issue_only:
+        rows = rows.exclude(quality_status=AdmissionUnitMajor.QualityStatus.OK)
     if special_type:
         rows = rows.filter(special_type=special_type)
     if issue_reason:
@@ -131,6 +135,7 @@ def plan_major_list(request):
             "review_status": review_status,
             "special_type": special_type,
             "issue_reason": issue_reason,
+            "issue_only": issue_only,
             "tracks": ExamTrack.choices,
             "quality_statuses": AdmissionUnitMajor.QualityStatus.choices,
             "review_statuses": AdmissionUnitMajor.ReviewStatus.choices,

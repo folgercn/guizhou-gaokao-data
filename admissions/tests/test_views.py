@@ -26,10 +26,12 @@ class DashboardViewTests(TestCase):
         self.assertContains(dashboard, "未关联目录")
         self.assertContains(dashboard, "人工复核")
         self.assertContains(dashboard, "待复核")
+        self.assertContains(dashboard, "待复核问题")
         self.assertContains(dashboard, "已确认")
         self.assertContains(dashboard, "已修正")
         self.assertContains(dashboard, "已忽略")
         self.assertContains(dashboard, "review_status=pending")
+        self.assertContains(dashboard, "issue_only=1")
         self.assertContains(dashboard, "院校已核验")
         self.assertContains(dashboard, "院校需复核")
         self.assertContains(dashboard, "院校待核验")
@@ -74,6 +76,13 @@ class DashboardViewTests(TestCase):
             major_code="201",
             major_name="物理测试专业",
             quality_status=AdmissionUnitMajor.QualityStatus.MANUAL_REVIEW,
+            source_document=document,
+        )
+        ok_row = AdmissionUnitMajor.objects.create(
+            unit=unit,
+            major_code="103",
+            major_name="正常专业",
+            quality_status=AdmissionUnitMajor.QualityStatus.OK,
             source_document=document,
         )
 
@@ -127,6 +136,13 @@ class DashboardViewTests(TestCase):
         self.assertContains(confirmed_response, "已确认")
         self.assertContains(confirmed_response, "少数民族预科")
         self.assertNotContains(confirmed_response, "物理测试专业")
+
+        issue_only_response = self.client.get(reverse("plan_major_list"), {"issue_only": "1", "track": "history"})
+
+        self.assertEqual(issue_only_response.status_code, 200)
+        self.assertContains(issue_only_response, "只看质量问题")
+        self.assertContains(issue_only_response, "少数民族预科")
+        self.assertNotContains(issue_only_response, ok_row.major_name)
 
         reason_response = self.client.get(reverse("plan_major_list"), {"issue_reason": "preparatory", "track": "history"})
 

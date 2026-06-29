@@ -43,6 +43,10 @@
       <option value="{{ item.value }}" {% if issue_reason == item.value %}selected{% endif %}>{{ item.label }}</option>
     {% endfor %}
   </select>
+  <label class="inline-check">
+    <input type="checkbox" name="issue_only" value="1" {% if issue_only %}checked{% endif %}>
+    只看质量问题
+  </label>
   <button type="submit">筛选</button>
 </form>
 

@@ -26,6 +26,7 @@
   <a class="stat-card" href="{% url 'plan_major_list' %}?quality_status=unlinked"><strong>{{ stats.plan_quality_unlinked }}</strong><span>未关联目录</span></a>
   <a class="stat-card" href="{% url 'plan_major_list' %}?quality_status=manual_review"><strong>{{ stats.plan_quality_manual }}</strong><span>人工复核</span></a>
   <a class="stat-card" href="{% url 'plan_major_list' %}?review_status=pending"><strong>{{ stats.plan_review_pending }}</strong><span>待复核</span></a>
+  <a class="stat-card" href="{% url 'plan_major_list' %}?review_status=pending&issue_only=1"><strong>{{ stats.plan_review_pending_issues }}</strong><span>待复核问题</span></a>
   <a class="stat-card" href="{% url 'plan_major_list' %}?review_status=confirmed"><strong>{{ stats.plan_review_confirmed }}</strong><span>已确认</span></a>
   <a class="stat-card" href="{% url 'plan_major_list' %}?review_status=fixed"><strong>{{ stats.plan_review_fixed }}</strong><span>已修正</span></a>
   <a class="stat-card" href="{% url 'plan_major_list' %}?review_status=ignored"><strong>{{ stats.plan_review_ignored }}</strong><span>已忽略</span></a>

@@ -276,6 +276,7 @@ class PlanMajorReviewTests(TestCase):
         AdmissionUnitMajor.objects.create(unit=physics_unit, major_code="501", major_name="物理专业")
 
         report = audit_plan_major_review(year=2026, track="history")
+        issue_report = audit_plan_major_review(year=2026, track="history", issues_only=True)
 
         self.assertEqual(report["total"], 2)
         self.assertEqual(report["pending"], 1)
@@ -285,6 +286,9 @@ class PlanMajorReviewTests(TestCase):
         self.assertEqual(report["reviewers"], [{"reviewed_by__username": "reviewer", "total": 1}])
         self.assertEqual(report["pending_examples"][0]["id"], pending.id)
         self.assertEqual(confirmed.review_status, AdmissionUnitMajor.ReviewStatus.CONFIRMED)
+        self.assertTrue(issue_report["issues_only"])
+        self.assertEqual(issue_report["total"], 1)
+        self.assertEqual(issue_report["pending"], 1)
 
 
 class PlanQualityAuditTests(TestCase):

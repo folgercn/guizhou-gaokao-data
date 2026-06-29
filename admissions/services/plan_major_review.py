@@ -53,15 +53,18 @@ def update_plan_major_review(row, user, review_status, review_note):
     return row
 
 
-def audit_plan_major_review(year=2026, track="", limit=10):
+def audit_plan_major_review(year=2026, track="", limit=10, issues_only=False):
     rows = AdmissionUnitMajor.objects.filter(unit__batch__year=year).select_related("unit__batch", "unit__college", "reviewed_by")
     if track:
         rows = rows.filter(unit__batch__track=track)
+    if issues_only:
+        rows = rows.exclude(quality_status=AdmissionUnitMajor.QualityStatus.OK)
     pending = rows.filter(review_status=AdmissionUnitMajor.ReviewStatus.PENDING)
     reviewed = rows.exclude(review_status=AdmissionUnitMajor.ReviewStatus.PENDING)
     return {
         "year": year,
         "track": track,
+        "issues_only": issues_only,
         "total": rows.count(),
         "pending": pending.count(),
         "reviewed": reviewed.count(),
