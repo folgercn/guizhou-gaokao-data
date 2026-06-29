@@ -1166,6 +1166,27 @@ class MajorLinkerTests(TestCase):
         self.assertEqual(finance_row.major, finance)
         self.assertEqual(museum_row.major, museum)
 
+    def test_link_admission_majors_uses_punctuation_and_stream_suffix_candidates(self):
+        labor = Major.objects.create(code="120403", name="劳动与社会保障", education_level=Major.EducationLevel.UNDERGRADUATE)
+        accounting = Major.objects.create(code="120203K", name="会计学", education_level=Major.EducationLevel.UNDERGRADUATE)
+        preschool = Major.objects.create(code="040106", name="学前教育", education_level=Major.EducationLevel.UNDERGRADUATE)
+        college = College.objects.create(name="测试大学")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="history", batch_name="本科批")
+        unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001")
+        labor_row = AdmissionUnitMajor.objects.create(unit=unit, major_code="101", major_name="”劳动与社会保障", study_years="4")
+        accounting_row = AdmissionUnitMajor.objects.create(unit=unit, major_code="102", major_name="会、计学", study_years="4")
+        preschool_row = AdmissionUnitMajor.objects.create(unit=unit, major_code="103", major_name="学前教育理", study_years="4")
+
+        result = link_admission_majors_to_catalog()
+
+        labor_row.refresh_from_db()
+        accounting_row.refresh_from_db()
+        preschool_row.refresh_from_db()
+        self.assertEqual(result["linked"], 3)
+        self.assertEqual(labor_row.major, labor)
+        self.assertEqual(accounting_row.major, accounting)
+        self.assertEqual(preschool_row.major, preschool)
+
     def test_link_admission_majors_links_major_category(self):
         category = MajorCategory.objects.create(code="0809", name="计算机类", education_level=Major.EducationLevel.UNDERGRADUATE)
         college = College.objects.create(name="测试大学")

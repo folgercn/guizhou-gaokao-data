@@ -63,7 +63,9 @@ def _major_category_name_map():
 
 def _normalize_major_name(name):
     text = str(name or "").strip()
+    text = text.strip("“”\"'‘’`")
     text = re.sub(r"[（(〈<《].*$", "", text)
+    text = text.replace("、", "")
     text = re.sub(r"(专业|类)$", "", text) if len(text) > 4 else text
     return re.sub(r"\s+", "", text)
 
@@ -90,6 +92,9 @@ def _normalized_major_name_candidates(name):
     candidates.extend(_noisy_prefix_candidates(base))
     for suffix in ["思想政治", "不限", "物理", "化学", "生物", "政治", "历史", "地理"]:
         if base.endswith(suffix) and len(base) >= len(suffix) + 2:
+            candidates.append(base[: -len(suffix)])
+    for suffix in ["理", "文"]:
+        if base.endswith(suffix) and len(base) >= 4:
             candidates.append(base[: -len(suffix)])
     if base.endswith(("医学", "药学", "护理学", "中药学", "中医学")):
         candidates.append(base)
