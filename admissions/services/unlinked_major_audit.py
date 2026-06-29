@@ -14,7 +14,7 @@ def audit_unlinked_plan_majors(year=2026, limit=30):
     top_names = Counter()
     examples = {}
     for row in rows:
-        reason = classify_unlinked_major_name(row.major_name)
+        reason = classify_unlinked_major(row)
         by_reason[reason] += 1
         top_names[row.major_name] += 1
         examples.setdefault(
@@ -36,12 +36,22 @@ def audit_unlinked_plan_majors(year=2026, limit=30):
     }
 
 
+def classify_unlinked_major(row):
+    if row.special_type:
+        return row.special_type
+    return classify_unlinked_major_name(row.major_name)
+
+
 def classify_unlinked_major_name(name):
     text = str(name or "").strip()
     if not text:
         return "empty"
     if "预科" in text:
         return "preparatory"
+    if re.search(r"(军官|指挥|公安|警务|侦查|治安|边防|作战|军事|舰艇|潜艇|火箭军|国防)", text):
+        return "military_police"
+    if re.search(r"(音乐|绘画|动画|美术|设计|舞蹈|表演|戏剧|编导|播音)", text):
+        return "art"
     if re.search(r"[A-Za-z0-9]{4,}|[�€]|地点|校区|学费|[“”\"']$", text):
         return "ocr_noise"
     if re.search(r"(试验班|实验班|拔尖|卓越)", text):

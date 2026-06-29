@@ -52,6 +52,14 @@ class AdmissionUnit(TimeStampedModel):
 
 
 class AdmissionUnitMajor(TimeStampedModel):
+    class SpecialType(models.TextChoices):
+        NONE = "", "普通专业"
+        PREPARATORY = "preparatory", "预科"
+        EXPERIMENTAL_CLASS = "experimental_class", "试验班/实验班"
+        MILITARY_POLICE = "military_police", "军警特殊方向"
+        ART = "art", "艺术类"
+        MANUAL_REVIEW = "manual_review", "待人工复核"
+
     class RiskLevel(models.TextChoices):
         LOW = "low", "低"
         MEDIUM = "medium", "中"
@@ -63,6 +71,7 @@ class AdmissionUnitMajor(TimeStampedModel):
     major_category = models.ForeignKey(MajorCategory, verbose_name="专业类目录", on_delete=models.SET_NULL, null=True, blank=True)
     major_code = models.CharField("招生专业代码", max_length=60)
     major_name = models.CharField("招生专业名称", max_length=160)
+    special_type = models.CharField("特殊类型", max_length=40, choices=SpecialType.choices, blank=True)
     plan_count = models.PositiveIntegerField("计划数", null=True, blank=True)
     tuition = models.PositiveIntegerField("学费/年", null=True, blank=True)
     study_years = models.CharField("学制", max_length=40, blank=True)

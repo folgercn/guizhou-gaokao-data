@@ -28,8 +28,9 @@ from admissions.services.major_linker import _normalize_major_name, link_admissi
 from admissions.services.ocr_noise_audit import ocr_noise_reasons
 from admissions.services.plan_major_cleaner import clean_plan_major_name, clean_plan_major_names
 from admissions.services.score_segment_parser import extract_score_segment_rows, parse_score_segment_document
+from admissions.services.special_type_marker import classify_special_type, mark_special_plan_majors
 from admissions.services.undergraduate_major_catalog import parse_undergraduate_major_catalog_text, save_major_catalog_rows
-from admissions.services.unlinked_major_audit import classify_unlinked_major_name
+from admissions.services.unlinked_major_audit import classify_unlinked_major, classify_unlinked_major_name
 from admissions.services.vocational_major_catalog import parse_vocational_major_catalog_docx, save_vocational_major_catalog_rows
 
 
@@ -71,16 +72,52 @@ class UnlinkedMajorAuditTests(TestCase):
     def test_classify_unlinked_major_name(self):
         cases = {
             "少数民族预科": "preparatory",
+            "作战指挥（特种兵分队指挥军官）": "military_police",
+            "音乐表演（民族）": "art",
             "计算机类": "major_category",
             "经济管理试验班": "experimental_class",
             "金融学学地点:校区": "ocr_noise",
             "汉语言文学思想政治": "subject_suffix",
-            "司法警务": "manual_review",
+            "司法警务": "military_police",
         }
 
         for name, expected in cases.items():
             with self.subTest(name=name):
                 self.assertEqual(classify_unlinked_major_name(name), expected)
+
+    def test_classify_unlinked_major_prefers_marked_special_type(self):
+        college = College.objects.create(name="测试大学")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="history", batch_name="本科批")
+        unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001")
+        row = AdmissionUnitMajor.objects.create(
+            unit=unit,
+            major_code="101",
+            major_name="少数民族预科",
+            special_type=AdmissionUnitMajor.SpecialType.MANUAL_REVIEW,
+        )
+
+        self.assertEqual(classify_unlinked_major(row), AdmissionUnitMajor.SpecialType.MANUAL_REVIEW)
+
+
+class SpecialTypeMarkerTests(TestCase):
+    def test_classify_special_type(self):
+        self.assertEqual(classify_special_type("少数民族预科"), AdmissionUnitMajor.SpecialType.PREPARATORY)
+        self.assertEqual(classify_special_type("工科试验班（未来能源）"), AdmissionUnitMajor.SpecialType.EXPERIMENTAL_CLASS)
+        self.assertEqual(classify_special_type("作战指挥（特种兵分队指挥军官）"), AdmissionUnitMajor.SpecialType.MILITARY_POLICE)
+        self.assertEqual(classify_special_type("音乐表演（民族）"), AdmissionUnitMajor.SpecialType.ART)
+        self.assertEqual(classify_special_type("计算机科学与技术"), "")
+
+    def test_mark_special_plan_majors_updates_rows(self):
+        college = College.objects.create(name="测试大学")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="history", batch_name="本科批")
+        unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001")
+        row = AdmissionUnitMajor.objects.create(unit=unit, major_code="101", major_name="少数民族预科")
+
+        result = mark_special_plan_majors(year=2026, dry_run=False)
+
+        row.refresh_from_db()
+        self.assertEqual(result["changed"], 1)
+        self.assertEqual(row.special_type, AdmissionUnitMajor.SpecialType.PREPARATORY)
 
 
 class BatchNormalizerTests(TestCase):

@@ -64,6 +64,7 @@ def _counts():
         "charter_facts": CharterFact.objects.count(),
         "plan_majors_2026": AdmissionUnitMajor.objects.filter(unit__batch__year=2026).count(),
         "plan_majors_linked_to_catalog": AdmissionUnitMajor.objects.filter(Q(major__isnull=False) | Q(major_category__isnull=False)).count(),
+        "plan_majors_special_type": AdmissionUnitMajor.objects.filter(unit__batch__year=2026).exclude(special_type="").count(),
         "plans": EnrollmentPlan.objects.count(),
         "score_segments": ScoreSegment.objects.count(),
         "admission_results": AdmissionResult.objects.count(),
