@@ -3,6 +3,7 @@ import re
 from django.db.models import Count
 
 from admissions.models import College, CollegeVerificationEvidence, VerificationStatus
+from admissions.services.college_name import suspicious_college_name_reasons
 
 
 INVALID_NAME_PATTERNS = [
@@ -12,9 +13,11 @@ INVALID_NAME_PATTERNS = [
 ]
 
 
-def audit_invalid_colleges(limit=None):
+def audit_invalid_colleges(limit=None, include_rejected=False):
     rows = []
     colleges = College.objects.annotate(unit_count=Count("admission_units", distinct=True)).order_by("name")
+    if not include_rejected:
+        colleges = colleges.exclude(verification_status=VerificationStatus.REJECTED)
     for college in colleges:
         reason = invalid_college_reason(college)
         if not reason:
@@ -32,8 +35,10 @@ def audit_invalid_colleges(limit=None):
     return rows
 
 
-def mark_invalid_colleges(limit=None):
+def mark_invalid_colleges(limit=None, only_unused=False):
     rows = audit_invalid_colleges(limit=limit)
+    if only_unused:
+        rows = [item for item in rows if item["unit_count"] == 0]
     ids = [item["college"].id for item in rows]
     if ids:
         College.objects.filter(id__in=ids).update(verification_status=VerificationStatus.REJECTED)
@@ -51,6 +56,9 @@ def invalid_college_name_reason(name):
     for pattern, reason in INVALID_NAME_PATTERNS:
         if pattern.search(name):
             return reason
+    suspicious_reasons = suspicious_college_name_reasons(name)
+    if suspicious_reasons:
+        return "；".join(suspicious_reasons)
     return ""
 
 

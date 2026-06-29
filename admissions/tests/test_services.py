@@ -14,9 +14,10 @@ from admissions.services.admission_plan_parser import ocr_tsv_column_lines, pars
 from admissions.services.admission_integrity import rejected_college_admission_units, rejected_unit_repair_candidates, rejected_unit_source_context, repair_rejected_admission_units, weak_candidate_names_from_context, weak_candidates_from_context
 from admissions.services.admission_result_parser import parse_result_lines, save_admission_result_rows
 from admissions.services.batch_normalizer import normalize_admission_batches, normalize_batch_name
-from admissions.services.college_audit import audit_college_verification, college_verification_issue_summary, college_verification_issues, normalized_evidence_conflicts, suspicious_college_name_reasons
+from admissions.services.college_audit import audit_college_verification, college_verification_issue_summary, college_verification_issues, normalized_evidence_conflicts
 from admissions.services.college_duplicates import audit_duplicate_colleges_by_normalized_name, merge_duplicate_colleges_by_normalized_name, normalize_college_name_key
 from admissions.services.college_integrity import audit_invalid_colleges, mark_invalid_colleges
+from admissions.services.college_name import suspicious_college_name_reasons
 from admissions.services.chsi_college import collect_chsi_college_evidence, parse_chsi_college_list, save_chsi_college_evidence
 from admissions.services.chsi_college_appraisal import parse_college_appraisal_rows, sync_chsi_college_appraisals
 from admissions.services.chsi_major_metrics import parse_major_metric_rows, save_major_metric_rows
@@ -604,7 +605,11 @@ class CollegeVerificationTests(TestCase):
 
     def test_invalid_college_audit_marks_obvious_ocr_fragments_only(self):
         invalid = College.objects.create(name="0元/年）；办学地点：滨海校区]")
+        ocr_invalid = College.objects.create(name="德阳城市轨道交通职业学院E")
+        used_invalid = College.objects.create(name="桂林生命与健康职业技术学H院")
         valid = College.objects.create(name="正常大学")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="history", batch_name="本科批")
+        AdmissionUnit.objects.create(batch=batch, college=used_invalid, group_code="0001")
         CollegeVerificationEvidence.objects.create(
             college=valid,
             field_name=CollegeVerificationEvidence.FieldName.NAME,
@@ -616,11 +621,41 @@ class CollegeVerificationTests(TestCase):
         result = mark_invalid_colleges()
 
         invalid.refresh_from_db()
+        ocr_invalid.refresh_from_db()
+        used_invalid.refresh_from_db()
         valid.refresh_from_db()
-        self.assertEqual([item["college"] for item in rows], [invalid])
-        self.assertEqual(result["marked"], 1)
+        self.assertEqual([item["college"] for item in rows], [invalid, ocr_invalid, used_invalid])
+        self.assertEqual(rows[1]["reason"], "末尾英文疑似OCR")
+        self.assertEqual(result["marked"], 3)
         self.assertEqual(invalid.verification_status, "rejected")
+        self.assertEqual(ocr_invalid.verification_status, "rejected")
+        self.assertEqual(used_invalid.verification_status, "rejected")
         self.assertNotEqual(valid.verification_status, "rejected")
+
+    def test_invalid_college_mark_can_skip_used_rows(self):
+        unused_invalid = College.objects.create(name="德阳城市轨道交通职业学院E")
+        used_invalid = College.objects.create(name="桂林生命与健康职业技术学H院")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="history", batch_name="本科批")
+        AdmissionUnit.objects.create(batch=batch, college=used_invalid, group_code="0001")
+
+        result = mark_invalid_colleges(only_unused=True)
+
+        unused_invalid.refresh_from_db()
+        used_invalid.refresh_from_db()
+        self.assertEqual(result["marked"], 1)
+        self.assertEqual(unused_invalid.verification_status, "rejected")
+        self.assertNotEqual(used_invalid.verification_status, "rejected")
+
+    def test_invalid_college_audit_skips_already_rejected_by_default(self):
+        rejected = College.objects.create(name="德阳城市轨道交通职业学院E", verification_status="rejected")
+
+        rows = audit_invalid_colleges()
+        rows_with_rejected = audit_invalid_colleges(include_rejected=True)
+        result = mark_invalid_colleges()
+
+        self.assertEqual(rows, [])
+        self.assertEqual([item["college"] for item in rows_with_rejected], [rejected])
+        self.assertEqual(result["marked"], 0)
 
 
 class ChsiProfileDetailTests(TestCase):
