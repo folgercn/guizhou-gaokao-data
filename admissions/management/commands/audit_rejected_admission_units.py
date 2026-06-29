@@ -10,8 +10,9 @@ class Command(BaseCommand):
         parser.add_argument("--limit", type=int, default=50, help="最多显示 N 条，0 表示不限制")
 
     def handle(self, *args, **options):
-        rows = rejected_college_admission_units(limit=options["limit"])
-        self.stdout.write(f"已废弃院校关联招生单元：{len(rows)}")
+        result = rejected_college_admission_units(limit=options["limit"])
+        rows = result["rows"]
+        self.stdout.write(f"已废弃院校关联招生单元：总数 {result['total']}，显示 {len(rows)}")
         for item in rows:
             unit = item["unit"]
             majors = "；".join(f"{code}{name}" for code, name in item["major_examples"]) or "-"

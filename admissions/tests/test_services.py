@@ -810,8 +810,10 @@ class AdmissionPlanParserTests(TestCase):
         AdmissionUnitMajor.objects.create(unit=rejected_unit, major_code="101", major_name="法学")
         AdmissionUnitMajor.objects.create(unit=normal_unit, major_code="101", major_name="法学")
 
-        rows = rejected_college_admission_units()
+        result = rejected_college_admission_units()
+        rows = result["rows"]
 
+        self.assertEqual(result["total"], 1)
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["unit"], rejected_unit)
         self.assertEqual(rows[0]["major_count"], 1)
