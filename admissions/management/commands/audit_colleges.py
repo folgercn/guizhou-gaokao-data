@@ -1,6 +1,7 @@
 from django.core.management.base import BaseCommand
 
-from admissions.services.college_audit import audit_college_verification
+from admissions.models import VerificationStatus
+from admissions.services.college_audit import audit_college_verification, college_verification_issues
 
 
 class Command(BaseCommand):
@@ -8,11 +9,23 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--limit", type=int, help="仅处理前 N 所，用于小范围测试")
+        parser.add_argument("--show-issues", action="store_true", help="显示需复核/待核验院校明细")
+        parser.add_argument("--issue-limit", type=int, default=50, help="问题明细最多显示 N 条")
 
     def handle(self, *args, **options):
         result = audit_college_verification(limit=options.get("limit"))
         self.stdout.write(
             self.style.SUCCESS(
-                f"院校核验审计完成：已核验 {result['verified']}，需复核 {result['needs_review']}，待核验 {result['pending']}"
+                f"院校核验审计完成：本次处理 {result['processed']}，"
+                f"已核验 {result['verified']}，需复核 {result['needs_review']}，待核验 {result['pending']}"
             )
         )
+        if options["show_issues"]:
+            status_labels = dict(VerificationStatus.choices)
+            self.stdout.write("问题院校:")
+            for item in college_verification_issues(limit=options["issue_limit"]):
+                college = item["college"]
+                self.stdout.write(
+                    f"- {college.name} [{status_labels.get(item['status'], item['status'])}] "
+                    f"{item['reason']}；证据源 {item['source_count']}；{item['details']}"
+                )

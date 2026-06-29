@@ -11,10 +11,12 @@ def audit_college_verification(limit=None):
     colleges = College.objects.order_by("name")
     if limit:
         colleges = colleges[:limit]
+    processed = 0
     verified = 0
     needs_review = 0
     pending = 0
     for college in colleges:
+        processed += 1
         conflicts = normalized_evidence_conflicts(college)
         source_count = (
             college.verification_evidence.values_list("source_kind", flat=True).distinct().count()
@@ -29,7 +31,37 @@ def audit_college_verification(limit=None):
             college.verification_status = VerificationStatus.PENDING
             pending += 1
         college.save(update_fields=["verification_status"])
-    return {"verified": verified, "needs_review": needs_review, "pending": pending}
+    return {"processed": processed, "verified": verified, "needs_review": needs_review, "pending": pending}
+
+
+def college_verification_issues(limit=50):
+    issues = []
+    for college in College.objects.prefetch_related("verification_evidence").order_by("verification_status", "name"):
+        conflicts = normalized_evidence_conflicts(college)
+        source_kinds = sorted(set(college.verification_evidence.values_list("source_kind", flat=True)))
+        if conflicts:
+            issues.append(
+                {
+                    "college": college,
+                    "status": VerificationStatus.NEEDS_REVIEW,
+                    "reason": "字段冲突",
+                    "details": _conflict_details(conflicts),
+                    "source_count": len(source_kinds),
+                }
+            )
+        elif len(source_kinds) < 2:
+            issues.append(
+                {
+                    "college": college,
+                    "status": VerificationStatus.PENDING,
+                    "reason": "证据源不足",
+                    "details": " / ".join(source_kinds) or "暂无核验证据",
+                    "source_count": len(source_kinds),
+                }
+            )
+        if limit and len(issues) >= limit:
+            break
+    return issues
 
 
 def college_conflict_ids():
@@ -38,6 +70,10 @@ def college_conflict_ids():
         if normalized_evidence_conflicts(college):
             ids.append(college.id)
     return ids
+
+
+def _conflict_details(conflicts):
+    return "; ".join(f"{item['field']}: {' / '.join(item['values'])}" for item in conflicts)
 
 
 def normalized_evidence_conflicts(college):

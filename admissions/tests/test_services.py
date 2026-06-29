@@ -13,7 +13,7 @@ from admissions.services.admission_plan_text import extract_admission_plan_text
 from admissions.services.admission_plan_parser import ocr_tsv_column_lines, parse_admission_plan_document, parse_plan_lines, save_plan_rows
 from admissions.services.admission_result_parser import parse_result_lines, save_admission_result_rows
 from admissions.services.batch_normalizer import normalize_admission_batches, normalize_batch_name
-from admissions.services.college_audit import audit_college_verification, normalized_evidence_conflicts
+from admissions.services.college_audit import audit_college_verification, college_verification_issues, normalized_evidence_conflicts
 from admissions.services.chsi_college import collect_chsi_college_evidence, parse_chsi_college_list, save_chsi_college_evidence
 from admissions.services.chsi_college_appraisal import parse_college_appraisal_rows, sync_chsi_college_appraisals
 from admissions.services.chsi_major_metrics import parse_major_metric_rows, save_major_metric_rows
@@ -465,7 +465,33 @@ class CollegeVerificationTests(TestCase):
         self.assertEqual(normalized_evidence_conflicts(same), [])
         self.assertEqual(same.verification_status, "pending")
         self.assertEqual(real.verification_status, "needs_review")
+        self.assertEqual(result["processed"], 2)
         self.assertEqual(result["needs_review"], 1)
+
+    def test_college_verification_issues_explains_conflicts_and_missing_sources(self):
+        conflict = College.objects.create(name="冲突大学")
+        pending = College.objects.create(name="待核验大学")
+        for value in ["贵州省教育厅", "教育部"]:
+            CollegeVerificationEvidence.objects.create(
+                college=conflict,
+                field_name=CollegeVerificationEvidence.FieldName.AUTHORITY,
+                field_value=value,
+                source_kind=CollegeVerificationEvidence.SourceKind.MOE_LIST,
+            )
+        CollegeVerificationEvidence.objects.create(
+            college=pending,
+            field_name=CollegeVerificationEvidence.FieldName.NAME,
+            field_value="待核验大学",
+            source_kind=CollegeVerificationEvidence.SourceKind.CHSI_COLLEGE,
+        )
+
+        issues = college_verification_issues()
+
+        self.assertEqual(len(issues), 2)
+        self.assertEqual(issues[0]["reason"], "字段冲突")
+        self.assertIn("主管部门", issues[0]["details"])
+        self.assertEqual(issues[1]["reason"], "证据源不足")
+        self.assertEqual(issues[1]["source_count"], 1)
 
 
 class ChsiProfileDetailTests(TestCase):
