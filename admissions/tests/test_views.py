@@ -78,4 +78,5 @@ class DashboardViewTests(TestCase):
         response = self.client.get(reverse("document_raw", args=[document.id]))
 
         self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "text/html; charset=utf-8")
         self.assertEqual(response["X-Frame-Options"], "SAMEORIGIN")

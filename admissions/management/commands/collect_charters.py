@@ -3,7 +3,6 @@ from django.utils import timezone
 
 from admissions.models import CharterCoverage, CrawlRun, Source
 from admissions.scrapers.runner import run_chsi_charter_spider
-from admissions.services.charter_storage import save_charter_item
 
 
 class Command(BaseCommand):
@@ -30,18 +29,14 @@ class Command(BaseCommand):
         run = CrawlRun.objects.create(source=source, started_at=started_at)
         before_docs = source.documents.count()
         try:
-            items = run_chsi_charter_spider(
+            stats = run_chsi_charter_spider(
                 source,
                 max_pages=options["pages"],
                 max_schools=options.get("max_schools"),
                 year=options.get("year"),
                 skip_school_ids=skip_ids,
             )
-            self.stdout.write(f"抓取完成：待入库 {len(items)} 条，开始单线程写入 SQLite")
-            for index, item in enumerate(items, start=1):
-                save_charter_item(source, item)
-                if index == 1 or index % 50 == 0 or index == len(items):
-                    self.stdout.write(f"入库进度：{index}/{len(items)}")
+            self.stdout.write(f"抓取结束：处理 {stats.get('seen', 0)} 条，已入库 {stats.get('saved', 0)} 条")
             rows = CharterCoverage.objects.filter(source=source)
             fetched = rows.filter(status=CharterCoverage.Status.FETCHED).count()
             no_info = rows.filter(status=CharterCoverage.Status.NO_INFO).count()

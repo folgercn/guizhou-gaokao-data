@@ -83,10 +83,18 @@ def document_raw(request, document_id):
     path = document_storage_path(document)
     if not path or not path.exists():
         raise Http404("原始文件不存在")
-    content_type = document.content_type or "application/octet-stream"
+    content_type = _preview_content_type(document.content_type)
     response = FileResponse(path.open("rb"), content_type=content_type)
     response["X-Frame-Options"] = "SAMEORIGIN"
     return response
+
+
+def _preview_content_type(content_type):
+    value = content_type or "application/octet-stream"
+    lower = value.lower()
+    if (lower.startswith("text/html") or lower.startswith("text/plain")) and "charset=" not in lower:
+        return f"{value}; charset=utf-8"
+    return value
 
 
 @login_required

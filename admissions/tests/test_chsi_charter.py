@@ -45,18 +45,22 @@ class ChsiParserTests(TestCase):
 
 
 class ChsiPipelineTests(TestCase):
-    def test_pipeline_collects_items_without_database_writes(self):
+    def test_pipeline_saves_each_item_immediately(self):
+        source = Source.objects.create(title="阳光高考招生章程", source_type=Source.SourceType.CHARTER, url="https://example.test")
         pipeline = ChsiCharterPipeline()
-        pipeline.items = []
+        pipeline.source = source
+        pipeline.stats = {}
         pipeline.total = 1
         pipeline.log_every = 20
         pipeline.started_at = 1
         pipeline.count = 0
+        pipeline.saved = 0
 
         pipeline.process_item(_charter_item(), None)
 
-        self.assertEqual(len(pipeline.items), 1)
-        self.assertEqual(CharterCoverage.objects.count(), 0)
+        self.assertEqual(pipeline.stats["saved"], 1)
+        self.assertEqual(CharterCoverage.objects.filter(status=CharterCoverage.Status.FETCHED).count(), 1)
+        self.assertEqual(SourceDocument.objects.count(), 1)
 
 
 class CharterStorageTests(TestCase):
