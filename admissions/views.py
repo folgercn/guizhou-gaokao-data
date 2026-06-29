@@ -128,11 +128,10 @@ def rejected_admission_unit_list(request):
     year = int(request.GET.get("year") or 0) or None
     track = request.GET.get("track", "").strip()
     triage = request.GET.get("triage", "").strip()
-    result = rejected_college_admission_units(limit=0, year=year, track=track)
+    result = rejected_college_admission_units(limit=0, year=year, track=track, triage_level=triage)
+    all_result = rejected_college_admission_units(limit=0, year=year, track=track) if triage else result
     rows = result["rows"]
-    if triage:
-        rows = [row for row in rows if row["triage"]["level"] == triage]
-    triage_groups = _count_rejected_unit_triage_groups(result["rows"])
+    triage_groups = _count_rejected_unit_triage_groups(all_result["rows"])
     page = Paginator(rows, 50).get_page(request.GET.get("page"))
     return render(
         request,

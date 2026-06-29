@@ -10,13 +10,20 @@ class Command(BaseCommand):
         parser.add_argument("--limit", type=int, default=50, help="最多显示 N 条，0 表示不限制")
         parser.add_argument("--year", type=int, help="按年份过滤")
         parser.add_argument("--track", choices=["history", "physics"], help="按首选科目过滤")
+        parser.add_argument("--triage", choices=["safe", "manual", "risk"], default="", help="按处理建议过滤")
 
     def handle(self, *args, **options):
-        result = rejected_college_admission_units(limit=options["limit"], year=options.get("year"), track=options.get("track") or "")
+        result = rejected_college_admission_units(
+            limit=options["limit"],
+            year=options.get("year"),
+            track=options.get("track") or "",
+            triage_level=options["triage"],
+        )
         rows = result["rows"]
         self.stdout.write(
             f"已废弃院校关联招生单元：总数 {result['total']}，显示 {len(rows)}，"
-            f"有候选 {result['with_candidates']}，无候选 {result['without_candidates']}"
+            f"有候选 {result['with_candidates']}，无候选 {result['without_candidates']}，"
+            f"建议过滤 {options['triage'] or '全部'}"
         )
         for item in rows:
             unit = item["unit"]

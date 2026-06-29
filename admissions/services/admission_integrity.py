@@ -8,7 +8,7 @@ from django.db import transaction
 from admissions.models import AdmissionResult, AdmissionUnit, AdmissionUnitMajor, College, EnrollmentPlan, VerificationStatus
 
 
-def rejected_college_admission_units(limit=50, year=None, track=""):
+def rejected_college_admission_units(limit=50, year=None, track="", triage_level=""):
     rows = []
     queryset = (
         AdmissionUnit.objects.filter(college__verification_status=VerificationStatus.REJECTED)
@@ -27,14 +27,16 @@ def rejected_college_admission_units(limit=50, year=None, track=""):
         else:
             without_candidates += 1
     total = with_candidates + without_candidates
-    units = queryset
-    if limit:
-        units = units[:limit]
-    for unit in units:
+    for unit in queryset:
         majors = list(unit.unit_majors.order_by("major_code").values_list("major_code", "major_name")[:3])
         candidates = rejected_unit_repair_candidates(unit)
         context = rejected_unit_source_context(unit, majors)
         weak_candidates = weak_candidates_from_context(context, unit.college.name)
+        triage = rejected_unit_triage(unit, candidates, weak_candidates, context)
+        if triage_level and triage["level"] != triage_level:
+            continue
+        if limit and len(rows) >= limit:
+            break
         rows.append(
             {
                 "unit": unit,
@@ -44,7 +46,7 @@ def rejected_college_admission_units(limit=50, year=None, track=""):
                 "source_context": context,
                 "weak_candidate_names": weak_candidate_names_from_context(context),
                 "weak_candidates": weak_candidates,
-                "triage": rejected_unit_triage(unit, candidates, weak_candidates, context),
+                "triage": triage,
             }
         )
     return {"total": total, "displayed": len(rows), "with_candidates": with_candidates, "without_candidates": without_candidates, "rows": rows}

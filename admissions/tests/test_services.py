@@ -967,6 +967,12 @@ class AdmissionPlanParserTests(TestCase):
         self.assertEqual(result["rows"][0]["triage"]["label"], "可自动修复")
         self.assertIn("候选大学", result["rows"][0]["triage"]["detail"])
 
+        safe_result = rejected_college_admission_units(triage_level="safe")
+
+        self.assertEqual(safe_result["total"], 1)
+        self.assertEqual(safe_result["displayed"], 1)
+        self.assertEqual(safe_result["rows"][0]["unit"], rejected_unit)
+
     def test_rejected_college_admission_unit_triage_flags_low_quality_context_gap(self):
         source = Source.objects.create(title="招生计划", source_type=Source.SourceType.ADMISSION_PLAN, url="https://example.test/plan")
         document = SourceDocument.objects.create(
@@ -983,6 +989,11 @@ class AdmissionPlanParserTests(TestCase):
         result = rejected_college_admission_units()
 
         self.assertEqual(result["rows"][0]["triage"]["label"], "低质文本")
+
+        manual_result = rejected_college_admission_units(triage_level="manual")
+
+        self.assertEqual(manual_result["total"], 1)
+        self.assertEqual(manual_result["displayed"], 0)
 
     def test_rejected_college_admission_unit_audit_extracts_source_context(self):
         source = Source.objects.create(title="招生计划", source_type=Source.SourceType.ADMISSION_PLAN, url="https://example.test/plan")
