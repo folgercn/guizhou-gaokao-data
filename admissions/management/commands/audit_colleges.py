@@ -31,10 +31,11 @@ class Command(BaseCommand):
             self.stdout.write("问题院校:")
             for item in college_verification_issues(limit=options["issue_limit"]):
                 college = item["college"]
+                candidates = " / ".join(f"{row.name}#{row.id}" for row in item["name_candidates"]) or "-"
                 self.stdout.write(
                     f"- {college.name} [{status_labels.get(item['status'], item['status'])}] "
                     f"{item['reason']}；证据源 {item['source_count']}；{item['details']}；"
-                    f"招生计划 {item['plan_usage'] or '-'}"
+                    f"招生计划 {item['plan_usage'] or '-'}；候选 {candidates}"
                 )
 
 

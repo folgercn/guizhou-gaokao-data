@@ -47,6 +47,8 @@ def audit_college_verification(limit=None):
 def college_verification_issues(limit=50):
     issues = []
     for college in College.objects.prefetch_related("verification_evidence").order_by("verification_status", "name"):
+        if college.verification_status == VerificationStatus.REJECTED:
+            continue
         conflicts = normalized_evidence_conflicts(college)
         if invalid_college_reason(college):
             continue
@@ -60,6 +62,7 @@ def college_verification_issues(limit=50):
                     "details": _conflict_details(conflicts),
                     "source_count": len(source_kinds),
                     "plan_usage": _plan_usage(college),
+                    "name_candidates": college_name_candidates(college),
                 }
             )
         elif len(source_kinds) < 2:
@@ -71,6 +74,7 @@ def college_verification_issues(limit=50):
                     "details": " / ".join(source_kinds) or "暂无核验证据",
                     "source_count": len(source_kinds),
                     "plan_usage": _plan_usage(college),
+                    "name_candidates": college_name_candidates(college),
                 }
             )
         if limit and len(issues) >= limit:
@@ -99,6 +103,19 @@ def college_conflict_ids():
         if normalized_evidence_conflicts(college):
             ids.append(college.id)
     return ids
+
+
+def college_name_candidates(college, limit=5):
+    name = college.name.strip()
+    if len(name) < 4:
+        return []
+    rows = (
+        College.objects.exclude(id=college.id)
+        .exclude(verification_status=VerificationStatus.REJECTED)
+        .filter(name__contains=name)
+        .order_by("verification_status", "name")[:limit]
+    )
+    return list(rows)
 
 
 def _conflict_details(conflicts):

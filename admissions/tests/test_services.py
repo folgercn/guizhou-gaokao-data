@@ -504,6 +504,20 @@ class CollegeVerificationTests(TestCase):
     def test_college_verification_issues_explains_conflicts_and_missing_sources(self):
         conflict = College.objects.create(name="冲突大学")
         pending = College.objects.create(name="待核验大学")
+        candidate = College.objects.create(name="待核验大学分校", verification_status="verified")
+        College.objects.create(name="待核验大学废弃校区", verification_status="rejected")
+        CollegeVerificationEvidence.objects.create(
+            college=candidate,
+            field_name=CollegeVerificationEvidence.FieldName.NAME,
+            field_value="待核验大学分校",
+            source_kind=CollegeVerificationEvidence.SourceKind.MOE_LIST,
+        )
+        CollegeVerificationEvidence.objects.create(
+            college=candidate,
+            field_name=CollegeVerificationEvidence.FieldName.NAME,
+            field_value="待核验大学分校",
+            source_kind=CollegeVerificationEvidence.SourceKind.CHSI_COLLEGE,
+        )
         batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="history", batch_name="本科批")
         AdmissionUnit.objects.create(batch=batch, college=pending, group_code="0001")
         for value in ["贵州省教育厅", "教育部"]:
@@ -528,6 +542,7 @@ class CollegeVerificationTests(TestCase):
         self.assertEqual(issues[1]["reason"], "证据源不足")
         self.assertEqual(issues[1]["source_count"], 1)
         self.assertEqual(issues[1]["plan_usage"], "2026: 1")
+        self.assertEqual(issues[1]["name_candidates"], [candidate])
 
         summary = college_verification_issue_summary()
 
