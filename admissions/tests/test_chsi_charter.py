@@ -1,0 +1,70 @@
+from django.test import TestCase
+
+from admissions.models import CharterCoverage, Source, SourceDocument
+from admissions.scrapers.items import CharterItem
+from admissions.scrapers.pipelines import ChsiCharterPipeline
+from admissions.services.chsi_parser import parse_latest_charter_link, parse_school_cards, parse_year
+
+
+LIST_HTML = """
+<div class="sch-list-container">
+  <div class="sch-item" @click="onSchItemClick($event, '48')">
+    <span class="name">南开大学</span>
+    <div class="sch-department">天津|主管部门：教育部</div>
+    <div class="sch-level-tag">本科</div><div class="sch-level-tag">“双一流”建设高校</div>
+  </div>
+  <div class="sch-item no-info" @click="onSchItemClick($event, '999')">
+    <span class="name">暂无大学</span><div class="sch-department">贵州|主管部门：贵州省</div>
+  </div>
+</div>
+<div class="hidden-year">2026</div>
+"""
+
+DETAIL_HTML = """
+<a class="zszc-zc-title" href="/zsgs/zhangcheng/listVerifedZszc--infoId-1,method-view,schId-48.dhtml">
+南开大学2026年本科招生章程</a>
+"""
+
+
+class ChsiParserTests(TestCase):
+    def test_parse_school_cards_and_year(self):
+        schools = parse_school_cards(LIST_HTML)
+
+        self.assertEqual(parse_year(LIST_HTML), 2026)
+        self.assertEqual(len(schools), 2)
+        self.assertEqual(schools[0].school_id, "48")
+        self.assertTrue(schools[0].has_info)
+        self.assertFalse(schools[1].has_info)
+
+    def test_parse_latest_charter_link(self):
+        title, url = parse_latest_charter_link(DETAIL_HTML, "https://gaokao.chsi.com.cn/x")
+
+        self.assertEqual(title, "南开大学2026年本科招生章程")
+        self.assertIn("infoId-1", url)
+
+
+class ChsiPipelineTests(TestCase):
+    def test_pipeline_records_coverage_and_document(self):
+        source = Source.objects.create(title="阳光高考招生章程", source_type=Source.SourceType.CHARTER, url="https://example.test")
+        pipeline = ChsiCharterPipeline()
+        pipeline.source = source
+        item = CharterItem(
+            year=2026,
+            list_page=1,
+            school_id="48",
+            school_name="南开大学",
+            province="天津",
+            authority="教育部",
+            tags=["本科"],
+            has_info=True,
+            detail_url="https://example.test/detail",
+            charter_url="https://example.test/doc",
+            charter_title="南开大学2026年本科招生章程",
+            html="<html><title>章程原文</title><body>招生章程正文</body></html>".encode(),
+            status_code=200,
+        )
+
+        pipeline._process_item_sync(item)
+
+        self.assertEqual(CharterCoverage.objects.filter(status=CharterCoverage.Status.FETCHED).count(), 1)
+        self.assertEqual(SourceDocument.objects.count(), 1)

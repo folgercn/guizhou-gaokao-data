@@ -1,0 +1,53 @@
+from dataclasses import dataclass
+
+from admissions.models import Source
+
+
+@dataclass(frozen=True)
+class SourceSeed:
+    title: str
+    source_type: str
+    publisher: str
+    url: str
+    parser_key: str = ""
+    interval_hours: int = 24
+    request_timeout_seconds: int = 30
+    retry_times: int = 3
+    concurrent_requests: int = 4
+    download_delay_seconds: float = 0.4
+    notes: str = ""
+
+
+OFFICIAL_SOURCE_SEEDS = [
+    SourceSeed("贵州省招生考试院", Source.SourceType.POLICY, "贵州省招生考试院", "https://zsksy.guizhou.gov.cn/", "guizhou_zsksy_index"),
+    SourceSeed("贵州省普通高校招生考试考生综合信息平台", Source.SourceType.POLICY, "贵州省招生考试院", "https://gkks.eaagz.org.cn/", "guizhou_gkks_index"),
+    SourceSeed(
+        "阳光高考招生章程",
+        Source.SourceType.CHARTER,
+        "教育部学生服务与素质发展中心",
+        "https://gaokao.chsi.com.cn/zsgs/zhangcheng/",
+        "chsi_charter_index",
+        concurrent_requests=3,
+        download_delay_seconds=0.6,
+        notes="招生章程重点源，按院校补齐章程原文。",
+    ),
+    SourceSeed("阳光高考院校库", Source.SourceType.COLLEGE_PROFILE, "教育部学生服务与素质发展中心", "https://gaokao.chsi.com.cn/sch/", "chsi_college_index", 168),
+    SourceSeed(
+        "贵州省2026年高考普通类分数段统计表(首选物理类)",
+        Source.SourceType.SCORE_SEGMENT,
+        "贵州省招生考试院",
+        "https://zsksy.guizhou.gov.cn/zlxz/202606/P020260625601945906859.pdf",
+        "guizhou_score_segment_pdf",
+        720,
+        notes="用户提供。2027填报前用于普通类物理位次参考。",
+    ),
+    SourceSeed(
+        "贵州省2026年高考普通类分数段统计表(首选历史类)",
+        Source.SourceType.SCORE_SEGMENT,
+        "贵州省招生考试院",
+        "https://zsksy.guizhou.gov.cn/zlxz/202606/P020260625601945966806.pdf",
+        "guizhou_score_segment_pdf",
+        720,
+        notes="用户提供。2027填报前用于普通类历史位次参考。",
+    ),
+]

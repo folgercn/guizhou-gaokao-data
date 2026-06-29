@@ -1,8 +1,11 @@
 from .admission import AdmissionBatch, AdmissionUnit, AdmissionUnitMajor
 from .base import ExamTrack, VerificationStatus
+from .charter import CharterCoverage
 from .college import College, CollegeRank, CollegeTag
+from .crawl import CrawlRun
+from .document import SourceDocument
 from .major import CollegeMajor, Major
-from .source import CrawlRun, Source, SourceDocument
+from .source import Source
 from .statistics import AdmissionResult, EnrollmentPlan, ScoreSegment
 from .volunteer import RiskNote, VolunteerChoice, VolunteerPlan
 
@@ -15,6 +18,7 @@ __all__ = [
     "CollegeMajor",
     "CollegeRank",
     "CollegeTag",
+    "CharterCoverage",
     "CrawlRun",
     "EnrollmentPlan",
     "ExamTrack",

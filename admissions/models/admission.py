@@ -2,8 +2,8 @@ from django.db import models
 
 from .base import ExamTrack, TimeStampedModel
 from .college import College
+from .document import SourceDocument
 from .major import Major
-from .source import SourceDocument
 
 
 class AdmissionBatch(TimeStampedModel):

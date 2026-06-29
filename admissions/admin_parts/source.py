@@ -5,7 +5,17 @@ from admissions.models import CrawlRun, Source, SourceDocument
 
 @admin.register(Source)
 class SourceAdmin(admin.ModelAdmin):
-    list_display = ["title", "source_type", "publisher", "enabled", "interval_hours", "last_status", "last_checked_at"]
+    list_display = [
+        "title",
+        "source_type",
+        "publisher",
+        "enabled",
+        "interval_hours",
+        "concurrent_requests",
+        "request_timeout_seconds",
+        "retry_times",
+        "last_status",
+    ]
     list_filter = ["source_type", "enabled", "publisher"]
     search_fields = ["title", "publisher", "url", "parser_key"]
 

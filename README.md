@@ -7,7 +7,7 @@
 - Django 5.2 LTS
 - SQLite
 - Django Admin
-- requests/BeautifulSoup/pypdf
+- Scrapy/trafilatura/requests/BeautifulSoup/pypdf
 
 ## 快速启动
 
@@ -18,6 +18,7 @@ python3 -m venv .venv
 .venv/bin/python manage.py createsuperuser
 .venv/bin/python manage.py seed_sources
 .venv/bin/python manage.py collect_sources --limit 3
+.venv/bin/python manage.py collect_charters --pages 1 --max-schools 20
 .venv/bin/python manage.py runserver 127.0.0.1:8000
 ```
 
@@ -33,6 +34,7 @@ python3 -m venv .venv
 - 公共资料全用户共享：政策、院校、专业、招生计划、录取结果、招生章程。
 - 学生档案和志愿方案按家庭空间隔离，支持儿子同学多人复用。
 - 每条采集数据保留来源 URL、采集时间、原始文件 SHA256、本地保存路径和日志。
+- 数据源后台可配置并发数、请求超时、重试次数、下载间隔和采集间隔。
 - 志愿分析以院校专业组为核心，不只看学校：院校 -> 专业组 -> 组内专业 -> 调剂风险。
 
 ## 当前重点源
@@ -46,6 +48,6 @@ python3 -m venv .venv
 ## 后续采集路线
 
 1. 完整保存官方网页、PDF、招生章程原文。
-2. 为贵州招考院公告列表、阳光高考招生章程列表增加列表型采集器。
+2. 扩展 Scrapy 采集器，逐步全量保存阳光高考招生章程。
 3. 逐步解析一分一段、招生计划、录取结果。
 4. 增加数据完整性报表：缺章程、缺计划、缺录取位次、缺专业组内专业。

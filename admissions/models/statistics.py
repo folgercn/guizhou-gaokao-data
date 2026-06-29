@@ -3,7 +3,7 @@ from django.db import models
 from .admission import AdmissionBatch, AdmissionUnit, AdmissionUnitMajor
 from .base import ExamTrack, TimeStampedModel
 from .college import College
-from .source import SourceDocument
+from .document import SourceDocument
 
 
 class EnrollmentPlan(TimeStampedModel):

@@ -3,3 +3,5 @@ requests>=2.34
 beautifulsoup4>=4.15
 pypdf>=6.14
 python-dotenv>=1.2
+scrapy>=2.13,<2.14
+trafilatura>=2.0,<2.1

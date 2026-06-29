@@ -1,7 +1,7 @@
 from django.db import models
 
 from .base import TimeStampedModel, VerificationStatus
-from .source import SourceDocument
+from .document import SourceDocument
 
 
 class College(TimeStampedModel):

@@ -1,3 +1,3 @@
-from .admin_parts import admission, college, source, volunteer
+from .admin_parts import admission, charter, college, source, volunteer
 
-__all__ = ["admission", "college", "source", "volunteer"]
+__all__ = ["admission", "charter", "college", "source", "volunteer"]
