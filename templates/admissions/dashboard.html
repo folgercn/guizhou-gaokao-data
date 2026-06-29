@@ -13,6 +13,10 @@
   <div><strong>{{ stats.enabled_sources }}</strong><span>启用采集</span></div>
   <a class="stat-card" href="{% url 'document_list' %}"><strong>{{ stats.documents }}</strong><span>原始文档</span></a>
   <a class="stat-card" href="{% url 'college_list' %}"><strong>{{ stats.colleges }}</strong><span>院校</span></a>
+  <a class="stat-card" href="{% url 'college_list' %}?status=verified"><strong>{{ stats.college_verified }}</strong><span>院校已核验</span></a>
+  <a class="stat-card" href="{% url 'college_list' %}?status=needs_review"><strong>{{ stats.college_needs_review }}</strong><span>院校需复核</span></a>
+  <a class="stat-card" href="{% url 'college_list' %}?status=pending"><strong>{{ stats.college_pending }}</strong><span>院校待核验</span></a>
+  <a class="stat-card" href="{% url 'college_list' %}?status=rejected"><strong>{{ stats.college_rejected }}</strong><span>院校已废弃</span></a>
   <div><strong>{{ stats.admission_units }}</strong><span>专业组</span></div>
   <a class="stat-card" href="{% url 'plan_major_list' %}"><strong>{{ stats.plan_majors_2026 }}</strong><span>2026计划专业</span></a>
   <a class="stat-card" href="{% url 'plan_major_list' %}?quality_status=ok"><strong>{{ stats.plan_quality_ok }}</strong><span>计划正常</span></a>

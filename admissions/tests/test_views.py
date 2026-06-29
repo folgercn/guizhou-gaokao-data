@@ -25,6 +25,10 @@ class DashboardViewTests(TestCase):
         self.assertContains(dashboard, "OCR疑似")
         self.assertContains(dashboard, "未关联目录")
         self.assertContains(dashboard, "人工复核")
+        self.assertContains(dashboard, "院校已核验")
+        self.assertContains(dashboard, "院校需复核")
+        self.assertContains(dashboard, "院校待核验")
+        self.assertContains(dashboard, "院校已废弃")
         self.assertEqual(logs.status_code, 200)
         self.assertContains(logs, "采集日志")
 
