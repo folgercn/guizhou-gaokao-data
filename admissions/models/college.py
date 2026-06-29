@@ -8,6 +8,7 @@ class College(TimeStampedModel):
     class Ownership(models.TextChoices):
         PUBLIC = "public", "公办"
         PRIVATE = "private", "民办"
+        SINO_FOREIGN = "sino_foreign", "中外合作办学"
         INDEPENDENT = "independent", "独立学院"
         OTHER = "other", "其他"
         UNKNOWN = "unknown", "未知"

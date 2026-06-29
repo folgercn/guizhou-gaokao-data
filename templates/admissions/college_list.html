@@ -20,7 +20,7 @@
 </form>
 
 <table>
-  <thead><tr><th>院校</th><th>地区</th><th>层次标签</th><th>主管部门</th><th>来源</th></tr></thead>
+  <thead><tr><th>院校</th><th>地区</th><th>办学性质</th><th>层次标签</th><th>主管部门</th><th>来源</th></tr></thead>
   <tbody>
     {% for college in page.object_list %}
       <tr>
@@ -29,6 +29,7 @@
           <div class="muted">{{ college.code|default:"-" }}</div>
         </td>
         <td>{{ college.province }} {{ college.city }}</td>
+        <td>{{ college.get_ownership_display }}</td>
         <td>
           {% if college.is_985 %}985 {% endif %}
           {% if college.is_211 %}211 {% endif %}
@@ -45,7 +46,7 @@
         </td>
       </tr>
     {% empty %}
-      <tr><td colspan="5">没有匹配院校。</td></tr>
+      <tr><td colspan="6">没有匹配院校。</td></tr>
     {% endfor %}
   </tbody>
 </table>

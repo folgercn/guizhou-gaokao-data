@@ -35,6 +35,8 @@ class AdmissionUnit(TimeStampedModel):
     subject_requirement = models.CharField("选科要求", max_length=200, blank=True)
     adjustment_scope = models.CharField("调剂范围", max_length=240, blank=True)
     has_adjustment = models.BooleanField("存在专业调剂", default=True)
+    is_sino_foreign = models.BooleanField("中外合作/联合培养专业组", default=False)
+    cooperation_notes = models.CharField("合作办学说明", max_length=240, blank=True)
     source_document = models.ForeignKey(SourceDocument, verbose_name="来源文档", on_delete=models.SET_NULL, null=True, blank=True)
     notes = models.TextField("备注", blank=True)
 
@@ -68,6 +70,8 @@ class AdmissionUnitMajor(TimeStampedModel):
     body_limit = models.CharField("体检限制", max_length=240, blank=True)
     language_limit = models.CharField("语种限制", max_length=200, blank=True)
     single_subject_limit = models.CharField("单科限制", max_length=200, blank=True)
+    is_sino_foreign = models.BooleanField("中外合作/联合培养专业", default=False)
+    cooperation_notes = models.CharField("合作办学说明", max_length=240, blank=True)
     is_adjustment_risk = models.BooleanField("调剂风险专业", default=False)
     risk_level = models.CharField("风险等级", max_length=20, choices=RiskLevel.choices, default=RiskLevel.UNKNOWN)
     risk_note = models.TextField("风险备注", blank=True)
