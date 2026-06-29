@@ -2,6 +2,8 @@ import re
 from collections import Counter
 from collections import defaultdict
 
+from django.db.models import Count
+
 from admissions.models import College, CollegeVerificationEvidence, VerificationStatus
 from admissions.services.college_integrity import invalid_college_reason
 
@@ -57,6 +59,7 @@ def college_verification_issues(limit=50):
                     "reason": "字段冲突",
                     "details": _conflict_details(conflicts),
                     "source_count": len(source_kinds),
+                    "plan_usage": _plan_usage(college),
                 }
             )
         elif len(source_kinds) < 2:
@@ -67,6 +70,7 @@ def college_verification_issues(limit=50):
                     "reason": "证据源不足",
                     "details": " / ".join(source_kinds) or "暂无核验证据",
                     "source_count": len(source_kinds),
+                    "plan_usage": _plan_usage(college),
                 }
             )
         if limit and len(issues) >= limit:
@@ -99,6 +103,11 @@ def college_conflict_ids():
 
 def _conflict_details(conflicts):
     return "; ".join(f"{item['field']}: {' / '.join(item['values'])}" for item in conflicts)
+
+
+def _plan_usage(college):
+    rows = college.admission_units.values("batch__year").annotate(total=Count("id")).order_by("batch__year")
+    return ", ".join(f"{row['batch__year']}: {row['total']}" for row in rows)
 
 
 def normalized_evidence_conflicts(college):

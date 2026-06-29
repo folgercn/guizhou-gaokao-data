@@ -33,7 +33,8 @@ class Command(BaseCommand):
                 college = item["college"]
                 self.stdout.write(
                     f"- {college.name} [{status_labels.get(item['status'], item['status'])}] "
-                    f"{item['reason']}；证据源 {item['source_count']}；{item['details']}"
+                    f"{item['reason']}；证据源 {item['source_count']}；{item['details']}；"
+                    f"招生计划 {item['plan_usage'] or '-'}"
                 )
 
 
