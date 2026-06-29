@@ -5,7 +5,7 @@ from unittest.mock import Mock, patch
 from django.conf import settings
 from django.test import TestCase
 
-from admissions.models import AdmissionUnitMajor, CharterCoverage, CharterFact, College, CollegeVerificationEvidence, CrawlRun, Source, SourceDocument
+from admissions.models import AdmissionUnitMajor, CharterCoverage, CharterFact, College, CollegeVerificationEvidence, CrawlRun, ScoreSegment, Source, SourceDocument
 from admissions.services import collect_source, seed_sources
 from admissions.services.admission_plan_text import extract_admission_plan_text
 from admissions.services.admission_plan_parser import parse_admission_plan_document, parse_plan_lines, save_plan_rows
@@ -15,6 +15,7 @@ from admissions.services.college_verification import build_charter_evidence
 from admissions.services.charter_facts import parse_all_charter_facts, parse_charter_facts, snippets_for_keyword
 from admissions.services.document_utils import document_preview
 from admissions.services.moe_college import parse_moe_college_rows, save_moe_college_evidence
+from admissions.services.score_segment_parser import extract_score_segment_rows, parse_score_segment_document
 
 
 class SourceSeedTests(TestCase):
@@ -263,6 +264,54 @@ class AdmissionPlanParserTests(TestCase):
 
         self.assertTrue(result["skipped"])
         self.assertEqual(result["parsed"], 0)
+
+
+class ScoreSegmentParserTests(TestCase):
+    @patch("admissions.services.score_segment_parser.subprocess.check_output")
+    def test_parse_score_segment_document_saves_rows_and_skips_next_run(self, mocked_output):
+        mocked_output.return_value = """
+贵州省2026年高考普通类分数段统计表(首选物理类)
+ 分数 691及以上 690
+本段人数 53 6
+累计人数 53 59
+累计比例% 0.025 0.028
+"""
+        source = Source.objects.create(title="一分一段", source_type=Source.SourceType.SCORE_SEGMENT, url="https://example.test")
+        path = settings.DATA_DIR / "raw" / "tests" / "score.pdf"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"%PDF")
+        document = SourceDocument.objects.create(
+            source=source,
+            title="贵州省2026年高考普通类分数段统计表(首选物理类)",
+            url="https://example.test/score.pdf",
+            storage_path="raw/tests/score.pdf",
+        )
+
+        result = parse_score_segment_document(document.id)
+        skipped = parse_score_segment_document(document.id)
+
+        self.assertEqual(result["created"], 2)
+        self.assertEqual(skipped["parsed"], 0)
+        self.assertTrue(ScoreSegment.objects.filter(track="physics", score=691, cumulative_count=53).exists())
+
+    @patch("admissions.services.score_segment_parser.subprocess.check_output")
+    def test_extract_score_segment_rows_detects_history_track(self, mocked_output):
+        mocked_output.return_value = " 分数 662及以上\n本段人数 31\n累计人数 31\n累计比例% 0.037\n"
+        source = Source.objects.create(title="一分一段", source_type=Source.SourceType.SCORE_SEGMENT, url="https://example.test")
+        path = settings.DATA_DIR / "raw" / "tests" / "score_history.pdf"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"%PDF")
+        document = SourceDocument.objects.create(
+            source=source,
+            title="贵州省2026年高考普通类分数段统计表(首选历史类)",
+            url="https://example.test/score.pdf",
+            storage_path="raw/tests/score_history.pdf",
+        )
+
+        rows = extract_score_segment_rows(document)
+
+        self.assertEqual(rows[0]["track"], "history")
+        self.assertEqual(rows[0]["score"], 662)
 
 
 class CharterFactTests(TestCase):
