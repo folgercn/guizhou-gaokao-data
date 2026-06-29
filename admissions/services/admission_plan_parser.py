@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from admissions.models import AdmissionBatch, AdmissionUnit, AdmissionUnitMajor, College, EnrollmentPlan, ExamTrack, SourceDocument
+from admissions.services.college_integrity import invalid_college_name_reason
 from admissions.services.document_utils import document_storage_path
 
 
@@ -117,7 +118,8 @@ def parse_plan_lines(column_lines):
             continue
         college_match = COLLEGE_RE.match(text)
         if college_match:
-            current_college = college_match.groupdict()
+            candidate = college_match.groupdict()
+            current_college = None if invalid_college_name_reason(_base_college_name(candidate["name"])) else candidate
             current_major = None
             continue
         major_match = MAJOR_RE.match(text)
@@ -244,6 +246,8 @@ def _base_college_name(label):
 
 def _college_for_plan(label, create_missing):
     base_name = _base_college_name(label)
+    if invalid_college_name_reason(base_name):
+        return None
     college = College.objects.filter(name=base_name).order_by("-code").first()
     if college:
         return college

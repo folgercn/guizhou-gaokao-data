@@ -43,7 +43,11 @@ def mark_invalid_colleges(limit=None):
 def invalid_college_reason(college):
     if _has_trusted_evidence(college):
         return ""
-    name = college.name or ""
+    return invalid_college_name_reason(college.name)
+
+
+def invalid_college_name_reason(name):
+    name = name or ""
     for pattern, reason in INVALID_NAME_PATTERNS:
         if pattern.search(name):
             return reason

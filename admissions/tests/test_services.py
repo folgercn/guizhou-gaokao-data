@@ -785,6 +785,17 @@ class AdmissionPlanParserTests(TestCase):
         self.assertEqual(result["skipped"], 1)
         self.assertFalse(College.objects.filter(name="OCR乱码大学").exists())
 
+    def test_parse_plan_lines_skips_invalid_college_fragments(self):
+        rows = parse_plan_lines(["30210元/年；办学地点：滨海校区]", "101法学不限1不限45000"])
+
+        self.assertEqual(rows, [])
+
+    def test_parse_plan_lines_skips_empty_base_college_name(self):
+        rows = parse_plan_lines(["1234（北京）1", "101法学不限1不限45000"])
+
+        self.assertEqual(rows, [])
+        self.assertFalse(College.objects.filter(name="").exists())
+
     def test_parse_admission_plan_document_skips_marked_success_without_force(self):
         source = Source.objects.create(title="专业目录", source_type=Source.SourceType.ADMISSION_PLAN, url="https://example.test")
         document = SourceDocument.objects.create(
