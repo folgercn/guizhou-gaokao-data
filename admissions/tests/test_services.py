@@ -26,6 +26,7 @@ from admissions.services.document_utils import document_preview
 from admissions.services.moe_college import parse_moe_college_rows, save_moe_college_evidence
 from admissions.services.major_linker import _normalize_major_name, link_admission_majors_to_catalog
 from admissions.services.ocr_noise_audit import ocr_noise_reasons
+from admissions.services.plan_major_cleaner import clean_plan_major_name, clean_plan_major_names
 from admissions.services.score_segment_parser import extract_score_segment_rows, parse_score_segment_document
 from admissions.services.undergraduate_major_catalog import parse_undergraduate_major_catalog_text, save_major_catalog_rows
 from admissions.services.unlinked_major_audit import classify_unlinked_major_name
@@ -152,6 +153,46 @@ class OcrNoiseAuditTests(TestCase):
         self.assertIn("field_leak", ocr_noise_reasons("传播学学地点校区]"))
         self.assertIn("unbalanced_bracket", ocr_noise_reasons("国际新闻与传播CEH:杭州钱塘校区]"))
         self.assertEqual(ocr_noise_reasons("计算机科学与技术"), [])
+
+
+class PlanMajorCleanerTests(TestCase):
+    def test_clean_plan_major_name_moves_note_out_of_name(self):
+        cleaned = clean_plan_major_name("环境工程高校专项计划[不招色弱、色盲；办学地点：奉贤校区]")
+
+        self.assertEqual(cleaned["major_name"], "环境工程高校专项计划")
+        self.assertIn("办学地点", cleaned["note"])
+
+    def test_clean_plan_major_name_strips_leaked_location_suffix(self):
+        cleaned = clean_plan_major_name("档案学本科[办学地点：蒲河校区]")
+
+        self.assertEqual(cleaned["major_name"], "档案学")
+        self.assertIn("办学地点", cleaned["note"])
+
+    def test_clean_plan_major_name_keeps_valid_english_direction(self):
+        cleaned = clean_plan_major_name("会计学（ACCA方向）")
+
+        self.assertEqual(cleaned["major_name"], "会计学（ACCA方向）")
+        self.assertEqual(cleaned["note"], "")
+
+    def test_clean_plan_major_name_skips_unsafe_table_leak(self):
+        raw = "阿拉伯语《国际商贸复合”BRE校选|代码院S|再科目计划语种学“学费)，2341外交学院"
+        cleaned = clean_plan_major_name(raw)
+
+        self.assertEqual(cleaned["major_name"], raw)
+        self.assertEqual(cleaned["note"], "")
+
+    def test_clean_plan_major_names_updates_rows(self):
+        college = College.objects.create(name="测试大学")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="本科批")
+        unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001")
+        row = AdmissionUnitMajor.objects.create(unit=unit, major_code="101", major_name="档案学本科[办学地点：蒲河校区]")
+
+        result = clean_plan_major_names(year=2026, dry_run=False)
+
+        row.refresh_from_db()
+        self.assertEqual(result["changed"], 1)
+        self.assertEqual(row.major_name, "档案学")
+        self.assertIn("蒲河校区", row.body_limit)
 
 
 class CollectorTests(TestCase):
