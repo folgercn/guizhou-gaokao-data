@@ -24,6 +24,22 @@ def rejected_college_admission_units(limit=50, year=None, track=""):
                 "unit": unit,
                 "major_count": unit.unit_majors.count(),
                 "major_examples": majors,
+                "repair_candidates": rejected_unit_repair_candidates(unit),
             }
         )
     return {"total": total, "rows": rows}
+
+
+def rejected_unit_repair_candidates(unit, limit=5):
+    candidates = (
+        AdmissionUnit.objects.filter(
+            batch__year=unit.batch.year,
+            batch__track=unit.batch.track,
+            batch__batch_name=unit.batch.batch_name,
+            group_code=unit.group_code,
+        )
+        .exclude(college__verification_status=VerificationStatus.REJECTED)
+        .select_related("college", "batch")
+        .order_by("college__name")
+    )
+    return list(candidates[:limit])

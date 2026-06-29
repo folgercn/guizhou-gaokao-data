@@ -31,6 +31,7 @@
         <th>院校</th>
         <th>批次</th>
         <th>代码</th>
+        <th>候选院校</th>
         <th>专业数</th>
         <th>专业样例</th>
         <th>来源</th>
@@ -43,6 +44,13 @@
             <td><a href="{% url 'college_detail' unit.college.id %}">{{ unit.college.name|default:"<空>" }}</a></td>
             <td>{{ unit.batch.get_track_display }} {{ unit.batch.batch_name }}</td>
             <td class="mono">{{ unit.group_code }}</td>
+            <td>
+              {% for candidate in item.repair_candidates %}
+                <div><a href="{% url 'college_detail' candidate.college.id %}">{{ candidate.college.name }}</a></div>
+              {% empty %}
+                -
+              {% endfor %}
+            </td>
             <td>{{ item.major_count }}</td>
             <td>
               {% for code, name in item.major_examples %}
@@ -61,7 +69,7 @@
           </tr>
         {% endwith %}
       {% empty %}
-        <tr><td colspan="6">暂无污染招生单元。</td></tr>
+        <tr><td colspan="7">暂无污染招生单元。</td></tr>
       {% endfor %}
     </tbody>
   </table>
