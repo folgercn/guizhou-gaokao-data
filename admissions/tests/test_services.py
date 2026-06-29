@@ -814,6 +814,8 @@ class AdmissionPlanParserTests(TestCase):
         rows = result["rows"]
 
         self.assertEqual(result["total"], 1)
+        self.assertEqual(result["with_candidates"], 0)
+        self.assertEqual(result["without_candidates"], 1)
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["unit"], rejected_unit)
         self.assertEqual(rows[0]["major_count"], 1)

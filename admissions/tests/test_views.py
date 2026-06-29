@@ -89,6 +89,7 @@ class DashboardViewTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "污染招生单元")
+        self.assertContains(response, "有候选 1")
         self.assertContains(response, "0001")
         self.assertContains(response, "候选大学")
         self.assertContains(response, "法学")

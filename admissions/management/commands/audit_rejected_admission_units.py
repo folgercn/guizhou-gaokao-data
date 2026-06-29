@@ -14,7 +14,10 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         result = rejected_college_admission_units(limit=options["limit"], year=options.get("year"), track=options.get("track") or "")
         rows = result["rows"]
-        self.stdout.write(f"已废弃院校关联招生单元：总数 {result['total']}，显示 {len(rows)}")
+        self.stdout.write(
+            f"已废弃院校关联招生单元：总数 {result['total']}，显示 {len(rows)}，"
+            f"有候选 {result['with_candidates']}，无候选 {result['without_candidates']}"
+        )
         for item in rows:
             unit = item["unit"]
             majors = "；".join(f"{code}{name}" for code, name in item["major_examples"]) or "-"

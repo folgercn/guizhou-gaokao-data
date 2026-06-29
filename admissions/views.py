@@ -129,7 +129,15 @@ def rejected_admission_unit_list(request):
     return render(
         request,
         "admissions/rejected_admission_unit_list.html",
-        {"page": page, "total": result["total"], "year": year or "", "track": track, "tracks": ExamTrack.choices},
+        {
+            "page": page,
+            "total": result["total"],
+            "with_candidates": result["with_candidates"],
+            "without_candidates": result["without_candidates"],
+            "year": year or "",
+            "track": track,
+            "tracks": ExamTrack.choices,
+        },
     )
 
 
