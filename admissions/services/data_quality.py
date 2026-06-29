@@ -2,6 +2,7 @@ from django.db.models import Count, Q
 
 from admissions.models import (
     AdmissionResult,
+    AdmissionUnit,
     AdmissionUnitMajor,
     CharterCoverage,
     CharterFact,
@@ -69,6 +70,7 @@ def _counts():
         "plan_majors_quality_ok": plan_majors_2026.filter(quality_status=AdmissionUnitMajor.QualityStatus.OK).count(),
         "plan_majors_quality_issues": plan_majors_2026.exclude(quality_status=AdmissionUnitMajor.QualityStatus.OK).count(),
         "plans_2026": EnrollmentPlan.objects.filter(year=2026).count(),
+        "rejected_college_admission_units": AdmissionUnit.objects.filter(college__verification_status="rejected").count(),
         "score_segments": ScoreSegment.objects.count(),
         "admission_results": AdmissionResult.objects.count(),
     }
@@ -89,6 +91,8 @@ def _warnings(report):
         warnings.append("国家专业目录为空")
     if counts["major_categories"] == 0:
         warnings.append("国家专业类目录为空")
+    if counts["rejected_college_admission_units"]:
+        warnings.append(f"存在 {counts['rejected_college_admission_units']} 个招生单元关联已废弃院校，需回看原文修复归属")
     if AdmissionResult.objects.filter(unit_major__major_name__contains="一般统考生").exists():
         warnings.append("录取结果专业名疑似混入招考类型：一般统考生")
     if AdmissionResult.objects.filter(unit_major__major_name__regex=r"\d{4}.+一般统考生").exists():

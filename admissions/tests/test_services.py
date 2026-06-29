@@ -133,11 +133,15 @@ class PlanQualityMarkerTests(TestCase):
         noisy = AdmissionUnitMajor.objects.create(unit=unit, major_code="102", major_name="哲学Deacemensattyacal")
         special = AdmissionUnitMajor.objects.create(unit=unit, major_code="103", major_name="少数民族预科", special_type=AdmissionUnitMajor.SpecialType.PREPARATORY)
         unlinked = AdmissionUnitMajor.objects.create(unit=unit, major_code="104", major_name="未知专业")
+        rejected_college = College.objects.create(name="", verification_status="rejected")
+        rejected_unit = AdmissionUnit.objects.create(batch=batch, college=rejected_college, group_code="0002")
+        rejected = AdmissionUnitMajor.objects.create(unit=rejected_unit, major_code="105", major_name="哲学", major=linked.major)
 
         self.assertEqual(classify_quality_status(linked), AdmissionUnitMajor.QualityStatus.OK)
         self.assertEqual(classify_quality_status(noisy), AdmissionUnitMajor.QualityStatus.OCR_SUSPECT)
         self.assertEqual(classify_quality_status(special), AdmissionUnitMajor.QualityStatus.MANUAL_REVIEW)
         self.assertEqual(classify_quality_status(unlinked), AdmissionUnitMajor.QualityStatus.UNLINKED)
+        self.assertEqual(classify_quality_status(rejected), AdmissionUnitMajor.QualityStatus.MANUAL_REVIEW)
 
     def test_mark_plan_major_quality_updates_rows(self):
         college = College.objects.create(name="测试大学")
@@ -1257,6 +1261,16 @@ class DataQualityTests(TestCase):
 
         self.assertEqual(report["counts"]["plan_majors_2026"], 1)
         self.assertEqual(report["counts"]["plan_majors_linked_to_catalog"], 0)
+
+    def test_data_quality_warns_rejected_college_admission_units(self):
+        college = College.objects.create(name="", verification_status="rejected")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="history", batch_name="本科批")
+        AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001")
+
+        report = build_data_quality_report()
+
+        self.assertEqual(report["counts"]["rejected_college_admission_units"], 1)
+        self.assertIn("存在 1 个招生单元关联已废弃院校，需回看原文修复归属", report["warnings"])
 
 
 class CharterFactTests(TestCase):

@@ -5,7 +5,7 @@ from admissions.services.ocr_noise_audit import ocr_noise_reasons
 
 
 def mark_plan_major_quality(year=2026, dry_run=True, limit=None):
-    queryset = AdmissionUnitMajor.objects.filter(unit__batch__year=year).order_by("id")
+    queryset = AdmissionUnitMajor.objects.select_related("unit__college").filter(unit__batch__year=year).order_by("id")
     if limit:
         queryset = queryset[:limit]
     total = changed = 0
@@ -26,6 +26,8 @@ def mark_plan_major_quality(year=2026, dry_run=True, limit=None):
 
 
 def classify_quality_status(row):
+    if row.unit.college.verification_status == "rejected":
+        return AdmissionUnitMajor.QualityStatus.MANUAL_REVIEW
     if ocr_noise_reasons(row.major_name):
         return AdmissionUnitMajor.QualityStatus.OCR_SUSPECT
     linked = bool(row.major_id or row.major_category_id)

@@ -25,6 +25,7 @@
 ```bash
 .venv/bin/python manage.py audit_invalid_colleges --fix --limit 0
 .venv/bin/python manage.py audit_colleges --show-issues --issue-limit 20
+.venv/bin/python manage.py mark_plan_major_quality --year 2026 --apply
 ```
 
 查看已废弃院校关联的招生单元，后续用于修复解析归属：
