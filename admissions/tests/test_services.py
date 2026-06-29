@@ -1243,6 +1243,21 @@ class DataQualityTests(TestCase):
 
         self.assertNotIn("存在低质量招生计划 PDF 文本，需 OCR 或寻找可复制版本", report["warnings"])
 
+    def test_data_quality_plan_counts_are_limited_to_2026(self):
+        major = Major.objects.create(code="010101", name="哲学")
+        college = College.objects.create(name="测试大学")
+        batch_2025 = AdmissionBatch.objects.create(year=2025, province="贵州", category="普通类", track="history", batch_name="本科批")
+        batch_2026 = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="history", batch_name="本科批")
+        unit_2025 = AdmissionUnit.objects.create(batch=batch_2025, college=college, group_code="0001")
+        unit_2026 = AdmissionUnit.objects.create(batch=batch_2026, college=college, group_code="0001")
+        AdmissionUnitMajor.objects.create(unit=unit_2025, major=major, major_code="101", major_name="哲学")
+        AdmissionUnitMajor.objects.create(unit=unit_2026, major_code="101", major_name="哲学")
+
+        report = build_data_quality_report()
+
+        self.assertEqual(report["counts"]["plan_majors_2026"], 1)
+        self.assertEqual(report["counts"]["plan_majors_linked_to_catalog"], 0)
+
 
 class CharterFactTests(TestCase):
     def test_snippets_for_keyword_limits_and_extracts_context(self):

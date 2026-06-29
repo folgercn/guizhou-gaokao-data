@@ -51,6 +51,7 @@ def format_data_quality_report(report):
 
 
 def _counts():
+    plan_majors_2026 = AdmissionUnitMajor.objects.filter(unit__batch__year=2026)
     return {
         "sources": Source.objects.count(),
         "documents": SourceDocument.objects.count(),
@@ -62,12 +63,12 @@ def _counts():
         "major_categories": MajorCategory.objects.count(),
         "charters": CharterCoverage.objects.count(),
         "charter_facts": CharterFact.objects.count(),
-        "plan_majors_2026": AdmissionUnitMajor.objects.filter(unit__batch__year=2026).count(),
-        "plan_majors_linked_to_catalog": AdmissionUnitMajor.objects.filter(Q(major__isnull=False) | Q(major_category__isnull=False)).count(),
-        "plan_majors_special_type": AdmissionUnitMajor.objects.filter(unit__batch__year=2026).exclude(special_type="").count(),
-        "plan_majors_quality_ok": AdmissionUnitMajor.objects.filter(unit__batch__year=2026, quality_status=AdmissionUnitMajor.QualityStatus.OK).count(),
-        "plan_majors_quality_issues": AdmissionUnitMajor.objects.filter(unit__batch__year=2026).exclude(quality_status=AdmissionUnitMajor.QualityStatus.OK).count(),
-        "plans": EnrollmentPlan.objects.count(),
+        "plan_majors_2026": plan_majors_2026.count(),
+        "plan_majors_linked_to_catalog": plan_majors_2026.filter(Q(major__isnull=False) | Q(major_category__isnull=False)).count(),
+        "plan_majors_special_type": plan_majors_2026.exclude(special_type="").count(),
+        "plan_majors_quality_ok": plan_majors_2026.filter(quality_status=AdmissionUnitMajor.QualityStatus.OK).count(),
+        "plan_majors_quality_issues": plan_majors_2026.exclude(quality_status=AdmissionUnitMajor.QualityStatus.OK).count(),
+        "plans_2026": EnrollmentPlan.objects.filter(year=2026).count(),
         "score_segments": ScoreSegment.objects.count(),
         "admission_results": AdmissionResult.objects.count(),
     }
