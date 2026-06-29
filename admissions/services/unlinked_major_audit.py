@@ -1,0 +1,53 @@
+import re
+from collections import Counter
+
+from admissions.models import AdmissionUnitMajor
+
+
+def audit_unlinked_plan_majors(year=2026, limit=30):
+    rows = (
+        AdmissionUnitMajor.objects.filter(unit__batch__year=year, major__isnull=True)
+        .select_related("unit__batch", "unit__college")
+        .order_by("major_name")
+    )
+    by_reason = Counter()
+    top_names = Counter()
+    examples = {}
+    for row in rows:
+        reason = classify_unlinked_major_name(row.major_name)
+        by_reason[reason] += 1
+        top_names[row.major_name] += 1
+        examples.setdefault(
+            reason,
+            {
+                "major_name": row.major_name,
+                "college": row.unit.college.name,
+                "batch": row.unit.batch.batch_name,
+                "track": row.unit.batch.track,
+                "study_years": row.study_years,
+            },
+        )
+    return {
+        "year": year,
+        "total": sum(by_reason.values()),
+        "by_reason": dict(by_reason.most_common()),
+        "top_names": top_names.most_common(limit),
+        "examples": examples,
+    }
+
+
+def classify_unlinked_major_name(name):
+    text = str(name or "").strip()
+    if not text:
+        return "empty"
+    if "预科" in text:
+        return "preparatory"
+    if re.search(r"[A-Za-z0-9]{4,}|[�€]|地点|校区|学费|[“”\"']$", text):
+        return "ocr_noise"
+    if re.search(r"(试验班|实验班|拔尖|卓越)", text):
+        return "experimental_class"
+    if re.search(r"(类|大类)(（.+）)?$", text):
+        return "major_category"
+    if re.search(r"(生物|化学|物理|历史|地理|政治|思想政治|不限)$", text):
+        return "subject_suffix"
+    return "manual_review"

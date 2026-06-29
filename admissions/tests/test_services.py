@@ -26,6 +26,7 @@ from admissions.services.moe_college import parse_moe_college_rows, save_moe_col
 from admissions.services.major_linker import _normalize_major_name, link_admission_majors_to_catalog
 from admissions.services.score_segment_parser import extract_score_segment_rows, parse_score_segment_document
 from admissions.services.undergraduate_major_catalog import parse_undergraduate_major_catalog_text, save_major_catalog_rows
+from admissions.services.unlinked_major_audit import classify_unlinked_major_name
 from admissions.services.vocational_major_catalog import parse_vocational_major_catalog_docx, save_vocational_major_catalog_rows
 
 
@@ -61,6 +62,22 @@ class SourceSeedTests(TestCase):
         self.assertGreaterEqual(result["created"], 6)
         self.assertTrue(Source.objects.filter(source_type=Source.SourceType.CHARTER).exists())
         self.assertTrue(Source.objects.filter(source_type=Source.SourceType.SCORE_SEGMENT).count() >= 2)
+
+
+class UnlinkedMajorAuditTests(TestCase):
+    def test_classify_unlinked_major_name(self):
+        cases = {
+            "少数民族预科": "preparatory",
+            "计算机类": "major_category",
+            "经济管理试验班": "experimental_class",
+            "金融学学地点:校区": "ocr_noise",
+            "汉语言文学思想政治": "subject_suffix",
+            "司法警务": "manual_review",
+        }
+
+        for name, expected in cases.items():
+            with self.subTest(name=name):
+                self.assertEqual(classify_unlinked_major_name(name), expected)
 
 
 class CollectorTests(TestCase):
