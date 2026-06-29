@@ -8,7 +8,7 @@ from django.test import TestCase
 from admissions.models import AdmissionResult, AdmissionUnitMajor, CharterCoverage, CharterFact, College, CollegeMajorMetric, CollegeVerificationEvidence, CrawlRun, ScoreSegment, Source, SourceDocument
 from admissions.services import collect_source, seed_sources
 from admissions.services.admission_plan_text import extract_admission_plan_text
-from admissions.services.admission_plan_parser import parse_admission_plan_document, parse_plan_lines, save_plan_rows
+from admissions.services.admission_plan_parser import ocr_tsv_column_lines, parse_admission_plan_document, parse_plan_lines, save_plan_rows
 from admissions.services.admission_result_parser import parse_result_lines, save_admission_result_rows
 from admissions.services.college_audit import audit_college_verification, normalized_evidence_conflicts
 from admissions.services.chsi_college import collect_chsi_college_evidence, parse_chsi_college_list, save_chsi_college_evidence
@@ -383,6 +383,26 @@ class ChsiMajorMetricTests(TestCase):
 
 
 class AdmissionPlanParserTests(TestCase):
+    def test_ocr_tsv_column_lines_splits_two_columns(self):
+        tsv = "\n".join(
+            [
+                "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext",
+                "1\t1\t0\t0\t0\t0\t0\t0\t1700\t2200\t-1\t",
+                "5\t1\t1\t1\t1\t1\t100\t200\t30\t20\t90\t0001",
+                "5\t1\t1\t1\t1\t2\t150\t200\t80\t20\t90\t测试大学",
+                "5\t1\t1\t1\t2\t1\t100\t240\t30\t20\t90\t101",
+                "5\t1\t1\t1\t2\t2\t150\t240\t40\t20\t90\t法学",
+                "5\t1\t1\t1\t2\t3\t500\t240\t30\t20\t90\t不限",
+                "5\t1\t1\t1\t2\t4\t600\t240\t10\t20\t90\t2",
+                "5\t1\t1\t1\t3\t1\t950\t200\t30\t20\t90\t0002",
+                "5\t1\t1\t1\t3\t2\t1000\t200\t80\t20\t90\t示例大学",
+            ]
+        )
+
+        lines = ocr_tsv_column_lines(tsv)
+
+        self.assertEqual(lines, ["0001测试大学", "101法学不限2", "0002示例大学"])
+
     def test_parse_plan_lines_extracts_college_and_major_rows(self):
         rows = parse_plan_lines(
             [
@@ -414,6 +434,16 @@ class AdmissionPlanParserTests(TestCase):
         self.assertEqual(college.code, "")
         self.assertEqual(result["created"], 1)
         self.assertTrue(AdmissionUnitMajor.objects.filter(unit__group_code="0183", major_code="501").exists())
+
+    def test_save_plan_rows_can_skip_unknown_ocr_colleges(self):
+        source = Source.objects.create(title="专业目录", source_type=Source.SourceType.ADMISSION_PLAN, url="https://example.test")
+        document = SourceDocument.objects.create(source=source, title="历史类专业目录", url="https://example.test/plan.pdf")
+        rows = parse_plan_lines(["9999OCR乱码大学1", "101法学不限1不限45000"])
+
+        result = save_plan_rows(rows, document, "history", create_missing_colleges=False)
+
+        self.assertEqual(result["skipped"], 1)
+        self.assertFalse(College.objects.filter(name="OCR乱码大学").exists())
 
     def test_parse_admission_plan_document_skips_marked_success_without_force(self):
         source = Source.objects.create(title="专业目录", source_type=Source.SourceType.ADMISSION_PLAN, url="https://example.test")
@@ -570,6 +600,22 @@ class DataQualityTests(TestCase):
 
         self.assertIn("一分一段为空", report["warnings"])
         self.assertIn("录取/投档结果为空", text)
+
+    def test_data_quality_report_accepts_ocr_parsed_low_quality_plan_text(self):
+        source = Source.objects.create(title="历史类招生计划", source_type=Source.SourceType.ADMISSION_PLAN, url="https://example.test/history.pdf")
+        SourceDocument.objects.create(
+            source=source,
+            title="历史类招生计划",
+            url="https://example.test/history.pdf",
+            metadata={
+                "admission_plan_text": {"status": "low_quality"},
+                "admission_plan_parse": {"status": "success", "parser": "tesseract_tsv_v1"},
+            },
+        )
+
+        report = build_data_quality_report()
+
+        self.assertNotIn("存在低质量招生计划 PDF 文本，需 OCR 或寻找可复制版本", report["warnings"])
 
 
 class CharterFactTests(TestCase):

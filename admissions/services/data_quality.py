@@ -78,6 +78,10 @@ def _warnings(report):
         warnings.append("录取结果专业名疑似混入招考类型：一般统考生")
     if AdmissionResult.objects.filter(unit_major__major_name__regex=r"\d{4}.+一般统考生").exists():
         warnings.append("录取结果专业名疑似串入下一行院校/专业")
-    if SourceDocument.objects.filter(source__source_type=Source.SourceType.ADMISSION_PLAN, metadata__admission_plan_text__status="low_quality").exists():
+    if (
+        SourceDocument.objects.filter(source__source_type=Source.SourceType.ADMISSION_PLAN, metadata__admission_plan_text__status="low_quality")
+        .exclude(metadata__admission_plan_parse__status="success")
+        .exists()
+    ):
         warnings.append("存在低质量招生计划 PDF 文本，需 OCR 或寻找可复制版本")
     return warnings

@@ -16,8 +16,11 @@ class Command(BaseCommand):
         parser.add_argument("--show", type=int, default=10, help="dry-run 时展示前 N 条")
 
     def handle(self, *args, **options):
-        def progress(processed, total, created, updated):
-            self.stdout.write(f"入库中: {processed}/{total}，新增 {created}，更新 {updated}")
+        def progress(stage, processed, total, created, updated):
+            if stage == "pages":
+                self.stdout.write(f"读页/OCR中: {processed}/{total}")
+            else:
+                self.stdout.write(f"入库中: {processed}/{total}，新增 {created}，更新 {updated}")
             self.stdout.flush()
 
         result = parse_admission_plan_document(
@@ -37,6 +40,6 @@ class Command(BaseCommand):
                 )
         self.stdout.write(
             self.style.SUCCESS(
-                f"招生专业目录解析完成：识别 {result['parsed']}，新增 {result['created']}，更新 {result['updated']}"
+                f"招生专业目录解析完成：识别 {result['parsed']}，新增 {result['created']}，更新 {result['updated']}，跳过 {result.get('skipped', 0)}"
             )
         )
