@@ -2,8 +2,10 @@ from django.test import TestCase
 from asgiref.sync import async_to_sync
 from scrapy.settings import Settings
 
+from admissions.management.commands.collect_charters import _completed_school_ids
 from admissions.models import CharterCoverage, Source, SourceDocument
 from admissions.scrapers.items import CharterItem
+from admissions.scrapers.spiders.chsi_charter import ChsiCharterSpider
 from admissions.scrapers.pipelines import ChsiCharterPipeline
 from admissions.services.chsi_parser import parse_latest_charter_link, parse_school_cards, parse_year
 from admissions.services.charter_storage import save_charter_item
@@ -75,6 +77,17 @@ class ChsiPipelineTests(TestCase):
         self.assertEqual(stats["seen"], 3)
 
 
+class ChsiSpiderTests(TestCase):
+    def test_missing_detail_link_becomes_no_info_item(self):
+        spider = ChsiCharterSpider()
+        item = _charter_item()
+
+        results = list(spider.parse_detail(_fake_response("<html></html>", item.detail_url), item))
+
+        self.assertFalse(results[0].has_info)
+        self.assertEqual(results[0].error_message, "")
+
+
 class CharterStorageTests(TestCase):
     def test_save_charter_item_records_coverage_and_document(self):
         source = Source.objects.create(title="阳光高考招生章程", source_type=Source.SourceType.CHARTER, url="https://example.test")
@@ -83,6 +96,14 @@ class CharterStorageTests(TestCase):
 
         self.assertEqual(CharterCoverage.objects.filter(status=CharterCoverage.Status.FETCHED).count(), 1)
         self.assertEqual(SourceDocument.objects.count(), 1)
+
+    def test_completed_school_ids_include_fetched_and_no_info(self):
+        source = Source.objects.create(title="阳光高考招生章程", source_type=Source.SourceType.CHARTER, url="https://example.test")
+        CharterCoverage.objects.create(source=source, year=2026, school_name="已采大学", school_id="1", status=CharterCoverage.Status.FETCHED)
+        CharterCoverage.objects.create(source=source, year=2026, school_name="暂无大学", school_id="2", status=CharterCoverage.Status.NO_INFO)
+        CharterCoverage.objects.create(source=source, year=2026, school_name="失败大学", school_id="3", status=CharterCoverage.Status.FAILED)
+
+        self.assertEqual(set(_completed_school_ids(source)), {"1", "2"})
 
 
 def _charter_item():
@@ -115,3 +136,13 @@ def _fake_spider(settings):
     spider = Spider()
     spider.crawler = crawler
     return spider
+
+
+def _fake_response(text, url):
+    class Response:
+        pass
+
+    response = Response()
+    response.text = text
+    response.url = url
+    return response

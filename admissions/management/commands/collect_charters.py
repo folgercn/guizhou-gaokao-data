@@ -16,7 +16,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         source = Source.objects.get(parser_key="chsi_charter_index")
-        skip_ids = [] if options["include_fetched"] else list(_fetched_school_ids(source))
+        skip_ids = [] if options["include_fetched"] else list(_completed_school_ids(source))
         total_estimate = options.get("max_schools") or options["pages"] * 100
         pending_estimate = total_estimate if options.get("max_schools") else max(total_estimate - len(skip_ids), 0)
         self.stdout.write(
@@ -62,5 +62,8 @@ class Command(BaseCommand):
         )
 
 
-def _fetched_school_ids(source):
-    return CharterCoverage.objects.filter(source=source, status=CharterCoverage.Status.FETCHED).values_list("school_id", flat=True)
+def _completed_school_ids(source):
+    return CharterCoverage.objects.filter(
+        source=source,
+        status__in=[CharterCoverage.Status.FETCHED, CharterCoverage.Status.NO_INFO],
+    ).values_list("school_id", flat=True)

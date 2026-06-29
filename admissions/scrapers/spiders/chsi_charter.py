@@ -64,7 +64,10 @@ class ChsiCharterSpider(scrapy.Spider):
         try:
             title, url = parse_latest_charter_link(response.text, response.url)
         except Exception as exc:
-            item.error_message = str(exc)
+            if str(exc) == "未找到招生章程原文链接":
+                item.has_info = False
+            else:
+                item.error_message = str(exc)
             yield item
             return
         item.charter_title = title
