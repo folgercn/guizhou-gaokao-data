@@ -5,13 +5,14 @@ from unittest.mock import Mock, patch
 from django.conf import settings
 from django.test import TestCase
 
-from admissions.models import AdmissionResult, AdmissionUnitMajor, CharterCoverage, CharterFact, College, CollegeVerificationEvidence, CrawlRun, ScoreSegment, Source, SourceDocument
+from admissions.models import AdmissionResult, AdmissionUnitMajor, CharterCoverage, CharterFact, College, CollegeMajorMetric, CollegeVerificationEvidence, CrawlRun, ScoreSegment, Source, SourceDocument
 from admissions.services import collect_source, seed_sources
 from admissions.services.admission_plan_text import extract_admission_plan_text
 from admissions.services.admission_plan_parser import parse_admission_plan_document, parse_plan_lines, save_plan_rows
 from admissions.services.admission_result_parser import parse_result_lines, save_admission_result_rows
 from admissions.services.college_audit import audit_college_verification, normalized_evidence_conflicts
 from admissions.services.chsi_college import collect_chsi_college_evidence, parse_chsi_college_list, save_chsi_college_evidence
+from admissions.services.chsi_major_metrics import parse_major_metric_rows, save_major_metric_rows
 from admissions.services.chsi_profile_detail import parse_chsi_profile_detail, parse_intro_url
 from admissions.services.college_project_tags import parse_project_names, save_project_tags
 from admissions.services.college_verification import build_charter_evidence
@@ -339,6 +340,46 @@ class CollegeProjectTagTests(TestCase):
         self.assertEqual(result.unmatched, ["不存在大学"])
         self.assertEqual(College.objects.filter(is_211=True).count(), 3)
         self.assertEqual(CollegeVerificationEvidence.objects.filter(field_name=CollegeVerificationEvidence.FieldName.IS_211).count(), 3)
+
+
+class ChsiMajorMetricTests(TestCase):
+    def test_parse_major_metric_rows_extracts_three_metric_types(self):
+        payload = {
+            "flag": True,
+            "msg": {
+                "specappraisalinfo": [{"zymc": "计算机科学与技术", "avgRank": 4.8, "count": 20, "hasInfo": True, "specId": "1"}],
+                "zytjcountinfo": [{"zymc": "法学", "avgRank": 4.6, "count": 120, "hasInfo": True, "specId": "2"}],
+                "zytjzsinfo": [{"zymc": "经济学", "avgRank": 5.0, "count": 12, "hasInfo": False, "specId": "3"}],
+            },
+        }
+
+        rows = parse_major_metric_rows(payload)
+
+        self.assertEqual(len(rows), 3)
+        self.assertEqual(rows[0].metric_type, CollegeMajorMetric.MetricType.SATISFACTION)
+        self.assertEqual(rows[1].metric_type, CollegeMajorMetric.MetricType.RECOMMEND_COUNT)
+        self.assertEqual(rows[2].metric_type, CollegeMajorMetric.MetricType.RECOMMEND_SCORE)
+
+    def test_save_major_metric_rows_upserts_metrics(self):
+        source = Source.objects.create(title="阳光高考专业评价", source_type=Source.SourceType.COLLEGE_PROFILE, url="https://example.test/metrics")
+        document = SourceDocument.objects.create(source=source, title="专业评价", url="https://example.test/metrics/1")
+        college = College.objects.create(name="测试大学")
+        rows = parse_major_metric_rows(
+            {
+                "flag": True,
+                "msg": {"zytjcountinfo": [{"zymc": "法学", "avgRank": 4.6, "count": 120, "hasInfo": True, "specId": "2"}]},
+            }
+        )
+
+        first = save_major_metric_rows(college, rows, document, "https://example.test/metrics/1")
+        second = save_major_metric_rows(college, rows, document, "https://example.test/metrics/1")
+
+        self.assertEqual(first, 1)
+        self.assertEqual(second, 1)
+        self.assertEqual(CollegeMajorMetric.objects.count(), 1)
+        metric = CollegeMajorMetric.objects.get()
+        self.assertEqual(metric.major_name, "法学")
+        self.assertEqual(metric.vote_count, 120)
 
 
 class AdmissionPlanParserTests(TestCase):

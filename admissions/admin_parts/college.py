@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from admissions.models import College, CollegeMajor, CollegeRank, CollegeTag, CollegeVerificationEvidence, Major
+from admissions.models import College, CollegeMajor, CollegeMajorMetric, CollegeRank, CollegeTag, CollegeVerificationEvidence, Major
 
 
 class CollegeTagInline(admin.TabularInline):
@@ -60,3 +60,11 @@ class CollegeMajorAdmin(admin.ModelAdmin):
     list_filter = ["is_national_first_class", "is_provincial_first_class", "subject_evaluation"]
     search_fields = ["college__name", "major__name", "major__code", "campus", "rank_text"]
     autocomplete_fields = ["college", "major"]
+
+
+@admin.register(CollegeMajorMetric)
+class CollegeMajorMetricAdmin(admin.ModelAdmin):
+    list_display = ["college", "major_name", "metric_type", "score", "vote_count", "has_info"]
+    list_filter = ["metric_type", "has_info"]
+    search_fields = ["college__name", "major_name", "spec_id"]
+    autocomplete_fields = ["college", "source_document"]

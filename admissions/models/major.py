@@ -2,6 +2,7 @@ from django.db import models
 
 from .base import TimeStampedModel
 from .college import College
+from .document import SourceDocument
 
 
 class Major(TimeStampedModel):
@@ -41,3 +42,30 @@ class CollegeMajor(TimeStampedModel):
 
     def __str__(self):
         return f"{self.college} {self.major.name}"
+
+
+class CollegeMajorMetric(TimeStampedModel):
+    class MetricType(models.TextChoices):
+        SATISFACTION = "satisfaction", "专业满意度"
+        RECOMMEND_COUNT = "recommend_count", "专业推荐人数"
+        RECOMMEND_SCORE = "recommend_score", "专业推荐指数"
+
+    college = models.ForeignKey(College, verbose_name="院校", on_delete=models.CASCADE, related_name="major_metrics")
+    metric_type = models.CharField("指标类型", max_length=40, choices=MetricType.choices)
+    major_name = models.CharField("专业名称", max_length=160)
+    score = models.DecimalField("评分/指数", max_digits=3, decimal_places=1)
+    vote_count = models.PositiveIntegerField("投票人数", default=0)
+    spec_id = models.CharField("阳光高考专业ID", max_length=40, blank=True)
+    has_info = models.BooleanField("有专业详情", default=False)
+    source_url = models.URLField("来源地址", max_length=800, blank=True)
+    source_document = models.ForeignKey(SourceDocument, verbose_name="来源文档", on_delete=models.SET_NULL, null=True, blank=True)
+
+    class Meta:
+        verbose_name = "院校专业评价指标"
+        verbose_name_plural = "院校专业评价指标"
+        ordering = ["college__name", "metric_type", "-score", "-vote_count"]
+        unique_together = [("college", "metric_type", "major_name", "spec_id")]
+        indexes = [models.Index(fields=["metric_type", "major_name"]), models.Index(fields=["score", "vote_count"])]
+
+    def __str__(self):
+        return f"{self.college} {self.major_name} {self.get_metric_type_display()} {self.score}"

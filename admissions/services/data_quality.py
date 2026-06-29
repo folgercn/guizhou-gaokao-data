@@ -6,6 +6,7 @@ from admissions.models import (
     CharterCoverage,
     CharterFact,
     College,
+    CollegeMajorMetric,
     CollegeVerificationEvidence,
     EnrollmentPlan,
     ScoreSegment,
@@ -52,6 +53,7 @@ def _counts():
         "documents": SourceDocument.objects.count(),
         "colleges": College.objects.count(),
         "college_evidence": CollegeVerificationEvidence.objects.count(),
+        "major_metrics": CollegeMajorMetric.objects.count(),
         "charters": CharterCoverage.objects.count(),
         "charter_facts": CharterFact.objects.count(),
         "plan_majors_2026": AdmissionUnitMajor.objects.filter(unit__batch__year=2026).count(),
@@ -70,6 +72,8 @@ def _warnings(report):
         warnings.append("录取/投档结果为空")
     if counts["plan_majors_2026"] == 0:
         warnings.append("2026 招生计划专业为空")
+    if counts["major_metrics"] == 0:
+        warnings.append("院校专业评价指标为空")
     if AdmissionResult.objects.filter(unit_major__major_name__contains="一般统考生").exists():
         warnings.append("录取结果专业名疑似混入招考类型：一般统考生")
     if AdmissionResult.objects.filter(unit_major__major_name__regex=r"\d{4}.+一般统考生").exists():

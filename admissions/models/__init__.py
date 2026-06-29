@@ -5,7 +5,7 @@ from .charter_fact import CharterFact
 from .college import College, CollegeRank, CollegeTag, CollegeVerificationEvidence
 from .crawl import CrawlRun
 from .document import SourceDocument
-from .major import CollegeMajor, Major
+from .major import CollegeMajor, CollegeMajorMetric, Major
 from .source import Source
 from .statistics import AdmissionResult, EnrollmentPlan, ScoreSegment
 from .volunteer import RiskNote, VolunteerChoice, VolunteerPlan
@@ -17,6 +17,7 @@ __all__ = [
     "AdmissionUnitMajor",
     "College",
     "CollegeMajor",
+    "CollegeMajorMetric",
     "CollegeRank",
     "CollegeTag",
     "CollegeVerificationEvidence",
