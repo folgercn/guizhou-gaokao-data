@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+
+{% block title %}计划质量 - 贵州高考志愿资料库{% endblock %}
+
+{% block content %}
+<section class="page-title">
+  <h1>招生计划质量</h1>
+  <p>按质量状态、特殊类型和关键词检查 2026 普通类招生计划专业。</p>
+</section>
+
+<form class="filters" method="get">
+  <input type="hidden" name="year" value="{{ year }}">
+  <input type="search" name="q" value="{{ query }}" placeholder="院校、专业、批次、代码">
+  <select name="quality_status">
+    <option value="">全部质量状态</option>
+    {% for value, label in quality_statuses %}
+      <option value="{{ value }}" {% if quality_status == value %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <select name="special_type">
+    <option value="">全部特殊类型</option>
+    {% for value, label in special_types %}
+      {% if value %}
+        <option value="{{ value }}" {% if special_type == value %}selected{% endif %}>{{ label }}</option>
+      {% endif %}
+    {% endfor %}
+  </select>
+  <button type="submit">筛选</button>
+</form>
+
+<section class="split">
+  <div>
+    <h2>质量状态</h2>
+    <table>
+      <thead><tr><th>状态</th><th>数量</th></tr></thead>
+      <tbody>
+        {% for item in quality_groups %}
+          <tr><td>{{ item.quality_status|default:"-" }}</td><td>{{ item.total }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div>
+    <h2>特殊类型</h2>
+    <table>
+      <thead><tr><th>类型</th><th>数量</th></tr></thead>
+      <tbody>
+        {% for item in special_groups %}
+          <tr><td>{{ item.special_type }}</td><td>{{ item.total }}</td></tr>
+        {% empty %}
+          <tr><td colspan="2">暂无特殊类型。</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section>
+  <h2>专业明细</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>院校</th>
+        <th>批次</th>
+        <th>代码</th>
+        <th>专业</th>
+        <th>目录</th>
+        <th>质量</th>
+        <th>特殊</th>
+        <th>来源</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in page %}
+        <tr>
+          <td>{{ row.unit.college.name }}</td>
+          <td>{{ row.unit.batch.get_track_display }} {{ row.unit.batch.batch_name }}</td>
+          <td class="mono">{{ row.major_code }}</td>
+          <td>{{ row.major_name }}</td>
+          <td>
+            {% if row.major %}
+              {{ row.major.name }}
+            {% elif row.major_category %}
+              {{ row.major_category.name }}
+            {% else %}
+              -
+            {% endif %}
+          </td>
+          <td>{{ row.get_quality_status_display }}</td>
+          <td>{{ row.get_special_type_display|default:"-" }}</td>
+          <td>
+            {% if row.source_document %}
+              <a href="{% url 'document_detail' row.source_document.id %}">原文</a>
+            {% else %}
+              -
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="8">没有符合条件的数据。</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% include "admissions/pagination.html" with page=page %}
+</section>
+{% endblock %}

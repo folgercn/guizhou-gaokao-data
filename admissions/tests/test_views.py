@@ -3,7 +3,7 @@ from django.conf import settings
 from django.test import TestCase
 from django.urls import reverse
 
-from admissions.models import CharterCoverage, CharterFact, College, CollegeVerificationEvidence, Source, SourceDocument
+from admissions.models import AdmissionBatch, AdmissionUnit, AdmissionUnitMajor, CharterCoverage, CharterFact, College, CollegeVerificationEvidence, Source, SourceDocument
 
 
 class DashboardViewTests(TestCase):
@@ -24,6 +24,31 @@ class DashboardViewTests(TestCase):
         self.assertContains(dashboard, "数据完整性概览")
         self.assertEqual(logs.status_code, 200)
         self.assertContains(logs, "采集日志")
+
+    def test_plan_major_quality_page_renders_for_logged_in_user(self):
+        user = get_user_model().objects.create_user(username="planner", password="secret")
+        self.client.force_login(user)
+        source = Source.objects.create(title="招生计划", source_type=Source.SourceType.ADMISSION_PLAN, url="https://example.test/plan")
+        document = SourceDocument.objects.create(source=source, title="2026计划", url="https://example.test/plan.pdf")
+        college = College.objects.create(name="测试大学")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="history", batch_name="本科批")
+        unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001")
+        AdmissionUnitMajor.objects.create(
+            unit=unit,
+            major_code="101",
+            major_name="少数民族预科",
+            special_type=AdmissionUnitMajor.SpecialType.PREPARATORY,
+            quality_status=AdmissionUnitMajor.QualityStatus.MANUAL_REVIEW,
+            source_document=document,
+        )
+
+        response = self.client.get(reverse("plan_major_list"), {"quality_status": "manual_review"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "招生计划质量")
+        self.assertContains(response, "少数民族预科")
+        self.assertContains(response, "需人工复核")
+        self.assertContains(response, "原文")
 
     def test_document_and_charter_pages_render_for_logged_in_user(self):
         user = get_user_model().objects.create_user(username="father", password="secret")

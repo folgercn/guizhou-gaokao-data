@@ -14,6 +14,9 @@
   <a class="stat-card" href="{% url 'document_list' %}"><strong>{{ stats.documents }}</strong><span>原始文档</span></a>
   <a class="stat-card" href="{% url 'college_list' %}"><strong>{{ stats.colleges }}</strong><span>院校</span></a>
   <div><strong>{{ stats.admission_units }}</strong><span>专业组</span></div>
+  <a class="stat-card" href="{% url 'plan_major_list' %}"><strong>{{ stats.plan_majors_2026 }}</strong><span>2026计划专业</span></a>
+  <a class="stat-card" href="{% url 'plan_major_list' %}?quality_status=ok"><strong>{{ stats.plan_quality_ok }}</strong><span>计划正常</span></a>
+  <a class="stat-card" href="{% url 'plan_major_list' %}?quality_status=ocr_suspect"><strong>{{ stats.plan_quality_issues }}</strong><span>计划待处理</span></a>
   <div><strong>{{ stats.volunteer_plans }}</strong><span>我的方案</span></div>
   <a class="stat-card" href="{% url 'charter_list' %}"><strong>{{ stats.charter_found }}</strong><span>章程院校</span></a>
   <a class="stat-card" href="{% url 'charter_list' %}?status=fetched"><strong>{{ stats.charter_fetched }}</strong><span>已采章程</span></a>

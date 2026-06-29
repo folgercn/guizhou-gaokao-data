@@ -8,6 +8,7 @@ from .services.college_audit import normalized_evidence_conflicts
 from .services.document_utils import document_preview, document_storage_path
 from .models import (
     AdmissionUnit,
+    AdmissionUnitMajor,
     CharterCoverage,
     College,
     CrawlRun,
@@ -25,6 +26,9 @@ def dashboard(request):
         "documents": SourceDocument.objects.count(),
         "colleges": College.objects.count(),
         "admission_units": AdmissionUnit.objects.count(),
+        "plan_majors_2026": AdmissionUnitMajor.objects.filter(unit__batch__year=2026).count(),
+        "plan_quality_ok": AdmissionUnitMajor.objects.filter(unit__batch__year=2026, quality_status=AdmissionUnitMajor.QualityStatus.OK).count(),
+        "plan_quality_issues": AdmissionUnitMajor.objects.filter(unit__batch__year=2026).exclude(quality_status=AdmissionUnitMajor.QualityStatus.OK).count(),
         "volunteer_plans": VolunteerPlan.objects.filter(family__memberships__user=request.user).distinct().count(),
         "charter_found": CharterCoverage.objects.count(),
         "charter_fetched": CharterCoverage.objects.filter(status=CharterCoverage.Status.FETCHED).count(),
@@ -38,6 +42,61 @@ def dashboard(request):
         request,
         "admissions/dashboard.html",
         {"stats": stats, "source_groups": source_groups, "latest_runs": latest_runs, "latest_docs": latest_docs},
+    )
+
+
+@login_required
+def plan_major_list(request):
+    query = request.GET.get("q", "").strip()
+    quality_status = request.GET.get("quality_status", "").strip()
+    special_type = request.GET.get("special_type", "").strip()
+    year = int(request.GET.get("year") or 2026)
+    rows = AdmissionUnitMajor.objects.select_related(
+        "unit__batch",
+        "unit__college",
+        "major",
+        "major_category",
+        "source_document",
+    ).filter(unit__batch__year=year).order_by("quality_status", "unit__batch__track", "unit__college__name", "major_code")
+    if query:
+        rows = rows.filter(
+            Q(major_name__icontains=query)
+            | Q(major_code__icontains=query)
+            | Q(unit__college__name__icontains=query)
+            | Q(unit__batch__batch_name__icontains=query)
+        )
+    if quality_status:
+        rows = rows.filter(quality_status=quality_status)
+    if special_type:
+        rows = rows.filter(special_type=special_type)
+    page = Paginator(rows, 50).get_page(request.GET.get("page"))
+    quality_groups = (
+        AdmissionUnitMajor.objects.filter(unit__batch__year=year)
+        .values("quality_status")
+        .annotate(total=Count("id"))
+        .order_by("quality_status")
+    )
+    special_groups = (
+        AdmissionUnitMajor.objects.filter(unit__batch__year=year)
+        .exclude(special_type="")
+        .values("special_type")
+        .annotate(total=Count("id"))
+        .order_by("special_type")
+    )
+    return render(
+        request,
+        "admissions/plan_major_list.html",
+        {
+            "page": page,
+            "query": query,
+            "year": year,
+            "quality_status": quality_status,
+            "special_type": special_type,
+            "quality_statuses": AdmissionUnitMajor.QualityStatus.choices,
+            "special_types": AdmissionUnitMajor.SpecialType.choices,
+            "quality_groups": quality_groups,
+            "special_groups": special_groups,
+        },
     )
 
 
