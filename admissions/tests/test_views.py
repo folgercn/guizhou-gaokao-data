@@ -56,7 +56,7 @@ class DashboardViewTests(TestCase):
         physics_batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="本科批")
         unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001")
         physics_unit = AdmissionUnit.objects.create(batch=physics_batch, college=college, group_code="0002")
-        AdmissionUnitMajor.objects.create(
+        major_row = AdmissionUnitMajor.objects.create(
             unit=unit,
             major_code="102",
             major_name="少数民族预科",
@@ -88,6 +88,20 @@ class DashboardViewTests(TestCase):
         self.assertContains(response, "L2:")
         self.assertContains(response, "测试大学102少数民族预科")
         self.assertContains(response, "原文")
+        self.assertContains(response, reverse("plan_major_detail", args=[major_row.id]))
+
+        detail_response = self.client.get(reverse("plan_major_detail", args=[major_row.id]))
+
+        self.assertEqual(detail_response.status_code, 200)
+        self.assertContains(detail_response, "计划专业复核")
+        self.assertContains(detail_response, "少数民族预科")
+        self.assertContains(detail_response, "专业组")
+        self.assertContains(detail_response, "0001")
+        self.assertContains(detail_response, "复核状态")
+        self.assertContains(detail_response, "未关联目录")
+        self.assertContains(detail_response, "原文定位")
+        self.assertContains(detail_response, "L2:")
+        self.assertContains(detail_response, "打开原文")
 
         reason_response = self.client.get(reverse("plan_major_list"), {"issue_reason": "preparatory", "track": "history"})
 

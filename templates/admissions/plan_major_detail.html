@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{% block title %}{{ row.major_name }} - 计划专业复核{% endblock %}
+
+{% block content %}
+<section class="page-title">
+  <h1>{{ row.major_name }}</h1>
+  <p>{{ row.unit.college.name }} · {{ row.unit.batch.year }} {{ row.unit.batch.get_track_display }} {{ row.unit.batch.batch_name }}</p>
+</section>
+
+<section class="detail-grid">
+  <div>
+    <h2>招生专业</h2>
+    <dl class="meta-list">
+      <dt>专业组</dt><dd class="mono">{{ row.unit.group_code }}</dd>
+      <dt>专业代码</dt><dd class="mono">{{ row.major_code }}</dd>
+      <dt>计划数</dt><dd>{{ row.plan_count|default:"-" }}</dd>
+      <dt>学制</dt><dd>{{ row.study_years|default:"-" }}</dd>
+      <dt>学费</dt><dd>{{ row.tuition|default:"-" }}</dd>
+      <dt>校区</dt><dd>{{ row.campus|default:"-" }}</dd>
+      <dt>选科要求</dt><dd>{{ row.subject_requirement|default:"-" }}</dd>
+      <dt>体检限制</dt><dd>{{ row.body_limit|default:"-" }}</dd>
+      <dt>语种限制</dt><dd>{{ row.language_limit|default:"-" }}</dd>
+      <dt>单科限制</dt><dd>{{ row.single_subject_limit|default:"-" }}</dd>
+      <dt>调剂风险</dt><dd>{{ row.get_risk_level_display }}{% if row.risk_note %} · {{ row.risk_note }}{% endif %}</dd>
+    </dl>
+  </div>
+  <div>
+    <h2>复核状态</h2>
+    <dl class="meta-list">
+      <dt>质量状态</dt><dd>{{ row.get_quality_status_display }}</dd>
+      <dt>特殊类型</dt><dd>{{ row.get_special_type_display|default:"-" }}</dd>
+      <dt>问题原因</dt><dd>{{ row.issue_reason_label|default:"-" }}</dd>
+      <dt>目录状态</dt><dd>{{ row.review_info.catalog_status }}</dd>
+      <dt>OCR 原因</dt>
+      <dd>
+        {% for reason in row.review_info.ocr_reasons %}
+          {{ reason.label }}{% if not forloop.last %} / {% endif %}
+        {% empty %}
+          -
+        {% endfor %}
+      </dd>
+      <dt>来源文档</dt>
+      <dd>
+        {% if row.review_info.source_document %}
+          <a href="{% url 'document_detail' row.review_info.source_document.id %}">{{ row.review_info.source_document.title }}</a>
+        {% else %}
+          -
+        {% endif %}
+      </dd>
+    </dl>
+  </div>
+</section>
+
+<section>
+  <h2>原文定位</h2>
+  {% if row.review_info.source_context %}
+    <pre>{{ row.review_info.source_context }}</pre>
+  {% else %}
+    <p class="notice">暂未定位到提取文本片段，请打开来源文档核验。</p>
+  {% endif %}
+</section>
+
+<section>
+  <h2>操作入口</h2>
+  <p>
+    <a href="{% url 'plan_major_list' %}?year={{ row.unit.batch.year }}&track={{ row.unit.batch.track }}&quality_status={{ row.quality_status }}">返回同类问题</a>
+    {% if row.review_info.source_document %}
+      · <a href="{% url 'document_detail' row.review_info.source_document.id %}">打开原文</a>
+    {% endif %}
+  </p>
+</section>
+{% endblock %}

@@ -134,6 +134,25 @@ def plan_major_list(request):
 
 
 @login_required
+def plan_major_detail(request, major_id):
+    row = get_object_or_404(
+        AdmissionUnitMajor.objects.select_related(
+            "unit__batch",
+            "unit__college",
+            "unit__source_document",
+            "major",
+            "major_category",
+            "source_document",
+        ),
+        id=major_id,
+    )
+    reason = _plan_major_issue_reason(row)
+    row.issue_reason_label = "" if row.major_id or row.major_category_id else _plan_major_issue_reason_labels().get(reason, reason)
+    attach_plan_major_review_info([row])
+    return render(request, "admissions/plan_major_detail.html", {"row": row})
+
+
+@login_required
 def rejected_admission_unit_list(request):
     year = int(request.GET.get("year") or 0) or None
     track = request.GET.get("track", "").strip()
