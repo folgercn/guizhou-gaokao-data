@@ -11,7 +11,7 @@ from admissions.models import AdmissionBatch, AdmissionResult, AdmissionUnit, Ad
 from admissions.services import collect_source, seed_sources
 from admissions.services.admission_plan_text import extract_admission_plan_text
 from admissions.services.admission_plan_parser import ocr_tsv_column_lines, parse_admission_plan_document, parse_plan_lines, save_plan_rows
-from admissions.services.admission_integrity import rejected_college_admission_units, rejected_unit_repair_candidates, rejected_unit_source_context, repair_rejected_admission_units, weak_candidate_names_from_context, weak_candidates_from_context
+from admissions.services.admission_integrity import cleaned_college_name_candidate, rejected_college_admission_units, rejected_unit_repair_candidates, rejected_unit_source_context, repair_rejected_admission_units, weak_candidate_names_from_context, weak_candidates_from_context
 from admissions.services.admission_result_parser import parse_result_lines, save_admission_result_rows
 from admissions.services.batch_normalizer import normalize_admission_batches, normalize_batch_name
 from admissions.services.college_audit import audit_college_verification, college_verification_issue_summary, college_verification_issues, normalized_evidence_conflicts
@@ -1019,6 +1019,17 @@ class AdmissionPlanParserTests(TestCase):
 
         self.assertEqual(candidates[0]["college"], college)
         self.assertEqual(candidates[0]["match_count"], 1)
+
+    def test_weak_candidates_from_rejected_college_name_uses_cleaned_name(self):
+        college = College.objects.create(name="重庆三峡医药高等专科学校")
+
+        self.assertEqual(cleaned_college_name_candidate("重庆三峡医药高等专科学校40C"), "重庆三峡医药高等专科学校")
+        self.assertEqual(cleaned_college_name_candidate("桂林生命与健康职业技术学H院"), "桂林生命与健康职业技术学院")
+
+        candidates = weak_candidates_from_context("", "重庆三峡医药高等专科学校40C")
+
+        self.assertEqual(candidates[0]["name"], college.name)
+        self.assertEqual(candidates[0]["college"], college)
 
     def test_repair_rejected_admission_units_moves_majors_and_plans(self):
         rejected = College.objects.create(name="", verification_status="rejected")

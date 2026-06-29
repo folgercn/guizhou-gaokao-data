@@ -34,7 +34,7 @@ def rejected_college_admission_units(limit=50, year=None, track=""):
         majors = list(unit.unit_majors.order_by("major_code").values_list("major_code", "major_name")[:3])
         candidates = rejected_unit_repair_candidates(unit)
         context = rejected_unit_source_context(unit, majors)
-        weak_candidates = weak_candidates_from_context(context)
+        weak_candidates = weak_candidates_from_context(context, unit.college.name)
         rows.append(
             {
                 "unit": unit,
@@ -133,15 +133,34 @@ def weak_candidate_names_from_context(context):
     return names[:5]
 
 
-def weak_candidates_from_context(context):
+def weak_candidates_from_context(context, rejected_college_name=""):
     candidates = []
-    for name in weak_candidate_names_from_context(context):
+    for name in _weak_candidate_names(context, rejected_college_name):
         matches = list(College.objects.filter(name=name).exclude(verification_status=VerificationStatus.REJECTED)[:2])
         candidates.append({"name": name, "college": matches[0] if len(matches) == 1 else None, "match_count": len(matches)})
     return candidates
 
 
+def _weak_candidate_names(context, rejected_college_name=""):
+    names = weak_candidate_names_from_context(context)
+    cleaned = cleaned_college_name_candidate(rejected_college_name)
+    if cleaned and cleaned not in names:
+        names.insert(0, cleaned)
+    return names[:5]
+
+
+def cleaned_college_name_candidate(name):
+    text = str(name or "").strip()
+    text = re.sub(r"\d+[A-Za-z]+$", "", text)
+    text = re.sub(r"[A-Za-z]+$", "", text)
+    text = re.sub(r"\d+[A-Za-z]+(?=[\u4e00-\u9fff])", "", text)
+    text = re.sub(r"(?<=[\u4e00-\u9fff])[A-Za-z]+(?=[\u4e00-\u9fff])", "", text)
+    return text if text and text != name and _looks_like_college_name(text) else ""
+
+
 def _looks_like_college_name(name):
+    if name.endswith("高等专科学校"):
+        return True
     if any(word in name for word in ["专业", "学费", "办学地点", "普通类", "本科", "专科"]):
         return False
     return name.endswith(("大学", "学院", "学校", "职业技术大学", "高等专科学校"))
