@@ -2,7 +2,7 @@ import re
 
 from django.db import transaction
 
-from admissions.models import AdmissionBatch, AdmissionResult, AdmissionUnit, EnrollmentPlan
+from admissions.models import AdmissionBatch, AdmissionResult, AdmissionUnit, AdmissionUnitMajor, EnrollmentPlan
 
 
 def normalize_admission_batches(year=2026, dry_run=True):
@@ -50,11 +50,13 @@ def _normalize_one_batch(batch, normalized, dry_run=True):
         batch_name=normalized,
     ).first()
     unit_count = batch.units.count()
-    if target and _has_unit_conflicts(batch, target):
-        return {"action": "skipped", "batch_id": original_id, "from": original_name, "to": normalized, "units": unit_count, "reason": "unit_conflict"}
+    merge_plan = _unit_merge_plan(batch, target) if target else {"blocked": False, "pairs": []}
+    if target and merge_plan["blocked"]:
+        return {"action": "skipped", "batch_id": original_id, "from": original_name, "to": normalized, "units": unit_count, "reason": "unit_major_conflict"}
     if dry_run:
         return {"action": "merged" if target else "updated", "batch_id": original_id, "from": original_name, "to": normalized, "units": unit_count, "dry_run": True}
     if target:
+        _merge_conflicting_units(merge_plan["pairs"])
         EnrollmentPlan.objects.filter(batch=batch).update(batch=target)
         AdmissionResult.objects.filter(batch=batch).update(batch=target)
         AdmissionUnit.objects.filter(batch=batch).update(batch=target)
@@ -65,6 +67,29 @@ def _normalize_one_batch(batch, normalized, dry_run=True):
     return {"action": "updated", "batch_id": original_id, "from": original_name, "to": normalized, "units": unit_count}
 
 
-def _has_unit_conflicts(source, target):
-    target_keys = set(AdmissionUnit.objects.filter(batch=target).values_list("college_id", "group_code"))
-    return any(key in target_keys for key in AdmissionUnit.objects.filter(batch=source).values_list("college_id", "group_code"))
+def _unit_merge_plan(source, target):
+    if not target:
+        return {"blocked": False, "pairs": []}
+    target_units = {(unit.college_id, unit.group_code): unit for unit in AdmissionUnit.objects.filter(batch=target)}
+    pairs = []
+    for source_unit in AdmissionUnit.objects.filter(batch=source):
+        target_unit = target_units.get((source_unit.college_id, source_unit.group_code))
+        if not target_unit:
+            continue
+        if _has_unit_major_conflicts(source_unit, target_unit):
+            return {"blocked": True, "pairs": []}
+        pairs.append((source_unit, target_unit))
+    return {"blocked": False, "pairs": pairs}
+
+
+def _has_unit_major_conflicts(source_unit, target_unit):
+    target_keys = set(target_unit.unit_majors.values_list("major_code", "major_name"))
+    return any(key in target_keys for key in source_unit.unit_majors.values_list("major_code", "major_name"))
+
+
+def _merge_conflicting_units(pairs):
+    for source_unit, target_unit in pairs:
+        EnrollmentPlan.objects.filter(unit=source_unit).update(unit=target_unit)
+        AdmissionResult.objects.filter(unit=source_unit).update(unit=target_unit)
+        AdmissionUnitMajor.objects.filter(unit=source_unit).update(unit=target_unit)
+        source_unit.delete()

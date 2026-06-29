@@ -114,13 +114,35 @@ class BatchNormalizerTests(TestCase):
         college = College.objects.create(name="测试大学")
         target = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="本科批")
         dirty = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="本科批BBR")
-        AdmissionUnit.objects.create(batch=target, college=college, group_code="0001")
-        AdmissionUnit.objects.create(batch=dirty, college=college, group_code="0001")
+        target_unit = AdmissionUnit.objects.create(batch=target, college=college, group_code="0001")
+        dirty_unit = AdmissionUnit.objects.create(batch=dirty, college=college, group_code="0001")
+        AdmissionUnitMajor.objects.create(unit=target_unit, major_code="101", major_name="法学")
+        AdmissionUnitMajor.objects.create(unit=dirty_unit, major_code="101", major_name="法学")
 
         result = normalize_admission_batches(year=2026, dry_run=False)
 
         self.assertEqual(result["skipped"], 1)
         self.assertTrue(AdmissionBatch.objects.filter(id=dirty.id).exists())
+
+    def test_normalize_admission_batches_merges_conflicting_units_when_majors_differ(self):
+        college = College.objects.create(name="测试大学")
+        target = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="本科批")
+        dirty = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="本科批BBR")
+        target_unit = AdmissionUnit.objects.create(batch=target, college=college, group_code="0001")
+        dirty_unit = AdmissionUnit.objects.create(batch=dirty, college=college, group_code="0001")
+        AdmissionUnitMajor.objects.create(unit=target_unit, major_code="101", major_name="法学")
+        dirty_major = AdmissionUnitMajor.objects.create(unit=dirty_unit, major_code="102", major_name="新闻学")
+        plan = EnrollmentPlan.objects.create(year=2026, batch=dirty, unit=dirty_unit, unit_major=dirty_major, plan_count=1)
+
+        result = normalize_admission_batches(year=2026, dry_run=False)
+
+        dirty_major.refresh_from_db()
+        plan.refresh_from_db()
+        self.assertEqual(result["merged"], 1)
+        self.assertEqual(dirty_major.unit, target_unit)
+        self.assertEqual(plan.batch, target)
+        self.assertEqual(plan.unit, target_unit)
+        self.assertFalse(AdmissionUnit.objects.filter(id=dirty_unit.id).exists())
 
 
 class CollectorTests(TestCase):
