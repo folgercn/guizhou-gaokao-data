@@ -296,11 +296,13 @@ def college_detail(request, college_id):
     college = get_object_or_404(College.objects.select_related("source_document"), id=college_id)
     evidence = college.verification_evidence.select_related("source_document").order_by("field_name", "source_kind")
     conflicts = normalized_evidence_conflicts(college)
+    candidates = college_name_candidates(college) if college.verification_status != VerificationStatus.VERIFIED else []
+    admission_usage = list(college.admission_units.values("batch__year", "batch__track").annotate(total=Count("id")).order_by("batch__year", "batch__track"))
     charters = CharterCoverage.objects.filter(school_name=college.name).select_related("source_document").order_by("-year")
     return render(
         request,
         "admissions/college_detail.html",
-        {"college": college, "evidence": evidence, "conflicts": conflicts, "charters": charters},
+        {"college": college, "evidence": evidence, "conflicts": conflicts, "charters": charters, "candidates": candidates, "admission_usage": admission_usage},
     )
 
 @login_required

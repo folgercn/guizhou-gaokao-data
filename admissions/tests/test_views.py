@@ -149,6 +149,22 @@ class DashboardViewTests(TestCase):
         self.assertContains(response, "候选")
         self.assertContains(response, candidate.name)
 
+    def test_college_detail_shows_plan_usage_and_name_candidates(self):
+        user = get_user_model().objects.create_user(username="college-detail", password="secret")
+        self.client.force_login(user)
+        college = College.objects.create(name="中国地质大学", verification_status="pending")
+        candidate = College.objects.create(name="中国地质大学(北京)", verification_status="verified")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="本科批")
+        AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001")
+
+        response = self.client.get(reverse("college_detail", args=[college.id]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "招生计划使用")
+        self.assertContains(response, "2026")
+        self.assertContains(response, "physics")
+        self.assertContains(response, candidate.name)
+
     def test_document_and_charter_pages_render_for_logged_in_user(self):
         user = get_user_model().objects.create_user(username="father", password="secret")
         self.client.force_login(user)
