@@ -5,10 +5,11 @@ from unittest.mock import Mock, patch
 from django.conf import settings
 from django.test import TestCase
 
-from admissions.models import AdmissionUnitMajor, CharterCoverage, CharterFact, College, CollegeVerificationEvidence, CrawlRun, ScoreSegment, Source, SourceDocument
+from admissions.models import AdmissionResult, AdmissionUnitMajor, CharterCoverage, CharterFact, College, CollegeVerificationEvidence, CrawlRun, ScoreSegment, Source, SourceDocument
 from admissions.services import collect_source, seed_sources
 from admissions.services.admission_plan_text import extract_admission_plan_text
 from admissions.services.admission_plan_parser import parse_admission_plan_document, parse_plan_lines, save_plan_rows
+from admissions.services.admission_result_parser import parse_result_lines, save_admission_result_rows
 from admissions.services.college_audit import audit_college_verification, normalized_evidence_conflicts
 from admissions.services.chsi_college import collect_chsi_college_evidence, parse_chsi_college_list, save_chsi_college_evidence
 from admissions.services.college_verification import build_charter_evidence
@@ -312,6 +313,70 @@ class ScoreSegmentParserTests(TestCase):
 
         self.assertEqual(rows[0]["track"], "history")
         self.assertEqual(rows[0]["score"], 662)
+
+
+class AdmissionResultParserTests(TestCase):
+    def test_parse_result_lines_merges_wrapped_major_names(self):
+        rows = parse_result_lines(
+            [
+                "贵州省2025年高考普通类本科提前批A段录取情况",
+                "                            计算机科学与技术(只招女",
+                "7    0124   北京电子科技学院   507                  1 1   641  1370",
+                "                                   生)",
+                "                           计算机科学与技术(国家专项",
+                "11   0124   北京电子科技学院   511                  1 1   645  1102",
+                "                              计划)(只招男生)",
+                "                            网络空间安全(国家专项计",
+                "12   0124   北京电子科技学院   512                  1 1   635  1810",
+                "                               划)(只招男生)",
+                "8    0124   北京电子科技学院   508 网络空间安全(只招女生)    2 1   636  1743",
+            ],
+            {"batch_name": "本科提前批A段", "track": "physics", "result_kind": "录取"},
+        )
+
+        self.assertEqual(len(rows), 4)
+        self.assertEqual(rows[0].major_name, "计算机科学与技术(只招女生)")
+        self.assertEqual(rows[1].major_name, "计算机科学与技术(国家专项计划)(只招男生)")
+        self.assertEqual(rows[2].major_name, "网络空间安全(国家专项计划)(只招男生)")
+        self.assertEqual(rows[0].admitted_count, 1)
+        self.assertEqual(rows[0].lowest_volunteer, 1)
+        self.assertEqual(rows[0].min_rank, 1370)
+
+    def test_save_admission_result_rows_creates_result_without_overwriting_college_code(self):
+        source = Source.objects.create(title="录取结果", source_type=Source.SourceType.ADMISSION_RESULT, url="https://example.test")
+        document = SourceDocument.objects.create(source=source, title="贵州省2025年高考普通类本科批投档情况（首选科目物理）", url="https://example.test/result.pdf")
+        rows = parse_result_lines(
+            ["1   0001   阿坝师范学院   501       数学与应用数学       一般统考生    1  1  513 43548"],
+            {"batch_name": "本科批", "track": "physics", "result_kind": "投档"},
+        )
+
+        result = save_admission_result_rows(rows, document)
+
+        college = College.objects.get(name="阿坝师范学院")
+        self.assertEqual(college.code, "")
+        self.assertEqual(rows[0].major_name, "数学与应用数学")
+        self.assertEqual(rows[0].exam_type, "一般统考生")
+        self.assertEqual(result["created"], 1)
+        self.assertTrue(AdmissionResult.objects.filter(college=college, min_score=513, min_rank=43548, notes__contains="招考类型：一般统考生").exists())
+
+    def test_parse_result_lines_supports_three_number投档_table(self):
+        rows = parse_result_lines(
+            [
+                "                              计算机科学与技术(国家公",
+                "1    0162   北京师范大学      501                    国家公费师范生   6    643   1258",
+                "                                   费师范生)",
+                "2    0163 北京师范大学(珠海校区) 502       英语(优师专项)       优师专项     6    613   4589",
+            ],
+            {"batch_name": "本科提前批C段", "track": "physics", "result_kind": "投档"},
+        )
+
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0].major_name, "计算机科学与技术(国家公费师范生)")
+        self.assertEqual(rows[0].exam_type, "国家公费师范生")
+        self.assertIsNone(rows[0].plan_count)
+        self.assertEqual(rows[0].admitted_count, 6)
+        self.assertEqual(rows[1].major_name, "英语(优师专项)")
+        self.assertEqual(rows[1].exam_type, "优师专项")
 
 
 class CharterFactTests(TestCase):
