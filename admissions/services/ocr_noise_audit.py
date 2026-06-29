@@ -59,7 +59,7 @@ def ocr_noise_reasons(text):
         reasons.append("too_long")
     if value.count("[") != value.count("]") or value.count("（") != value.count("）"):
         reasons.append("unbalanced_bracket")
-    if re.search(r"(学地点|办学地点|办学地|学点|学费|限不限|不限限)", value) or _looks_like_campus_field_leak(value):
+    if re.search(r"(学地点|办学地点|办学地|学点|学费|限不限|不限限|限限|色盲|色弱|不予录取)", value) or _looks_like_campus_field_leak(value):
         reasons.append("field_leak")
     return reasons
 

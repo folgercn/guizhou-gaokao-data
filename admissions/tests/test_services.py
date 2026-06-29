@@ -83,6 +83,9 @@ class UnlinkedMajorAuditTests(TestCase):
             "计算机类": "major_category",
             "经济管理试验班": "experimental_class",
             "金融学学地点:校区": "ocr_noise",
+            "历史学类]": "ocr_noise",
+            "英语学限限": "ocr_noise",
+            "护理学色弱考生不予录取，学地": "ocr_noise",
             "汉语言文学思想政治": "subject_suffix",
             "司法警务": "military_police",
         }
@@ -153,6 +156,8 @@ class PlanQualityMarkerTests(TestCase):
         self.assertIn("field_leak", ocr_noise_reasons("财务管理年校区"))
         self.assertIn("field_leak", ocr_noise_reasons("学前教育类，学点:校区"))
         self.assertIn("field_leak", ocr_noise_reasons("酒店管理(数智酒店与运营管理方向)泉州校区]"))
+        self.assertIn("field_leak", ocr_noise_reasons("英语学限限"))
+        self.assertIn("field_leak", ocr_noise_reasons("护理学色弱考生不予录取，学地"))
 
     def test_classify_quality_status(self):
         college = College.objects.create(name="测试大学")

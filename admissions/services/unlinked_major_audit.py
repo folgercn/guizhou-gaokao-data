@@ -2,6 +2,7 @@ import re
 from collections import Counter
 
 from admissions.models import AdmissionUnitMajor
+from admissions.services.ocr_noise_audit import ocr_noise_reasons
 
 
 def audit_unlinked_plan_majors(year=2026, limit=30):
@@ -54,7 +55,7 @@ def classify_unlinked_major_name(name):
         return "military_police"
     if re.search(r"(音乐|绘画|动画|美术|设计|舞蹈|表演|戏剧|编导|播音)", text):
         return "art"
-    if re.search(r"[A-Za-z0-9]{4,}|[�€]|地点|校区|学费|[“”\"']$", text):
+    if ocr_noise_reasons(text):
         return "ocr_noise"
     if re.search(r"(试验班|实验班|拔尖|卓越)", text):
         return "experimental_class"
