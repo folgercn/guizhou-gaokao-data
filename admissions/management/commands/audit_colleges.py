@@ -1,7 +1,7 @@
 from django.core.management.base import BaseCommand
 
 from admissions.models import VerificationStatus
-from admissions.services.college_audit import audit_college_verification, college_verification_issues
+from admissions.services.college_audit import audit_college_verification, college_verification_issue_summary, college_verification_issues
 
 
 class Command(BaseCommand):
@@ -22,6 +22,11 @@ class Command(BaseCommand):
             )
         )
         if options["show_issues"]:
+            summary = college_verification_issue_summary()
+            self.stdout.write("问题汇总:")
+            self.stdout.write(f"- 按原因：{_format_counts(summary['by_reason'])}")
+            self.stdout.write(f"- 按状态：{_format_counts(summary['by_status'])}")
+            self.stdout.write(f"- 按证据源数量：{_format_counts(summary['by_source_count'])}")
             status_labels = dict(VerificationStatus.choices)
             self.stdout.write("问题院校:")
             for item in college_verification_issues(limit=options["issue_limit"]):
@@ -30,3 +35,7 @@ class Command(BaseCommand):
                     f"- {college.name} [{status_labels.get(item['status'], item['status'])}] "
                     f"{item['reason']}；证据源 {item['source_count']}；{item['details']}"
                 )
+
+
+def _format_counts(items):
+    return "，".join(f"{key}: {value}" for key, value in items.items()) or "无"

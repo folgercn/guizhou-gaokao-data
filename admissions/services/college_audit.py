@@ -1,4 +1,5 @@
 import re
+from collections import Counter
 from collections import defaultdict
 
 from admissions.models import College, CollegeVerificationEvidence, VerificationStatus
@@ -71,6 +72,21 @@ def college_verification_issues(limit=50):
         if limit and len(issues) >= limit:
             break
     return issues
+
+
+def college_verification_issue_summary():
+    by_reason = Counter()
+    by_status = Counter()
+    by_source_count = Counter()
+    for item in college_verification_issues(limit=None):
+        by_reason[item["reason"]] += 1
+        by_status[item["status"]] += 1
+        by_source_count[item["source_count"]] += 1
+    return {
+        "by_reason": dict(by_reason.most_common()),
+        "by_status": dict(by_status.most_common()),
+        "by_source_count": dict(sorted(by_source_count.items())),
+    }
 
 
 def college_conflict_ids():

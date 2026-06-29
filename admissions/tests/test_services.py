@@ -14,7 +14,7 @@ from admissions.services.admission_plan_parser import ocr_tsv_column_lines, pars
 from admissions.services.admission_integrity import rejected_college_admission_units, rejected_unit_repair_candidates, rejected_unit_source_context, repair_rejected_admission_units, weak_candidate_names_from_context, weak_candidates_from_context
 from admissions.services.admission_result_parser import parse_result_lines, save_admission_result_rows
 from admissions.services.batch_normalizer import normalize_admission_batches, normalize_batch_name
-from admissions.services.college_audit import audit_college_verification, college_verification_issues, normalized_evidence_conflicts
+from admissions.services.college_audit import audit_college_verification, college_verification_issue_summary, college_verification_issues, normalized_evidence_conflicts
 from admissions.services.college_integrity import audit_invalid_colleges, mark_invalid_colleges
 from admissions.services.chsi_college import collect_chsi_college_evidence, parse_chsi_college_list, save_chsi_college_evidence
 from admissions.services.chsi_college_appraisal import parse_college_appraisal_rows, sync_chsi_college_appraisals
@@ -525,6 +525,11 @@ class CollegeVerificationTests(TestCase):
         self.assertIn("主管部门", issues[0]["details"])
         self.assertEqual(issues[1]["reason"], "证据源不足")
         self.assertEqual(issues[1]["source_count"], 1)
+
+        summary = college_verification_issue_summary()
+
+        self.assertEqual(summary["by_reason"], {"字段冲突": 1, "证据源不足": 1})
+        self.assertEqual(summary["by_source_count"], {1: 2})
 
     def test_invalid_college_audit_marks_obvious_ocr_fragments_only(self):
         invalid = College.objects.create(name="0元/年）；办学地点：滨海校区]")
