@@ -30,6 +30,7 @@ def rejected_college_admission_units(limit=50, year=None, track="", triage_level
     for unit in queryset:
         majors = list(unit.unit_majors.order_by("major_code").values_list("major_code", "major_name")[:3])
         candidates = rejected_unit_repair_candidates(unit)
+        same_code_candidates = same_code_candidate_colleges(unit)
         context = rejected_unit_source_context(unit, majors)
         weak_candidates = weak_candidates_from_context(context, unit.college.name, majors)
         triage = rejected_unit_triage(unit, candidates, weak_candidates, context)
@@ -46,6 +47,7 @@ def rejected_college_admission_units(limit=50, year=None, track="", triage_level
                 "major_count": unit.unit_majors.count(),
                 "major_examples": majors,
                 "repair_candidates": candidates,
+                "same_code_candidates": same_code_candidates,
                 "source_context": context,
                 "weak_candidate_names": weak_candidate_names_from_context(context),
                 "weak_candidates": weak_candidates,
@@ -69,6 +71,17 @@ def rejected_unit_repair_candidates(unit, limit=5):
         .order_by("college__name")
     )
     return list(candidates[:limit])
+
+
+def same_code_candidate_colleges(unit):
+    college_ids = (
+        AdmissionUnit.objects.filter(batch__year=unit.batch.year, group_code=unit.group_code)
+        .exclude(college__verification_status=VerificationStatus.REJECTED)
+        .values_list("college_id", flat=True)
+        .distinct()
+    )
+    colleges = College.objects.filter(id__in=list(college_ids)).order_by("name")
+    return list(colleges)
 
 
 def rejected_unit_triage(unit, candidates, weak_candidates, context):
@@ -353,16 +366,10 @@ def repair_rejected_admission_units_from_same_code(year=None, track="", dry_run=
 
 
 def same_code_target_college(unit):
-    college_ids = (
-        AdmissionUnit.objects.filter(batch__year=unit.batch.year, group_code=unit.group_code)
-        .exclude(college__verification_status=VerificationStatus.REJECTED)
-        .values_list("college_id", flat=True)
-        .distinct()
-    )
-    college_ids = list(college_ids)
-    if len(college_ids) != 1:
+    candidates = same_code_candidate_colleges(unit)
+    if len(candidates) != 1:
         return None
-    return College.objects.get(id=college_ids[0])
+    return candidates[0]
 
 
 def purge_rejected_plan_units(year, track="", dry_run=True, limit=None):

@@ -32,13 +32,14 @@ class Command(BaseCommand):
             unit = item["unit"]
             majors = "；".join(f"{code}{name}" for code, name in item["major_examples"]) or "-"
             candidates = " / ".join(candidate.college.name for candidate in item["repair_candidates"]) or "-"
+            same_code_candidates = " / ".join(college.name for college in item["same_code_candidates"]) or "-"
             weak_candidates = " / ".join(_weak_candidate_label(row) for row in item["weak_candidates"]) or "-"
             triage = item["triage"]
             source_title = unit.source_document.title if unit.source_document else "-"
             self.stdout.write(
                 f"- 单元#{unit.id} 院校#{unit.college_id} {unit.college.name or '<空>'} "
                 f"{unit.batch.get_track_display()} {unit.batch.batch_name} {unit.group_code}；"
-                f"专业 {item['major_count']}；候选 {candidates}；弱候选 {weak_candidates}；"
+                f"专业 {item['major_count']}；候选 {candidates}；同代码 {same_code_candidates}；弱候选 {weak_candidates}；"
                 f"建议 {triage['label']}；来源 {source_title}；样例 {majors}"
             )
             self.stdout.write(f"  处理说明：{triage['detail']}")

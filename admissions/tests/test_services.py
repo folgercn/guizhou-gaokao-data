@@ -11,7 +11,7 @@ from admissions.models import AdmissionBatch, AdmissionResult, AdmissionUnit, Ad
 from admissions.services import collect_source, seed_sources
 from admissions.services.admission_plan_text import extract_admission_plan_text
 from admissions.services.admission_plan_parser import ocr_tsv_column_lines, parse_admission_plan_document, parse_plan_lines, save_plan_rows
-from admissions.services.admission_integrity import cleaned_college_name_candidate, purge_rejected_plan_unit, purge_rejected_plan_units, rejected_college_admission_units, rejected_unit_repair_candidates, rejected_unit_source_context, repair_rejected_admission_unit_to_college, repair_rejected_admission_units, repair_rejected_admission_units_from_same_code, repair_rejected_admission_units_from_weak_candidates, weak_candidate_names_from_context, weak_candidate_names_from_major_examples, weak_candidates_from_context
+from admissions.services.admission_integrity import cleaned_college_name_candidate, purge_rejected_plan_unit, purge_rejected_plan_units, rejected_college_admission_units, rejected_unit_repair_candidates, rejected_unit_source_context, repair_rejected_admission_unit_to_college, repair_rejected_admission_units, repair_rejected_admission_units_from_same_code, repair_rejected_admission_units_from_weak_candidates, same_code_candidate_colleges, weak_candidate_names_from_context, weak_candidate_names_from_major_examples, weak_candidates_from_context
 from admissions.services.admission_result_parser import parse_result_lines, save_admission_result_rows
 from admissions.services.batch_normalizer import normalize_admission_batches, normalize_batch_name
 from admissions.services.college_audit import audit_college_verification, college_verification_issue_summary, college_verification_issues, normalized_evidence_conflicts
@@ -953,17 +953,20 @@ class AdmissionPlanParserTests(TestCase):
     def test_rejected_college_admission_unit_audit_suggests_same_code_candidate(self):
         rejected = College.objects.create(name="", verification_status="rejected")
         candidate_college = College.objects.create(name="候选大学")
+        cross_batch_college = College.objects.create(name="跨批次大学")
         batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="history", batch_name="本科批")
         other_batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="history", batch_name="专科批")
         rejected_unit = AdmissionUnit.objects.create(batch=batch, college=rejected, group_code="0001")
         candidate_unit = AdmissionUnit.objects.create(batch=batch, college=candidate_college, group_code="0001")
-        AdmissionUnit.objects.create(batch=other_batch, college=College.objects.create(name="跨批次大学"), group_code="0001")
+        AdmissionUnit.objects.create(batch=other_batch, college=cross_batch_college, group_code="0001")
 
         candidates = rejected_unit_repair_candidates(rejected_unit)
 
         self.assertEqual(candidates, [candidate_unit])
+        self.assertEqual(same_code_candidate_colleges(rejected_unit), [candidate_college, cross_batch_college])
 
         result = rejected_college_admission_units()
+        self.assertEqual(result["rows"][0]["same_code_candidates"], [candidate_college, cross_batch_college])
         self.assertEqual(result["rows"][0]["triage"]["label"], "可自动修复")
         self.assertIn("候选大学", result["rows"][0]["triage"]["detail"])
 
@@ -972,6 +975,20 @@ class AdmissionPlanParserTests(TestCase):
         self.assertEqual(safe_result["total"], 1)
         self.assertEqual(safe_result["displayed"], 1)
         self.assertEqual(safe_result["rows"][0]["unit"], rejected_unit)
+
+    def test_rejected_college_admission_unit_audit_keeps_multiple_same_code_candidates(self):
+        rejected = College.objects.create(name="", verification_status="rejected")
+        candidate_a = College.objects.create(name="同代码大学A")
+        candidate_b = College.objects.create(name="同代码大学B")
+        history_batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="history", batch_name="本科批")
+        physics_batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="本科批")
+        rejected_unit = AdmissionUnit.objects.create(batch=history_batch, college=rejected, group_code="0001")
+        AdmissionUnit.objects.create(batch=physics_batch, college=candidate_a, group_code="0001")
+        AdmissionUnit.objects.create(batch=physics_batch, college=candidate_b, group_code="0001")
+
+        result = rejected_college_admission_units()
+
+        self.assertEqual(result["rows"][0]["same_code_candidates"], [candidate_a, candidate_b])
 
     def test_rejected_college_admission_unit_triage_flags_low_quality_context_gap(self):
         source = Source.objects.create(title="招生计划", source_type=Source.SourceType.ADMISSION_PLAN, url="https://example.test/plan")
