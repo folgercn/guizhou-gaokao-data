@@ -5,6 +5,7 @@ from django.test import TestCase
 
 from admissions.models import CharterCoverage, College, CollegeVerificationEvidence, CrawlRun, Source, SourceDocument
 from admissions.services import collect_source, seed_sources
+from admissions.services.college_audit import audit_college_verification, normalized_evidence_conflicts
 from admissions.services.chsi_college import collect_chsi_college_evidence, parse_chsi_college_list, save_chsi_college_evidence
 from admissions.services.college_verification import build_charter_evidence
 from admissions.services.document_utils import document_preview
@@ -150,6 +151,33 @@ class CollegeVerificationTests(TestCase):
                 field_value="中外合作办学",
             ).exists()
         )
+
+    def test_college_audit_ignores_format_differences_and_flags_real_conflicts(self):
+        same = College.objects.create(name="格式大学")
+        real = College.objects.create(name="冲突大学")
+        for value in ["高职(专科)", "专科"]:
+            CollegeVerificationEvidence.objects.create(
+                college=same,
+                field_name=CollegeVerificationEvidence.FieldName.EDUCATION_LEVEL,
+                field_value=value,
+                source_kind=CollegeVerificationEvidence.SourceKind.CHSI_COLLEGE,
+            )
+        for value in ["贵州省教育厅", "教育部"]:
+            CollegeVerificationEvidence.objects.create(
+                college=real,
+                field_name=CollegeVerificationEvidence.FieldName.AUTHORITY,
+                field_value=value,
+                source_kind=CollegeVerificationEvidence.SourceKind.MOE_LIST,
+            )
+
+        result = audit_college_verification()
+
+        same.refresh_from_db()
+        real.refresh_from_db()
+        self.assertEqual(normalized_evidence_conflicts(same), [])
+        self.assertEqual(same.verification_status, "pending")
+        self.assertEqual(real.verification_status, "needs_review")
+        self.assertEqual(result["needs_review"], 1)
 
 
 CHSI_COLLEGE_HTML = """
