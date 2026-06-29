@@ -131,6 +131,18 @@ class DashboardViewTests(TestCase):
         self.assertContains(response, no_evidence.name)
         self.assertNotContains(response, with_evidence.name)
 
+    def test_college_list_shows_name_candidates(self):
+        user = get_user_model().objects.create_user(username="college-candidate", password="secret")
+        self.client.force_login(user)
+        College.objects.create(name="中国地质大学", verification_status="pending")
+        candidate = College.objects.create(name="中国地质大学(北京)", verification_status="verified")
+
+        response = self.client.get(reverse("college_list"), {"q": "中国地质大学"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "候选")
+        self.assertContains(response, candidate.name)
+
     def test_document_and_charter_pages_render_for_logged_in_user(self):
         user = get_user_model().objects.create_user(username="father", password="secret")
         self.client.force_login(user)

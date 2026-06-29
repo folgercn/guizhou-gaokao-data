@@ -59,7 +59,13 @@
           {% if not college.is_985 and not college.is_211 and not college.is_double_first_class %}-{% endif %}
         </td>
         <td>{{ college.authority|default:"-" }}</td>
-        <td>{{ college.get_verification_status_display }}<div class="muted">{{ college.source_count }} 个来源 / {{ college.evidence_count }} 条证据</div></td>
+        <td>
+          {{ college.get_verification_status_display }}
+          <div class="muted">{{ college.source_count }} 个来源 / {{ college.evidence_count }} 条证据</div>
+          {% for candidate in college.name_candidates %}
+            <div class="muted">候选：<a href="{% url 'college_detail' candidate.id %}">{{ candidate.name }}</a></div>
+          {% endfor %}
+        </td>
         <td>
           {% if college.source_document %}
             <a href="{% url 'document_detail' college.source_document.id %}">查看来源</a>

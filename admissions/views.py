@@ -5,7 +5,7 @@ from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, render
 
 from .services.admission_integrity import rejected_college_admission_units
-from .services.college_audit import college_conflict_ids, normalized_evidence_conflicts
+from .services.college_audit import college_conflict_ids, college_name_candidates, normalized_evidence_conflicts
 from .services.document_utils import document_preview, document_storage_path
 from .models import (
     AdmissionUnit,
@@ -255,6 +255,8 @@ def college_list(request):
         colleges = colleges.filter(id__in=college_conflict_ids())
     provinces = College.objects.exclude(province="").values_list("province", flat=True).distinct().order_by("province")
     page = Paginator(colleges, 50).get_page(request.GET.get("page"))
+    for college in page.object_list:
+        college.name_candidates = college_name_candidates(college) if college.verification_status != VerificationStatus.VERIFIED else []
     return render(
         request,
         "admissions/college_list.html",
