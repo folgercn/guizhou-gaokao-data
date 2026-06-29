@@ -89,6 +89,9 @@ class UnlinkedMajorAuditTests(TestCase):
             "低空智联网技术高职（专科）": "ocr_noise",
             "云计算技术应用Q1828泉州经贸职业技术学院（福建20泉州）R": "ocr_noise",
             "互联网金融应用、代码Bete+专业再选科目计划语种学”学费": "ocr_noise",
+            "AS限": "ocr_noise",
+            "供应链管理H507审计学不限4不限44800": "ocr_noise",
+            "国际政治女生低160cm;、与哲学": "ocr_noise",
             "汉语言文学思想政治": "subject_suffix",
             "司法警务": "military_police",
         }
@@ -174,6 +177,7 @@ class PlanQualityMarkerTests(TestCase):
         self.assertNotIn("field_leak", ocr_noise_reasons("环境工程（绿色钛现代产业学院）"))
         self.assertNotIn("field_leak", ocr_noise_reasons("计算机科学与技术（知行创新班101计划拔尖基地班）"))
         self.assertNotIn("field_leak", ocr_noise_reasons("资源勘查工程（国家一流及特色专业，卓越工程师培养计划）"))
+        self.assertEqual(ocr_noise_reasons("人工智能AI方向"), [])
 
         self.assertIn("field_leak", ocr_noise_reasons("财务管理年校区"))
         self.assertIn("field_leak", ocr_noise_reasons("学前教育类，学点:校区"))
@@ -183,6 +187,9 @@ class PlanQualityMarkerTests(TestCase):
         self.assertIn("field_leak", ocr_noise_reasons("低空智联网技术高职（专科）"))
         self.assertIn("field_leak", ocr_noise_reasons("云计算技术应用Q1828泉州经贸职业技术学院（福建20泉州）R"))
         self.assertIn("field_leak", ocr_noise_reasons("互联网金融应用、代码Bete+专业再选科目计划语种学”学费"))
+        self.assertIn("latin_fragment", ocr_noise_reasons("AS限"))
+        self.assertIn("field_leak", ocr_noise_reasons("供应链管理H507审计学不限4不限44800"))
+        self.assertIn("field_leak", ocr_noise_reasons("国际政治女生低160cm;、与哲学"))
 
     def test_classify_quality_status(self):
         college = College.objects.create(name="测试大学")

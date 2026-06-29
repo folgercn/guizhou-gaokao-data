@@ -6,6 +6,7 @@ from admissions.models import AdmissionBatch, AdmissionUnitMajor
 VALID_MAJOR_ACRONYMS = {
     "ACA",
     "ACCA",
+    "AI",
     "BIM",
     "CDA",
     "CFA",
@@ -59,6 +60,8 @@ def ocr_noise_reasons(text):
         reasons.append("too_long")
     if value.count("[") != value.count("]") or value.count("（") != value.count("）"):
         reasons.append("unbalanced_bracket")
+    if _looks_like_short_latin_fragment(value):
+        reasons.append("latin_fragment")
     if _looks_like_field_leak(value) or _looks_like_campus_field_leak(value):
         reasons.append("field_leak")
     return reasons
@@ -77,6 +80,10 @@ def _looks_like_field_leak(value):
     text = str(value or "")
     if re.search(r"(学地点|办学地点|办学地|学点|学费|限不限|不限限|限限|色盲|色弱|不予录取|不招色|考生慎报)", text):
         return True
+    if re.search(r"(不限\d+不限\d{4,6}|[A-Z]\d{3}.*不限\d+不限\d{4,6}|\d{1,3}cm|男生.*cm|女生.*cm)", text):
+        return True
+    if re.search(r"(其他院校|职业院|技术院|考生|限[。|、,，;；]*$)", text):
+        return True
     if re.search(r"(代码|再选科目|语种|学费)", text) and re.search(r"(专业|院|校区|不限|\d)", text):
         return True
     if re.search(r"(职业技术学院|职业学院)", text) and len(text) > 12:
@@ -84,6 +91,15 @@ def _looks_like_field_leak(value):
     if re.search(r"(高职[（(]专科[）)]|本科批|专科批)", text):
         return True
     return False
+
+
+def _looks_like_short_latin_fragment(value):
+    cleaned = _strip_valid_major_acronyms(value)
+    if not re.search(r"[A-Za-z]", cleaned):
+        return False
+    if re.fullmatch(r"[^一-龥]{1,8}", cleaned):
+        return True
+    return bool(re.fullmatch(r"[A-Za-z_]{1,5}[一-龥]{0,2}", cleaned) and re.search(r"(限|言|学)$", cleaned))
 
 
 def _strip_valid_major_acronyms(value):
