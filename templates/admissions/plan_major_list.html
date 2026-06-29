@@ -5,12 +5,18 @@
 {% block content %}
 <section class="page-title">
   <h1>招生计划质量</h1>
-  <p>按质量状态、特殊类型和关键词检查 2026 普通类招生计划专业。</p>
+  <p>按首选科目、质量状态、特殊类型和关键词检查 2026 普通类招生计划专业。</p>
 </section>
 
 <form class="filters" method="get">
   <input type="hidden" name="year" value="{{ year }}">
   <input type="search" name="q" value="{{ query }}" placeholder="院校、专业、批次、代码">
+  <select name="track">
+    <option value="">全部首选科目</option>
+    {% for value, label in tracks %}
+      <option value="{{ value }}" {% if track == value %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
   <select name="quality_status">
     <option value="">全部质量状态</option>
     {% for value, label in quality_statuses %}
@@ -35,7 +41,7 @@
       <thead><tr><th>状态</th><th>数量</th></tr></thead>
       <tbody>
         {% for item in quality_groups %}
-          <tr><td><a href="?year={{ year }}&quality_status={{ item.quality_status }}">{{ item.label }}</a></td><td>{{ item.total }}</td></tr>
+          <tr><td><a href="?year={{ year }}{% if track %}&track={{ track }}{% endif %}&quality_status={{ item.quality_status }}">{{ item.label }}</a></td><td>{{ item.total }}</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -46,7 +52,7 @@
       <thead><tr><th>类型</th><th>数量</th></tr></thead>
       <tbody>
         {% for item in special_groups %}
-          <tr><td><a href="?year={{ year }}&special_type={{ item.special_type }}">{{ item.label }}</a></td><td>{{ item.total }}</td></tr>
+          <tr><td><a href="?year={{ year }}{% if track %}&track={{ track }}{% endif %}&special_type={{ item.special_type }}">{{ item.label }}</a></td><td>{{ item.total }}</td></tr>
         {% empty %}
           <tr><td colspan="2">暂无特殊类型。</td></tr>
         {% endfor %}

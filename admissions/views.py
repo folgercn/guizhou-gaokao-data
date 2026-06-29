@@ -12,6 +12,7 @@ from .models import (
     CharterCoverage,
     College,
     CrawlRun,
+    ExamTrack,
     Source,
     SourceDocument,
     VolunteerPlan,
@@ -52,14 +53,18 @@ def plan_major_list(request):
     query = request.GET.get("q", "").strip()
     quality_status = request.GET.get("quality_status", "").strip()
     special_type = request.GET.get("special_type", "").strip()
+    track = request.GET.get("track", "").strip()
     year = int(request.GET.get("year") or 2026)
-    rows = AdmissionUnitMajor.objects.select_related(
+    base_rows = AdmissionUnitMajor.objects.filter(unit__batch__year=year)
+    if track:
+        base_rows = base_rows.filter(unit__batch__track=track)
+    rows = base_rows.select_related(
         "unit__batch",
         "unit__college",
         "major",
         "major_category",
         "source_document",
-    ).filter(unit__batch__year=year).order_by("quality_status", "unit__batch__track", "unit__college__name", "major_code")
+    ).order_by("quality_status", "unit__batch__track", "unit__college__name", "major_code")
     if query:
         rows = rows.filter(
             Q(major_name__icontains=query)
@@ -73,7 +78,7 @@ def plan_major_list(request):
         rows = rows.filter(special_type=special_type)
     page = Paginator(rows, 50).get_page(request.GET.get("page"))
     quality_groups = _choice_labeled_groups(
-        AdmissionUnitMajor.objects.filter(unit__batch__year=year)
+        base_rows
         .values("quality_status")
         .annotate(total=Count("id"))
         .order_by("quality_status"),
@@ -81,7 +86,7 @@ def plan_major_list(request):
         "quality_status",
     )
     special_groups = _choice_labeled_groups(
-        AdmissionUnitMajor.objects.filter(unit__batch__year=year)
+        base_rows
         .exclude(special_type="")
         .values("special_type")
         .annotate(total=Count("id"))
@@ -96,8 +101,10 @@ def plan_major_list(request):
             "page": page,
             "query": query,
             "year": year,
+            "track": track,
             "quality_status": quality_status,
             "special_type": special_type,
+            "tracks": ExamTrack.choices,
             "quality_statuses": AdmissionUnitMajor.QualityStatus.choices,
             "special_types": AdmissionUnitMajor.SpecialType.choices,
             "quality_groups": quality_groups,

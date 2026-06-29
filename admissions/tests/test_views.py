@@ -35,7 +35,9 @@ class DashboardViewTests(TestCase):
         document = SourceDocument.objects.create(source=source, title="2026计划", url="https://example.test/plan.pdf")
         college = College.objects.create(name="测试大学")
         batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="history", batch_name="本科批")
+        physics_batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="本科批")
         unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001")
+        physics_unit = AdmissionUnit.objects.create(batch=physics_batch, college=college, group_code="0002")
         AdmissionUnitMajor.objects.create(
             unit=unit,
             major_code="101",
@@ -44,12 +46,21 @@ class DashboardViewTests(TestCase):
             quality_status=AdmissionUnitMajor.QualityStatus.MANUAL_REVIEW,
             source_document=document,
         )
+        AdmissionUnitMajor.objects.create(
+            unit=physics_unit,
+            major_code="201",
+            major_name="物理测试专业",
+            quality_status=AdmissionUnitMajor.QualityStatus.MANUAL_REVIEW,
+            source_document=document,
+        )
 
-        response = self.client.get(reverse("plan_major_list"), {"quality_status": "manual_review"})
+        response = self.client.get(reverse("plan_major_list"), {"quality_status": "manual_review", "track": "history"})
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "招生计划质量")
+        self.assertContains(response, "普通类-首选历史")
         self.assertContains(response, "少数民族预科")
+        self.assertNotContains(response, "物理测试专业")
         self.assertContains(response, "需人工复核")
         self.assertContains(response, "预科")
         self.assertContains(response, "原文")
