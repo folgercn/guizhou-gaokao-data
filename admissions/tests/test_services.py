@@ -146,6 +146,14 @@ class PlanQualityMarkerTests(TestCase):
         self.assertIn("latin_run", ocr_noise_reasons("哲学Deacemensattyacal"))
         self.assertIn("latin_run", ocr_noise_reasons("思想政治教育me湖南y农业入学aCAPESsp0AM45000学限限"))
 
+    def test_ocr_noise_reasons_allows_simple_campus_suffixes(self):
+        self.assertNotIn("field_leak", ocr_noise_reasons("护理学（东莞校区）"))
+        self.assertNotIn("field_leak", ocr_noise_reasons("人工智能（中卫校区）"))
+
+        self.assertIn("field_leak", ocr_noise_reasons("财务管理年校区"))
+        self.assertIn("field_leak", ocr_noise_reasons("学前教育类，学点:校区"))
+        self.assertIn("field_leak", ocr_noise_reasons("酒店管理(数智酒店与运营管理方向)泉州校区]"))
+
     def test_classify_quality_status(self):
         college = College.objects.create(name="测试大学")
         batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="history", batch_name="本科批")

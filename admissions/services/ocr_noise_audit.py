@@ -59,9 +59,18 @@ def ocr_noise_reasons(text):
         reasons.append("too_long")
     if value.count("[") != value.count("]") or value.count("（") != value.count("）"):
         reasons.append("unbalanced_bracket")
-    if re.search(r"(学地点|办学地点|校区|学费|限不限|不限限)", value):
+    if re.search(r"(学地点|办学地点|办学地|学点|学费|限不限|不限限)", value) or _looks_like_campus_field_leak(value):
         reasons.append("field_leak")
     return reasons
+
+
+def _looks_like_campus_field_leak(value):
+    text = str(value or "")
+    if "校区" not in text:
+        return False
+    if re.search(r"[（(][^（）()]{1,20}校区[）)]$", text) and len(text) <= 40:
+        return False
+    return bool(re.search(r"(年校区|校区\]|校区.*校区|[:：;；，,].*校区|校区.*[:：;；，,])", text)) or len(text) > 40
 
 
 def _strip_valid_major_acronyms(value):
