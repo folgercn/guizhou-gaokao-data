@@ -32,6 +32,8 @@
 
 ```bash
 .venv/bin/python manage.py audit_rejected_admission_units --limit 50
+.venv/bin/python manage.py audit_rejected_admission_units --year 2026 --track physics --limit 50
+.venv/bin/python manage.py audit_rejected_admission_units --year 2026 --track history --limit 50
 ```
 
 页面核验入口：
