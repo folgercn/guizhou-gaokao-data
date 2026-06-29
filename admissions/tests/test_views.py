@@ -22,6 +22,9 @@ class DashboardViewTests(TestCase):
 
         self.assertEqual(dashboard.status_code, 200)
         self.assertContains(dashboard, "数据完整性概览")
+        self.assertContains(dashboard, "OCR疑似")
+        self.assertContains(dashboard, "未关联目录")
+        self.assertContains(dashboard, "人工复核")
         self.assertEqual(logs.status_code, 200)
         self.assertContains(logs, "采集日志")
 
@@ -48,6 +51,7 @@ class DashboardViewTests(TestCase):
         self.assertContains(response, "招生计划质量")
         self.assertContains(response, "少数民族预科")
         self.assertContains(response, "需人工复核")
+        self.assertContains(response, "预科")
         self.assertContains(response, "原文")
 
     def test_document_and_charter_pages_render_for_logged_in_user(self):

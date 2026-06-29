@@ -35,7 +35,7 @@
       <thead><tr><th>状态</th><th>数量</th></tr></thead>
       <tbody>
         {% for item in quality_groups %}
-          <tr><td>{{ item.quality_status|default:"-" }}</td><td>{{ item.total }}</td></tr>
+          <tr><td><a href="?year={{ year }}&quality_status={{ item.quality_status }}">{{ item.label }}</a></td><td>{{ item.total }}</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -46,7 +46,7 @@
       <thead><tr><th>类型</th><th>数量</th></tr></thead>
       <tbody>
         {% for item in special_groups %}
-          <tr><td>{{ item.special_type }}</td><td>{{ item.total }}</td></tr>
+          <tr><td><a href="?year={{ year }}&special_type={{ item.special_type }}">{{ item.label }}</a></td><td>{{ item.total }}</td></tr>
         {% empty %}
           <tr><td colspan="2">暂无特殊类型。</td></tr>
         {% endfor %}

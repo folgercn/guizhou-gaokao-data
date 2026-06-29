@@ -28,7 +28,9 @@ def dashboard(request):
         "admission_units": AdmissionUnit.objects.count(),
         "plan_majors_2026": AdmissionUnitMajor.objects.filter(unit__batch__year=2026).count(),
         "plan_quality_ok": AdmissionUnitMajor.objects.filter(unit__batch__year=2026, quality_status=AdmissionUnitMajor.QualityStatus.OK).count(),
-        "plan_quality_issues": AdmissionUnitMajor.objects.filter(unit__batch__year=2026).exclude(quality_status=AdmissionUnitMajor.QualityStatus.OK).count(),
+        "plan_quality_ocr": AdmissionUnitMajor.objects.filter(unit__batch__year=2026, quality_status=AdmissionUnitMajor.QualityStatus.OCR_SUSPECT).count(),
+        "plan_quality_unlinked": AdmissionUnitMajor.objects.filter(unit__batch__year=2026, quality_status=AdmissionUnitMajor.QualityStatus.UNLINKED).count(),
+        "plan_quality_manual": AdmissionUnitMajor.objects.filter(unit__batch__year=2026, quality_status=AdmissionUnitMajor.QualityStatus.MANUAL_REVIEW).count(),
         "volunteer_plans": VolunteerPlan.objects.filter(family__memberships__user=request.user).distinct().count(),
         "charter_found": CharterCoverage.objects.count(),
         "charter_fetched": CharterCoverage.objects.filter(status=CharterCoverage.Status.FETCHED).count(),
@@ -70,18 +72,22 @@ def plan_major_list(request):
     if special_type:
         rows = rows.filter(special_type=special_type)
     page = Paginator(rows, 50).get_page(request.GET.get("page"))
-    quality_groups = (
+    quality_groups = _choice_labeled_groups(
         AdmissionUnitMajor.objects.filter(unit__batch__year=year)
         .values("quality_status")
         .annotate(total=Count("id"))
-        .order_by("quality_status")
+        .order_by("quality_status"),
+        AdmissionUnitMajor.QualityStatus.choices,
+        "quality_status",
     )
-    special_groups = (
+    special_groups = _choice_labeled_groups(
         AdmissionUnitMajor.objects.filter(unit__batch__year=year)
         .exclude(special_type="")
         .values("special_type")
         .annotate(total=Count("id"))
-        .order_by("special_type")
+        .order_by("special_type"),
+        AdmissionUnitMajor.SpecialType.choices,
+        "special_type",
     )
     return render(
         request,
@@ -98,6 +104,11 @@ def plan_major_list(request):
             "special_groups": special_groups,
         },
     )
+
+
+def _choice_labeled_groups(rows, choices, field):
+    labels = dict(choices)
+    return [{field: row[field], "label": labels.get(row[field], row[field] or "-"), "total": row["total"]} for row in rows]
 
 
 @login_required

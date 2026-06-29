@@ -16,7 +16,9 @@
   <div><strong>{{ stats.admission_units }}</strong><span>专业组</span></div>
   <a class="stat-card" href="{% url 'plan_major_list' %}"><strong>{{ stats.plan_majors_2026 }}</strong><span>2026计划专业</span></a>
   <a class="stat-card" href="{% url 'plan_major_list' %}?quality_status=ok"><strong>{{ stats.plan_quality_ok }}</strong><span>计划正常</span></a>
-  <a class="stat-card" href="{% url 'plan_major_list' %}?quality_status=ocr_suspect"><strong>{{ stats.plan_quality_issues }}</strong><span>计划待处理</span></a>
+  <a class="stat-card" href="{% url 'plan_major_list' %}?quality_status=ocr_suspect"><strong>{{ stats.plan_quality_ocr }}</strong><span>OCR疑似</span></a>
+  <a class="stat-card" href="{% url 'plan_major_list' %}?quality_status=unlinked"><strong>{{ stats.plan_quality_unlinked }}</strong><span>未关联目录</span></a>
+  <a class="stat-card" href="{% url 'plan_major_list' %}?quality_status=manual_review"><strong>{{ stats.plan_quality_manual }}</strong><span>人工复核</span></a>
   <div><strong>{{ stats.volunteer_plans }}</strong><span>我的方案</span></div>
   <a class="stat-card" href="{% url 'charter_list' %}"><strong>{{ stats.charter_found }}</strong><span>章程院校</span></a>
   <a class="stat-card" href="{% url 'charter_list' %}?status=fetched"><strong>{{ stats.charter_fetched }}</strong><span>已采章程</span></a>
