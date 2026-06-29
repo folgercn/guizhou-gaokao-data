@@ -1,5 +1,6 @@
 from django.test import TestCase
 from asgiref.sync import async_to_sync
+from scrapy.settings import Settings
 
 from admissions.models import CharterCoverage, Source, SourceDocument
 from admissions.scrapers.items import CharterItem
@@ -63,6 +64,16 @@ class ChsiPipelineTests(TestCase):
         self.assertEqual(CharterCoverage.objects.filter(status=CharterCoverage.Status.FETCHED).count(), 1)
         self.assertEqual(SourceDocument.objects.count(), 1)
 
+    def test_open_spider_preserves_runner_stats_dict(self):
+        stats = {}
+        pipeline = ChsiCharterPipeline()
+        spider = _fake_spider(Settings({"DJANGO_SOURCE": None, "CHARTER_STATS": stats, "CHARTER_TOTAL": 1}))
+
+        pipeline.open_spider(spider)
+        pipeline.stats["seen"] = 3
+
+        self.assertEqual(stats["seen"], 3)
+
 
 class CharterStorageTests(TestCase):
     def test_save_charter_item_records_coverage_and_document(self):
@@ -90,3 +101,17 @@ def _charter_item():
         html="<html><title>章程原文</title><body>招生章程正文</body></html>".encode(),
         status_code=200,
     )
+
+
+def _fake_spider(settings):
+    class Crawler:
+        pass
+
+    class Spider:
+        pass
+
+    crawler = Crawler()
+    crawler.settings = settings
+    spider = Spider()
+    spider.crawler = crawler
+    return spider
