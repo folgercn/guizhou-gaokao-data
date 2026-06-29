@@ -183,6 +183,8 @@ def normalized_evidence_conflicts(college):
 
 def normalize_evidence_value(field_name, value):
     value = re.sub(r"\s+", "", value or "")
+    if field_name == CollegeVerificationEvidence.FieldName.NAME:
+        return value.replace("（", "(").replace("）", ")")
     if field_name == CollegeVerificationEvidence.FieldName.EDUCATION_LEVEL:
         if value in {"未知", "暂无", "无"}:
             return ""

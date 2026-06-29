@@ -15,6 +15,7 @@ from admissions.services.admission_integrity import rejected_college_admission_u
 from admissions.services.admission_result_parser import parse_result_lines, save_admission_result_rows
 from admissions.services.batch_normalizer import normalize_admission_batches, normalize_batch_name
 from admissions.services.college_audit import audit_college_verification, college_verification_issue_summary, college_verification_issues, normalized_evidence_conflicts, suspicious_college_name_reasons
+from admissions.services.college_duplicates import audit_duplicate_colleges_by_normalized_name, merge_duplicate_colleges_by_normalized_name, normalize_college_name_key
 from admissions.services.college_integrity import audit_invalid_colleges, mark_invalid_colleges
 from admissions.services.chsi_college import collect_chsi_college_evidence, parse_chsi_college_list, save_chsi_college_evidence
 from admissions.services.chsi_college_appraisal import parse_college_appraisal_rows, sync_chsi_college_appraisals
@@ -448,6 +449,7 @@ class CollegeVerificationTests(TestCase):
 
     def test_college_audit_ignores_format_differences_and_flags_real_conflicts(self):
         same = College.objects.create(name="格式大学")
+        same_name = College.objects.create(name="名称格式大学")
         authority_same = College.objects.create(name="主管部门格式大学")
         unknown_level = College.objects.create(name="未知层次大学")
         real = College.objects.create(name="冲突大学")
@@ -455,6 +457,13 @@ class CollegeVerificationTests(TestCase):
             CollegeVerificationEvidence.objects.create(
                 college=same,
                 field_name=CollegeVerificationEvidence.FieldName.EDUCATION_LEVEL,
+                field_value=value,
+                source_kind=CollegeVerificationEvidence.SourceKind.CHSI_COLLEGE,
+            )
+        for value in ["中国地质大学(北京)", "中国地质大学（北京）"]:
+            CollegeVerificationEvidence.objects.create(
+                college=same_name,
+                field_name=CollegeVerificationEvidence.FieldName.NAME,
                 field_value=value,
                 source_kind=CollegeVerificationEvidence.SourceKind.CHSI_COLLEGE,
             )
@@ -485,11 +494,12 @@ class CollegeVerificationTests(TestCase):
         same.refresh_from_db()
         real.refresh_from_db()
         self.assertEqual(normalized_evidence_conflicts(same), [])
+        self.assertEqual(normalized_evidence_conflicts(same_name), [])
         self.assertEqual(normalized_evidence_conflicts(authority_same), [])
         self.assertEqual(normalized_evidence_conflicts(unknown_level), [])
         self.assertEqual(same.verification_status, "pending")
         self.assertEqual(real.verification_status, "needs_review")
-        self.assertEqual(result["processed"], 4)
+        self.assertEqual(result["processed"], 5)
         self.assertEqual(result["needs_review"], 1)
 
     def test_college_audit_keeps_invalid_colleges_rejected(self):
@@ -567,6 +577,30 @@ class CollegeVerificationTests(TestCase):
         self.assertEqual(suspicious_college_name_reasons("重庆三峡医药高等专科学校40C"), ["末尾数字英文疑似OCR"])
         self.assertEqual(suspicious_college_name_reasons("德阳城市轨道交通职业学院E"), ["末尾英文疑似OCR"])
         self.assertEqual(suspicious_college_name_reasons("空军招飞局"), ["机构名非院校"])
+
+    def test_duplicate_college_audit_merges_parenthesis_variants_without_units(self):
+        canonical = College.objects.create(name="中国地质大学(北京)", verification_status="verified")
+        duplicate = College.objects.create(name="中国地质大学（北京）", verification_status="pending")
+        evidence = CollegeVerificationEvidence.objects.create(
+            college=duplicate,
+            field_name=CollegeVerificationEvidence.FieldName.NAME,
+            field_value="中国地质大学（北京）",
+            source_kind=CollegeVerificationEvidence.SourceKind.MOE_LIST,
+        )
+
+        rows = audit_duplicate_colleges_by_normalized_name()
+
+        self.assertEqual(normalize_college_name_key(duplicate.name), normalize_college_name_key(canonical.name))
+        self.assertEqual(rows[0]["canonical"], canonical)
+        self.assertEqual(rows[0]["duplicates"], [duplicate])
+        self.assertTrue(rows[0]["actionable"])
+
+        result = merge_duplicate_colleges_by_normalized_name(dry_run=False)
+
+        evidence.refresh_from_db()
+        self.assertEqual(result["merged"], 1)
+        self.assertEqual(evidence.college, canonical)
+        self.assertFalse(College.objects.filter(id=duplicate.id).exists())
 
     def test_invalid_college_audit_marks_obvious_ocr_fragments_only(self):
         invalid = College.objects.create(name="0元/年）；办学地点：滨海校区]")
