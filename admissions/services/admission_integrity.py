@@ -1,7 +1,7 @@
 from admissions.models import AdmissionUnit, VerificationStatus
 
 
-def rejected_college_admission_units(limit=50):
+def rejected_college_admission_units(limit=50, year=None, track=""):
     rows = []
     queryset = (
         AdmissionUnit.objects.filter(college__verification_status=VerificationStatus.REJECTED)
@@ -9,6 +9,10 @@ def rejected_college_admission_units(limit=50):
         .prefetch_related("unit_majors")
         .order_by("college__name", "batch__track", "group_code")
     )
+    if year:
+        queryset = queryset.filter(batch__year=year)
+    if track:
+        queryset = queryset.filter(batch__track=track)
     total = queryset.count()
     units = queryset
     if limit:

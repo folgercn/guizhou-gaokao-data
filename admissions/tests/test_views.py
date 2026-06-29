@@ -77,16 +77,20 @@ class DashboardViewTests(TestCase):
         document = SourceDocument.objects.create(source=source, title="2026计划", url="https://example.test/plan.pdf")
         college = College.objects.create(name="", verification_status="rejected")
         batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="history", batch_name="本科批")
+        physics_batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="本科批")
         unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001", source_document=document)
+        physics_unit = AdmissionUnit.objects.create(batch=physics_batch, college=college, group_code="0002", source_document=document)
         AdmissionUnitMajor.objects.create(unit=unit, major_code="101", major_name="法学")
+        AdmissionUnitMajor.objects.create(unit=physics_unit, major_code="501", major_name="物理专业")
 
-        response = self.client.get(reverse("rejected_admission_unit_list"))
+        response = self.client.get(reverse("rejected_admission_unit_list"), {"year": "2026", "track": "history"})
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "污染招生单元")
         self.assertContains(response, "0001")
         self.assertContains(response, "法学")
         self.assertContains(response, "原文")
+        self.assertNotContains(response, "物理专业")
 
     def test_document_and_charter_pages_render_for_logged_in_user(self):
         user = get_user_model().objects.create_user(username="father", password="secret")

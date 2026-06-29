@@ -8,6 +8,21 @@
   <p>关联到已废弃院校的招生单元，需要回看原始文档修复归属。</p>
 </section>
 
+<form class="filters" method="get">
+  <select name="year">
+    <option value="">全部年份</option>
+    <option value="2026"{% if year == 2026 %} selected{% endif %}>2026</option>
+    <option value="2025"{% if year == 2025 %} selected{% endif %}>2025</option>
+  </select>
+  <select name="track">
+    <option value="">全部首选科目</option>
+    {% for value, label in tracks %}
+      <option value="{{ value }}"{% if track == value %} selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit">筛选</button>
+</form>
+
 <section>
   <h2>总数 {{ total }}</h2>
   <table>

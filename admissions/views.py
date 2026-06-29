@@ -122,12 +122,14 @@ def plan_major_list(request):
 
 @login_required
 def rejected_admission_unit_list(request):
-    result = rejected_college_admission_units(limit=0)
+    year = int(request.GET.get("year") or 0) or None
+    track = request.GET.get("track", "").strip()
+    result = rejected_college_admission_units(limit=0, year=year, track=track)
     page = Paginator(result["rows"], 50).get_page(request.GET.get("page"))
     return render(
         request,
         "admissions/rejected_admission_unit_list.html",
-        {"page": page, "total": result["total"]},
+        {"page": page, "total": result["total"], "year": year or "", "track": track, "tracks": ExamTrack.choices},
     )
 
 
