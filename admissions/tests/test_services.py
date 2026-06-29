@@ -549,6 +549,17 @@ class CollegeVerificationTests(TestCase):
         self.assertEqual(summary["by_reason"], {"字段冲突": 1, "证据源不足": 1})
         self.assertEqual(summary["by_source_count"], {1: 2})
 
+    def test_college_verification_issues_can_prioritize_2026_plan_usage(self):
+        used = College.objects.create(name="乙待核验大学")
+        unused = College.objects.create(name="甲待核验大学")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="history", batch_name="本科批")
+        AdmissionUnit.objects.create(batch=batch, college=used, group_code="0001")
+
+        issues = college_verification_issues(priority=True)
+
+        self.assertEqual([item["college"] for item in issues], [used, unused])
+        self.assertEqual(issues[0]["plan_usage_2026"], 1)
+
     def test_invalid_college_audit_marks_obvious_ocr_fragments_only(self):
         invalid = College.objects.create(name="0元/年）；办学地点：滨海校区]")
         valid = College.objects.create(name="正常大学")

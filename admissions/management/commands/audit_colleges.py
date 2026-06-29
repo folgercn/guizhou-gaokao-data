@@ -11,6 +11,7 @@ class Command(BaseCommand):
         parser.add_argument("--limit", type=int, help="仅处理前 N 所，用于小范围测试")
         parser.add_argument("--show-issues", action="store_true", help="显示需复核/待核验院校明细")
         parser.add_argument("--issue-limit", type=int, default=50, help="问题明细最多显示 N 条")
+        parser.add_argument("--priority", action="store_true", help="问题明细优先显示 2026 招生计划正在使用的院校")
 
     def handle(self, *args, **options):
         result = audit_college_verification(limit=options.get("limit"))
@@ -29,7 +30,7 @@ class Command(BaseCommand):
             self.stdout.write(f"- 按证据源数量：{_format_counts(summary['by_source_count'])}")
             status_labels = dict(VerificationStatus.choices)
             self.stdout.write("问题院校:")
-            for item in college_verification_issues(limit=options["issue_limit"]):
+            for item in college_verification_issues(limit=options["issue_limit"], priority=options["priority"]):
                 college = item["college"]
                 candidates = " / ".join(f"{row.name}#{row.id}" for row in item["name_candidates"]) or "-"
                 self.stdout.write(

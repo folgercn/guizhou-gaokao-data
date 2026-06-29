@@ -44,7 +44,7 @@ def audit_college_verification(limit=None):
     return {"processed": processed, "verified": verified, "needs_review": needs_review, "pending": pending, "rejected": rejected}
 
 
-def college_verification_issues(limit=50):
+def college_verification_issues(limit=50, priority=False):
     issues = []
     for college in College.objects.prefetch_related("verification_evidence").order_by("verification_status", "name"):
         if college.verification_status == VerificationStatus.REJECTED:
@@ -53,6 +53,7 @@ def college_verification_issues(limit=50):
         if invalid_college_reason(college):
             continue
         source_kinds = sorted(set(college.verification_evidence.values_list("source_kind", flat=True)))
+        plan_usage = _plan_usage_counts(college)
         if conflicts:
             issues.append(
                 {
@@ -61,7 +62,8 @@ def college_verification_issues(limit=50):
                     "reason": "字段冲突",
                     "details": _conflict_details(conflicts),
                     "source_count": len(source_kinds),
-                    "plan_usage": _plan_usage(college),
+                    "plan_usage": _format_plan_usage(plan_usage),
+                    "plan_usage_2026": plan_usage.get(2026, 0),
                     "name_candidates": college_name_candidates(college),
                 }
             )
@@ -73,12 +75,15 @@ def college_verification_issues(limit=50):
                     "reason": "证据源不足",
                     "details": " / ".join(source_kinds) or "暂无核验证据",
                     "source_count": len(source_kinds),
-                    "plan_usage": _plan_usage(college),
+                    "plan_usage": _format_plan_usage(plan_usage),
+                    "plan_usage_2026": plan_usage.get(2026, 0),
                     "name_candidates": college_name_candidates(college),
                 }
             )
-        if limit and len(issues) >= limit:
-            break
+    if priority:
+        issues.sort(key=_college_issue_priority_key)
+    if limit:
+        return issues[:limit]
     return issues
 
 
@@ -122,9 +127,22 @@ def _conflict_details(conflicts):
     return "; ".join(f"{item['field']}: {' / '.join(item['values'])}" for item in conflicts)
 
 
-def _plan_usage(college):
+def _plan_usage_counts(college):
     rows = college.admission_units.values("batch__year").annotate(total=Count("id")).order_by("batch__year")
-    return ", ".join(f"{row['batch__year']}: {row['total']}" for row in rows)
+    return {row["batch__year"]: row["total"] for row in rows}
+
+
+def _format_plan_usage(plan_usage):
+    return ", ".join(f"{year}: {total}" for year, total in sorted(plan_usage.items()))
+
+
+def _college_issue_priority_key(item):
+    return (
+        -item["plan_usage_2026"],
+        -len(item["name_candidates"]),
+        item["source_count"],
+        item["college"].name,
+    )
 
 
 def normalized_evidence_conflicts(college):
