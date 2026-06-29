@@ -8,6 +8,7 @@ from admissions.services import collect_source, seed_sources
 from admissions.services.chsi_college import collect_chsi_college_evidence, parse_chsi_college_list, save_chsi_college_evidence
 from admissions.services.college_verification import build_charter_evidence
 from admissions.services.document_utils import document_preview
+from admissions.services.moe_college import parse_moe_college_rows, save_moe_college_evidence
 
 
 class SourceSeedTests(TestCase):
@@ -129,6 +130,27 @@ class CollegeVerificationTests(TestCase):
         self.assertEqual(result["seen"], 1)
         self.assertEqual(calls[0][1], 1)
 
+    def test_parse_moe_college_rows_and_save_ownership_evidence(self):
+        source = Source.objects.create(title="教育部全国高等学校名单", source_type=Source.SourceType.COLLEGE_PROFILE, url="https://example.test")
+        document = SourceDocument.objects.create(source=source, title="教育部名单", url="https://example.test/moe")
+        College.objects.create(name="宁波诺丁汉大学", code="")
+
+        item = parse_moe_college_rows(MOE_COLLEGE_HTML)[0]
+        result = save_moe_college_evidence(item, document)
+
+        college = College.objects.get(name="宁波诺丁汉大学")
+        self.assertEqual(college.code, "")
+        self.assertEqual(college.city, "宁波市")
+        self.assertEqual(college.ownership, College.Ownership.SINO_FOREIGN)
+        self.assertEqual(result["created"], 6)
+        self.assertTrue(
+            CollegeVerificationEvidence.objects.filter(
+                college=college,
+                field_name=CollegeVerificationEvidence.FieldName.OWNERSHIP,
+                field_value="中外合作办学",
+            ).exists()
+        )
+
 
 CHSI_COLLEGE_HTML = """
 <div class="sch-list-container">
@@ -144,4 +166,11 @@ CHSI_COLLEGE_HTML = """
     </div>
   </div>
 </div>
+"""
+
+
+MOE_COLLEGE_HTML = """
+<tr class='bgcolor'>
+  <td>988</td><td>宁波诺丁汉大学</td><td>4133016301</td><td>浙江省教育厅</td><td>宁波市</td><td>本科</td><td>中外合作办学及内地与港澳合作办学</td>
+</tr>
 """

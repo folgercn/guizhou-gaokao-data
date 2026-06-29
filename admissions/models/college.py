@@ -89,6 +89,7 @@ class CollegeVerificationEvidence(TimeStampedModel):
     class FieldName(models.TextChoices):
         NAME = "name", "院校名称"
         CODE = "code", "院校代码"
+        SCHOOL_IDENTIFIER = "school_identifier", "学校标识码"
         PROVINCE = "province", "省份"
         CITY = "city", "城市"
         OWNERSHIP = "ownership", "办学性质"

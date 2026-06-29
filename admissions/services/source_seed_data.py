@@ -33,6 +33,15 @@ OFFICIAL_SOURCE_SEEDS = [
     ),
     SourceSeed("阳光高考院校库", Source.SourceType.COLLEGE_PROFILE, "教育部学生服务与素质发展中心", "https://gaokao.chsi.com.cn/sch/", "chsi_college_index", 168),
     SourceSeed(
+        "教育部全国高等学校名单",
+        Source.SourceType.COLLEGE_PROFILE,
+        "教育部",
+        "https://hudong.moe.gov.cn/qggxmd/",
+        "moe_college_list",
+        720,
+        notes="普通高等学校名单，核验院校代码、主管部门、所在地、层次、办学性质。",
+    ),
+    SourceSeed(
         "贵州省2026年高考普通类分数段统计表(首选物理类)",
         Source.SourceType.SCORE_SEGMENT,
         "贵州省招生考试院",
