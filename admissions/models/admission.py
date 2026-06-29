@@ -60,6 +60,12 @@ class AdmissionUnitMajor(TimeStampedModel):
         ART = "art", "艺术类"
         MANUAL_REVIEW = "manual_review", "待人工复核"
 
+    class QualityStatus(models.TextChoices):
+        OK = "ok", "正常"
+        OCR_SUSPECT = "ocr_suspect", "疑似 OCR 噪声"
+        UNLINKED = "unlinked", "未关联目录"
+        MANUAL_REVIEW = "manual_review", "需人工复核"
+
     class RiskLevel(models.TextChoices):
         LOW = "low", "低"
         MEDIUM = "medium", "中"
@@ -72,6 +78,7 @@ class AdmissionUnitMajor(TimeStampedModel):
     major_code = models.CharField("招生专业代码", max_length=60)
     major_name = models.CharField("招生专业名称", max_length=160)
     special_type = models.CharField("特殊类型", max_length=40, choices=SpecialType.choices, blank=True)
+    quality_status = models.CharField("质量状态", max_length=40, choices=QualityStatus.choices, default=QualityStatus.OK)
     plan_count = models.PositiveIntegerField("计划数", null=True, blank=True)
     tuition = models.PositiveIntegerField("学费/年", null=True, blank=True)
     study_years = models.CharField("学制", max_length=40, blank=True)

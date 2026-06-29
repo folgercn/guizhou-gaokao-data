@@ -21,6 +21,8 @@ def audit_unlinked_plan_majors(year=2026, limit=30):
             reason,
             {
                 "major_name": row.major_name,
+                "quality_status": row.quality_status,
+                "special_type": row.special_type,
                 "college": row.unit.college.name,
                 "batch": row.unit.batch.batch_name,
                 "track": row.unit.batch.track,
