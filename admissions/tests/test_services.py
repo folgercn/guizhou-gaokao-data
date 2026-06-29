@@ -31,6 +31,7 @@ from admissions.services.moe_college import parse_moe_college_rows, save_moe_col
 from admissions.services.major_linker import _normalize_major_name, link_admission_majors_to_catalog
 from admissions.services.ocr_noise_audit import ocr_noise_reasons
 from admissions.services.plan_major_cleaner import clean_plan_major_name, clean_plan_major_names
+from admissions.services.plan_major_review import plan_major_review_info
 from admissions.services.plan_quality_audit import audit_plan_major_quality
 from admissions.services.plan_quality_marker import classify_quality_status, mark_plan_major_quality
 from admissions.services.score_segment_parser import extract_score_segment_rows, parse_score_segment_document
@@ -220,6 +221,32 @@ class PlanQualityMarkerTests(TestCase):
         row.refresh_from_db()
         self.assertEqual(result["changed"], 1)
         self.assertEqual(row.quality_status, AdmissionUnitMajor.QualityStatus.OCR_SUSPECT)
+
+
+class PlanMajorReviewTests(TestCase):
+    def test_plan_major_review_info_returns_ocr_reason_and_source_context(self):
+        source = Source.objects.create(title="招生计划", source_type=Source.SourceType.ADMISSION_PLAN, url="https://example.test/plan")
+        text_path = settings.DATA_DIR / "extracted" / "tests" / "review_context.txt"
+        text_path.parent.mkdir(parents=True, exist_ok=True)
+        text_path.write_text("0001测试大学101英语学限限不限2不限45000\n", encoding="utf-8")
+        document = SourceDocument.objects.create(
+            source=source,
+            title="2026计划",
+            url="https://example.test/plan.pdf",
+            metadata={"admission_plan_text": {"text_path": "extracted/tests/review_context.txt"}},
+        )
+        college = College.objects.create(name="测试大学")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="history", batch_name="本科批")
+        unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001", source_document=document)
+        row = AdmissionUnitMajor.objects.create(unit=unit, major_code="101", major_name="英语学限限")
+
+        info = plan_major_review_info(row)
+
+        self.assertEqual(info["catalog_status"], "未关联目录")
+        self.assertEqual(info["source_document"], document)
+        self.assertIn("字段串入", [item["label"] for item in info["ocr_reasons"]])
+        self.assertIn("L1:", info["source_context"])
+        self.assertIn("英语学限限", info["source_context"])
 
 
 class PlanQualityAuditTests(TestCase):

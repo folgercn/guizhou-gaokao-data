@@ -40,7 +40,11 @@ class DashboardViewTests(TestCase):
         source = Source.objects.create(title="招生计划", source_type=Source.SourceType.ADMISSION_PLAN, url="https://example.test/plan")
         text_path = settings.DATA_DIR / "extracted" / "tests" / "view_plan_context.txt"
         text_path.parent.mkdir(parents=True, exist_ok=True)
-        text_path.write_text("0001候选大学101法学不限1不限45000\n", encoding="utf-8")
+        text_path.write_text(
+            "0001候选大学101法学不限1不限45000\n"
+            "0001测试大学102少数民族预科不限1不限45000\n",
+            encoding="utf-8",
+        )
         document = SourceDocument.objects.create(
             source=source,
             title="2026计划",
@@ -54,7 +58,7 @@ class DashboardViewTests(TestCase):
         physics_unit = AdmissionUnit.objects.create(batch=physics_batch, college=college, group_code="0002")
         AdmissionUnitMajor.objects.create(
             unit=unit,
-            major_code="101",
+            major_code="102",
             major_name="少数民族预科",
             special_type=AdmissionUnitMajor.SpecialType.PREPARATORY,
             quality_status=AdmissionUnitMajor.QualityStatus.MANUAL_REVIEW,
@@ -78,6 +82,11 @@ class DashboardViewTests(TestCase):
         self.assertContains(response, "需人工复核")
         self.assertContains(response, "预科")
         self.assertContains(response, "问题原因")
+        self.assertContains(response, "复核线索")
+        self.assertContains(response, "原文片段")
+        self.assertContains(response, "未关联目录")
+        self.assertContains(response, "L2:")
+        self.assertContains(response, "测试大学102少数民族预科")
         self.assertContains(response, "原文")
 
         reason_response = self.client.get(reverse("plan_major_list"), {"issue_reason": "preparatory", "track": "history"})

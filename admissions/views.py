@@ -8,6 +8,7 @@ from .services.admission_integrity import rejected_college_admission_units
 from .services.college_audit import college_conflict_ids, college_name_candidates, normalized_evidence_conflicts
 from .services.college_evidence_summary import college_evidence_field_coverage, grouped_college_evidence
 from .services.document_utils import document_preview, document_storage_path
+from .services.plan_major_review import attach_plan_major_review_info
 from .services.unlinked_major_audit import classify_unlinked_major
 from .models import (
     AdmissionUnit,
@@ -92,6 +93,7 @@ def plan_major_list(request):
         rows = [row for row in rows if _plan_major_issue_reason(row) == issue_reason]
     page = Paginator(rows, 50).get_page(request.GET.get("page"))
     _attach_plan_major_issue_labels(page.object_list)
+    attach_plan_major_review_info(page.object_list)
     quality_groups = _choice_labeled_groups(
         base_rows
         .values("quality_status")

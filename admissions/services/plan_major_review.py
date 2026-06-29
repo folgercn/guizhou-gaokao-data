@@ -1,0 +1,112 @@
+import re
+from pathlib import Path
+
+from django.conf import settings
+
+from admissions.services.ocr_noise_audit import ocr_noise_reasons
+
+
+OCR_REASON_LABELS = {
+    "empty": "空名称",
+    "field_leak": "字段串入",
+    "latin_fragment": "短英文碎片",
+    "latin_run": "连续英文噪声",
+    "long_digit_run": "长数字串",
+    "mojibake": "乱码",
+    "too_long": "过长",
+    "unbalanced_bracket": "括号不完整",
+}
+
+
+def attach_plan_major_review_info(rows):
+    for row in rows:
+        row.review_info = plan_major_review_info(row)
+
+
+def plan_major_review_info(row):
+    document = row.source_document or row.unit.source_document
+    reasons = ocr_noise_reasons(row.major_name)
+    return {
+        "catalog_status": _catalog_status(row),
+        "ocr_reasons": [{"value": reason, "label": OCR_REASON_LABELS.get(reason, reason)} for reason in reasons],
+        "source_document": document,
+        "source_context": _source_context(document, row),
+    }
+
+
+def _catalog_status(row):
+    if row.major_id:
+        return f"已关联专业：{row.major.name}"
+    if row.major_category_id:
+        return f"已关联专业类：{row.major_category.name}"
+    return "未关联目录"
+
+
+def _source_context(document, row, radius=1):
+    if not document:
+        return ""
+    lines = _document_extracted_lines(document)
+    if not lines:
+        return ""
+    match_index = _matching_line_index(lines, row)
+    if match_index is None:
+        return ""
+    return _context_lines(lines, match_index, radius)
+
+
+def _matching_line_index(lines, row):
+    major_term = _major_search_term(row.major_name)
+    code = str(row.major_code or "").strip()
+    group_code = str(row.unit.group_code or "").strip()
+    for index, line in enumerate(lines):
+        compact = _compact(line)
+        if code and code in compact and major_term and major_term in compact:
+            return index
+    for index, line in enumerate(lines):
+        compact = _compact(line)
+        if code and code in compact:
+            return index
+    for index, line in enumerate(lines):
+        compact = _compact(line)
+        if group_code and group_code in compact:
+            return index
+    return None
+
+
+def _context_lines(lines, index, radius):
+    start = max(index - radius, 0)
+    end = min(index + radius + 1, len(lines))
+    parts = []
+    for line_no in range(start, end):
+        compact = _compact(lines[line_no])
+        if compact:
+            parts.append(f"L{line_no + 1}: {compact}")
+    return "\n".join(parts)[:900]
+
+
+def _document_extracted_lines(document):
+    text_path = document.metadata.get("admission_plan_text", {}).get("text_path", "")
+    path = _safe_data_path(text_path)
+    if not path or not path.exists():
+        return []
+    return path.read_text(encoding="utf-8", errors="replace").splitlines()
+
+
+def _safe_data_path(storage_path):
+    if not storage_path:
+        return None
+    base = Path(settings.DATA_DIR).resolve()
+    path = (base / storage_path).resolve()
+    if base not in path.parents and path != base:
+        return None
+    return path
+
+
+def _major_search_term(name):
+    text = re.split(r"[（(\\[]", name or "", maxsplit=1)[0]
+    text = re.sub(r"[^0-9A-Za-z\u4e00-\u9fff]", "", text)
+    return text[:10]
+
+
+def _compact(text):
+    return re.sub(r"\s+", "", text or "")
