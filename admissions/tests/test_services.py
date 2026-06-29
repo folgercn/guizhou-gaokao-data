@@ -5,7 +5,7 @@ from unittest.mock import Mock, patch
 from django.conf import settings
 from django.test import TestCase
 
-from admissions.models import AdmissionResult, AdmissionUnitMajor, CharterCoverage, CharterFact, College, CollegeMajorMetric, CollegeRank, CollegeVerificationEvidence, CrawlRun, Major, ScoreSegment, Source, SourceDocument
+from admissions.models import AdmissionBatch, AdmissionResult, AdmissionUnit, AdmissionUnitMajor, CharterCoverage, CharterFact, College, CollegeMajorMetric, CollegeRank, CollegeVerificationEvidence, CrawlRun, Major, ScoreSegment, Source, SourceDocument
 from admissions.services import collect_source, seed_sources
 from admissions.services.admission_plan_text import extract_admission_plan_text
 from admissions.services.admission_plan_parser import ocr_tsv_column_lines, parse_admission_plan_document, parse_plan_lines, save_plan_rows
@@ -21,6 +21,7 @@ from admissions.services.charter_facts import parse_all_charter_facts, parse_cha
 from admissions.services.data_quality import build_data_quality_report, format_data_quality_report
 from admissions.services.document_utils import document_preview
 from admissions.services.moe_college import parse_moe_college_rows, save_moe_college_evidence
+from admissions.services.major_linker import _normalize_major_name, link_admission_majors_to_catalog
 from admissions.services.score_segment_parser import extract_score_segment_rows, parse_score_segment_document
 from admissions.services.undergraduate_major_catalog import parse_undergraduate_major_catalog_text, save_major_catalog_rows
 
@@ -531,6 +532,40 @@ class UndergraduateMajorCatalogTests(TestCase):
         self.assertEqual(first["created"], 1)
         self.assertEqual(second["updated"], 1)
         self.assertEqual(Major.objects.get(code="010101").name, "哲学")
+
+
+class MajorLinkerTests(TestCase):
+    def test_normalize_major_name_removes_direction_suffix(self):
+        self.assertEqual(_normalize_major_name("计算机科学与技术(国家专项计划)"), "计算机科学与技术")
+        self.assertEqual(_normalize_major_name("护理〈康复护理)"), "护理")
+
+    def test_link_admission_majors_to_catalog_links_exact_normalized_names(self):
+        major = Major.objects.create(code="080901", name="计算机科学与技术")
+        college = College.objects.create(name="测试大学")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="本科批")
+        unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001")
+        unit_major = AdmissionUnitMajor.objects.create(unit=unit, major_code="101", major_name="计算机科学与技术(国家专项计划)")
+        AdmissionUnitMajor.objects.create(unit=unit, major_code="102", major_name="计算机类")
+
+        result = link_admission_majors_to_catalog()
+
+        unit_major.refresh_from_db()
+        self.assertEqual(result["linked"], 1)
+        self.assertEqual(unit_major.major, major)
+        self.assertEqual(AdmissionUnitMajor.objects.filter(major__isnull=True).count(), 1)
+
+    def test_link_admission_majors_does_not_link_vocational_batches_to_undergraduate_catalog(self):
+        Major.objects.create(code="120801", name="电子商务")
+        college = College.objects.create(name="测试职业学院")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="高职(专科)批")
+        unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001")
+        unit_major = AdmissionUnitMajor.objects.create(unit=unit, major_code="101", major_name="电子商务")
+
+        result = link_admission_majors_to_catalog()
+
+        unit_major.refresh_from_db()
+        self.assertEqual(result["total"], 0)
+        self.assertIsNone(unit_major.major)
 
 
 class ScoreSegmentParserTests(TestCase):
