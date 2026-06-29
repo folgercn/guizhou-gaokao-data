@@ -16,6 +16,16 @@ RESULT_RE_3 = re.compile(
     r"(?P<major_code>\d{3})\s+(?P<major_name>.*?)\s+"
     r"(?P<count_a>\d+)\s+(?P<min_score>\d+)\s+(?P<min_rank>\d+)\s*$"
 )
+RESULT_RE_2 = re.compile(
+    r"^\s*\d+\s+(?P<college_code>\d{4})\s+(?P<college_name>.+?)\s+"
+    r"(?P<major_code>\d{3})\s+(?P<major_name>.*?)\s+"
+    r"(?P<count_a>\d+)\s+(?P<count_b>\d+)\s*$"
+)
+RESULT_RE_1 = re.compile(
+    r"^\s*\d+\s+(?P<college_code>\d{4})\s+(?P<college_name>.+?)\s+"
+    r"(?P<major_code>\d{3})\s+(?P<major_name>.*?)\s+"
+    r"(?P<count_a>\d+)\s*$"
+)
 
 
 @dataclass
@@ -29,8 +39,8 @@ class ParsedAdmissionResult:
     major_name: str
     plan_count: int | None
     admitted_count: int | None
-    min_score: int
-    min_rank: int
+    min_score: int | None
+    min_rank: int | None
     lowest_volunteer: int | None = None
     exam_type: str = ""
 
@@ -43,6 +53,8 @@ def parse_admission_result_document(document_id, dry_run=False, force=False, pro
     rows = extract_admission_result_rows(document)
     if dry_run:
         return {"parsed": len(rows), "created": 0, "updated": 0, "rows": rows}
+    if force:
+        AdmissionResult.objects.filter(source_document=document).delete()
     result = save_admission_result_rows(rows, document, progress=progress)
     result["parsed"] = len(rows)
     _mark_parsed(document, len(rows), rows[0].track if rows else "")
@@ -143,6 +155,8 @@ def _row_from_match(data, context, major_name):
     count_a = int(data["count_a"])
     count_b = int(data["count_b"]) if data.get("count_b") else None
     result_kind = context["result_kind"]
+    is_zero投档_row = result_kind == "投档" and count_b is None and not data.get("min_score")
+    admitted_count = 0 if is_zero投档_row else count_a
     return ParsedAdmissionResult(
         batch_name=context["batch_name"],
         track=context["track"],
@@ -151,11 +165,11 @@ def _row_from_match(data, context, major_name):
         college_name=data["college_name"].strip(),
         major_code=data["major_code"],
         major_name=major_name,
-        plan_count=count_a if result_kind == "投档" and count_b is not None else None,
-        admitted_count=count_b if result_kind == "投档" and count_b is not None else count_a,
+        plan_count=count_a if result_kind == "投档" and (count_b is not None or is_zero投档_row) else None,
+        admitted_count=count_b if result_kind == "投档" and count_b is not None else admitted_count,
         lowest_volunteer=count_b if result_kind == "录取" else None,
-        min_score=int(data["min_score"]),
-        min_rank=int(data["min_rank"]),
+        min_score=int(data["min_score"]) if data.get("min_score") else None,
+        min_rank=int(data["min_rank"]) if data.get("min_rank") else None,
     )
 
 
@@ -217,7 +231,7 @@ def _is_noise_line(text):
 
 
 def _match_result_line(line):
-    return RESULT_RE_4.match(line) or RESULT_RE_3.match(line)
+    return RESULT_RE_4.match(line) or RESULT_RE_3.match(line) or RESULT_RE_2.match(line) or RESULT_RE_1.match(line)
 
 
 def _result_notes(row):

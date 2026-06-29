@@ -34,7 +34,7 @@ class Command(BaseCommand):
                 for row in result["rows"][: options["show"]]:
                     self.stdout.write(
                         f"{row.batch_name} {row.track} {row.college_code} {row.college_name} "
-                        f"{row.major_code} {row.major_name} 最低分 {row.min_score} 位次 {row.min_rank}"
+                        f"{row.major_code} {row.major_name} 最低分 {row.min_score or '-'} 位次 {row.min_rank or '-'}"
                     )
             total["parsed"] += result["parsed"]
             total["created"] += result["created"]

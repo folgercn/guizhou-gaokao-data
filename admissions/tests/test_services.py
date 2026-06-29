@@ -378,6 +378,27 @@ class AdmissionResultParserTests(TestCase):
         self.assertEqual(rows[1].major_name, "英语(优师专项)")
         self.assertEqual(rows[1].exam_type, "优师专项")
 
+    def test_parse_result_lines_supports_zero投档_without_score(self):
+        rows = parse_result_lines(
+            [
+                "4211   2034 上海建桥学院   102           日语     一般统考生        4    0",
+                "4212   2034 上海建桥学院   103           英语     一般统考生        6",
+                "                           法学试验班(含双学士学位项",
+                "4228 2037   上海交通大学   101                  一般统考生        2    2    664    46",
+                "                                  目)",
+            ],
+            {"batch_name": "本科批", "track": "history", "result_kind": "投档"},
+        )
+
+        self.assertEqual(len(rows), 3)
+        self.assertEqual(rows[0].major_name, "日语")
+        self.assertEqual(rows[0].min_score, None)
+        self.assertEqual(rows[0].min_rank, None)
+        self.assertEqual(rows[1].major_name, "英语")
+        self.assertEqual(rows[1].plan_count, 6)
+        self.assertEqual(rows[1].admitted_count, 0)
+        self.assertEqual(rows[2].major_name, "法学试验班(含双学士学位项目)")
+
 
 class CharterFactTests(TestCase):
     def test_snippets_for_keyword_limits_and_extracts_context(self):
