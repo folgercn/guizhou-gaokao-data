@@ -33,6 +33,7 @@
         <th>批次</th>
         <th>代码</th>
         <th>候选院校</th>
+        <th>弱候选</th>
         <th>专业数</th>
         <th>专业样例</th>
         <th>原文片段</th>
@@ -49,6 +50,13 @@
             <td>
               {% for candidate in item.repair_candidates %}
                 <div><a href="{% url 'college_detail' candidate.college.id %}">{{ candidate.college.name }}</a></div>
+              {% empty %}
+                -
+              {% endfor %}
+            </td>
+            <td>
+              {% for name in item.weak_candidate_names %}
+                <div>{{ name }}</div>
               {% empty %}
                 -
               {% endfor %}
@@ -72,7 +80,7 @@
           </tr>
         {% endwith %}
       {% empty %}
-        <tr><td colspan="8">暂无污染招生单元。</td></tr>
+        <tr><td colspan="9">暂无污染招生单元。</td></tr>
       {% endfor %}
     </tbody>
   </table>

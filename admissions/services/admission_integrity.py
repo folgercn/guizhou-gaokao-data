@@ -33,13 +33,15 @@ def rejected_college_admission_units(limit=50, year=None, track=""):
     for unit in units:
         majors = list(unit.unit_majors.order_by("major_code").values_list("major_code", "major_name")[:3])
         candidates = rejected_unit_repair_candidates(unit)
+        context = rejected_unit_source_context(unit, majors)
         rows.append(
             {
                 "unit": unit,
                 "major_count": unit.unit_majors.count(),
                 "major_examples": majors,
                 "repair_candidates": candidates,
-                "source_context": rejected_unit_source_context(unit, majors),
+                "source_context": context,
+                "weak_candidate_names": weak_candidate_names_from_context(context),
             }
         )
     return {"total": total, "displayed": len(rows), "with_candidates": with_candidates, "without_candidates": without_candidates, "rows": rows}
@@ -101,6 +103,20 @@ def _major_search_term(name):
     text = re.split(r"[（(\\[]", name or "", maxsplit=1)[0]
     text = re.sub(r"[^0-9A-Za-z\u4e00-\u9fff]", "", text)
     return text[:8]
+
+
+def weak_candidate_names_from_context(context):
+    names = []
+    for _code, name in re.findall(r"(\d{4})([\u4e00-\u9fffA-Za-z·]{4,40})[（(]", context or ""):
+        if _looks_like_college_name(name) and name not in names:
+            names.append(name)
+    return names[:5]
+
+
+def _looks_like_college_name(name):
+    if any(word in name for word in ["专业", "学费", "办学地点", "普通类", "本科", "专科"]):
+        return False
+    return name.endswith(("大学", "学院", "学校", "职业技术大学", "高等专科学校"))
 
 
 @lru_cache(maxsize=64)

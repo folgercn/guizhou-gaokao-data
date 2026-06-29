@@ -22,11 +22,12 @@ class Command(BaseCommand):
             unit = item["unit"]
             majors = "；".join(f"{code}{name}" for code, name in item["major_examples"]) or "-"
             candidates = " / ".join(candidate.college.name for candidate in item["repair_candidates"]) or "-"
+            weak_candidates = " / ".join(item["weak_candidate_names"]) or "-"
             source_title = unit.source_document.title if unit.source_document else "-"
             self.stdout.write(
                 f"- 单元#{unit.id} 院校#{unit.college_id} {unit.college.name or '<空>'} "
                 f"{unit.batch.get_track_display()} {unit.batch.batch_name} {unit.group_code}；"
-                f"专业 {item['major_count']}；候选 {candidates}；来源 {source_title}；样例 {majors}"
+                f"专业 {item['major_count']}；候选 {candidates}；弱候选 {weak_candidates}；来源 {source_title}；样例 {majors}"
             )
             if item["source_context"]:
                 self.stdout.write(f"  原文片段：{item['source_context'][:180]}")
