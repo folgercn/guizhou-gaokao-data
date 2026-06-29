@@ -83,3 +83,48 @@ class CollegeRank(TimeStampedModel):
 
     def __str__(self):
         return f"{self.college} {self.year} {self.ranking_name} {self.rank_text}"
+
+
+class CollegeVerificationEvidence(TimeStampedModel):
+    class FieldName(models.TextChoices):
+        NAME = "name", "院校名称"
+        CODE = "code", "院校代码"
+        PROVINCE = "province", "省份"
+        CITY = "city", "城市"
+        OWNERSHIP = "ownership", "办学性质"
+        EDUCATION_LEVEL = "education_level", "办学层次"
+        AUTHORITY = "authority", "主管部门"
+        IS_985 = "is_985", "985"
+        IS_211 = "is_211", "211"
+        IS_DOUBLE_FIRST_CLASS = "is_double_first_class", "双一流"
+        OFFICIAL_SITE = "official_site", "学校官网"
+        ADMISSION_SITE = "admission_site", "本科招生网"
+
+    class SourceKind(models.TextChoices):
+        MOE_LIST = "moe_list", "教育部高校名单"
+        CHSI_COLLEGE = "chsi_college", "阳光高考院校库"
+        CHSI_CHARTER = "chsi_charter", "阳光高考招生章程"
+        SCHOOL_OFFICIAL = "school_official", "学校官网"
+        MANUAL = "manual", "人工核验"
+        OTHER = "other", "其他"
+
+    college = models.ForeignKey(College, verbose_name="院校", on_delete=models.CASCADE, related_name="verification_evidence")
+    field_name = models.CharField("核验字段", max_length=40, choices=FieldName.choices)
+    field_value = models.CharField("核验值", max_length=240, blank=True)
+    source_kind = models.CharField("来源类型", max_length=40, choices=SourceKind.choices)
+    source_title = models.CharField("来源名称", max_length=200, blank=True)
+    source_url = models.URLField("来源链接", max_length=800, blank=True)
+    source_document = models.ForeignKey(SourceDocument, verbose_name="来源文档", on_delete=models.SET_NULL, null=True, blank=True)
+    published_date = models.DateField("发布日期", null=True, blank=True)
+    is_manual_confirmed = models.BooleanField("人工确认", default=False)
+    notes = models.TextField("备注", blank=True)
+
+    class Meta:
+        verbose_name = "院校核验证据"
+        verbose_name_plural = "院校核验证据"
+        ordering = ["college__name", "field_name", "source_kind"]
+        unique_together = [("college", "field_name", "field_value", "source_kind", "source_url")]
+        indexes = [models.Index(fields=["field_name", "field_value"]), models.Index(fields=["source_kind"])]
+
+    def __str__(self):
+        return f"{self.college} {self.get_field_name_display()}={self.field_value}"

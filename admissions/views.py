@@ -9,6 +9,7 @@ from .models import (
     AdmissionUnit,
     CharterCoverage,
     College,
+    CollegeVerificationEvidence,
     CrawlRun,
     Source,
     SourceDocument,
@@ -129,6 +130,31 @@ def college_list(request):
     provinces = College.objects.exclude(province="").values_list("province", flat=True).distinct().order_by("province")
     page = Paginator(colleges, 50).get_page(request.GET.get("page"))
     return render(request, "admissions/college_list.html", {"page": page, "query": query, "province": province, "provinces": provinces})
+
+
+@login_required
+def college_detail(request, college_id):
+    college = get_object_or_404(College.objects.select_related("source_document"), id=college_id)
+    evidence = college.verification_evidence.select_related("source_document").order_by("field_name", "source_kind")
+    conflicts = _college_evidence_conflicts(evidence)
+    charters = CharterCoverage.objects.filter(school_name=college.name).select_related("source_document").order_by("-year")
+    return render(
+        request,
+        "admissions/college_detail.html",
+        {"college": college, "evidence": evidence, "conflicts": conflicts, "charters": charters},
+    )
+
+
+def _college_evidence_conflicts(evidence):
+    values_by_field = {}
+    for item in evidence:
+        if item.field_value:
+            values_by_field.setdefault(item.field_name, set()).add(item.field_value)
+    return [
+        {"field": CollegeVerificationEvidence.FieldName(field).label, "values": sorted(values)}
+        for field, values in values_by_field.items()
+        if len(values) > 1
+    ]
 
 
 @login_required

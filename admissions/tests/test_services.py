@@ -3,8 +3,9 @@ from unittest.mock import Mock, patch
 from django.conf import settings
 from django.test import TestCase
 
-from admissions.models import CrawlRun, Source, SourceDocument
+from admissions.models import CharterCoverage, CollegeVerificationEvidence, CrawlRun, Source, SourceDocument
 from admissions.services import collect_source, seed_sources
+from admissions.services.college_verification import build_charter_evidence
 from admissions.services.document_utils import document_preview
 
 
@@ -60,3 +61,32 @@ class CollectorTests(TestCase):
 
         self.assertIn(tail, preview["raw"])
         self.assertFalse(preview["raw_truncated"])
+
+
+class CollegeVerificationTests(TestCase):
+    def test_build_charter_evidence_creates_basic_evidence(self):
+        source = Source.objects.create(title="阳光高考招生章程", source_type=Source.SourceType.CHARTER, url="https://example.test")
+        document = SourceDocument.objects.create(source=source, title="章程", url="https://example.test/doc")
+        CharterCoverage.objects.create(
+            source=source,
+            year=2026,
+            school_name="测试大学",
+            school_id="1",
+            province="贵州",
+            authority="贵州省教育厅",
+            tags=["本科", "双一流"],
+            charter_url="https://example.test/doc",
+            status=CharterCoverage.Status.FETCHED,
+            source_document=document,
+        )
+
+        result = build_charter_evidence()
+
+        self.assertEqual(result["created"], 4)
+        self.assertTrue(
+            CollegeVerificationEvidence.objects.filter(
+                college__name="测试大学",
+                field_name=CollegeVerificationEvidence.FieldName.AUTHORITY,
+                field_value="贵州省教育厅",
+            ).exists()
+        )

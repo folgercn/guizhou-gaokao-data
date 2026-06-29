@@ -1,7 +1,7 @@
 from .admission import AdmissionBatch, AdmissionUnit, AdmissionUnitMajor
 from .base import ExamTrack, VerificationStatus
 from .charter import CharterCoverage
-from .college import College, CollegeRank, CollegeTag
+from .college import College, CollegeRank, CollegeTag, CollegeVerificationEvidence
 from .crawl import CrawlRun
 from .document import SourceDocument
 from .major import CollegeMajor, Major
@@ -18,6 +18,7 @@ __all__ = [
     "CollegeMajor",
     "CollegeRank",
     "CollegeTag",
+    "CollegeVerificationEvidence",
     "CharterCoverage",
     "CrawlRun",
     "EnrollmentPlan",

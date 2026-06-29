@@ -25,7 +25,7 @@
     {% for college in page.object_list %}
       <tr>
         <td>
-          <strong>{{ college.name }}</strong>
+          <a href="{% url 'college_detail' college.id %}"><strong>{{ college.name }}</strong></a>
           <div class="muted">{{ college.code|default:"-" }}</div>
         </td>
         <td>{{ college.province }} {{ college.city }}</td>

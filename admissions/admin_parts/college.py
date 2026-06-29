@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from admissions.models import College, CollegeMajor, CollegeRank, CollegeTag, Major
+from admissions.models import College, CollegeMajor, CollegeRank, CollegeTag, CollegeVerificationEvidence, Major
 
 
 class CollegeTagInline(admin.TabularInline):
@@ -13,13 +13,38 @@ class CollegeRankInline(admin.TabularInline):
     extra = 0
 
 
+class CollegeVerificationEvidenceInline(admin.TabularInline):
+    model = CollegeVerificationEvidence
+    extra = 0
+    fields = ["field_name", "field_value", "source_kind", "source_title", "source_url", "is_manual_confirmed"]
+    readonly_fields = ["created_at", "updated_at"]
+
+
 @admin.register(College)
 class CollegeAdmin(admin.ModelAdmin):
-    list_display = ["name", "code", "province", "city", "ownership", "is_985", "is_211", "is_double_first_class", "verification_status"]
+    list_display = [
+        "name",
+        "code",
+        "province",
+        "city",
+        "ownership",
+        "is_985",
+        "is_211",
+        "is_double_first_class",
+        "verification_status",
+    ]
     list_filter = ["province", "ownership", "is_985", "is_211", "is_double_first_class", "verification_status"]
     search_fields = ["name", "code", "province", "city", "intro"]
     autocomplete_fields = ["source_document"]
-    inlines = [CollegeTagInline, CollegeRankInline]
+    inlines = [CollegeVerificationEvidenceInline, CollegeTagInline, CollegeRankInline]
+
+
+@admin.register(CollegeVerificationEvidence)
+class CollegeVerificationEvidenceAdmin(admin.ModelAdmin):
+    list_display = ["college", "field_name", "field_value", "source_kind", "source_title", "is_manual_confirmed"]
+    list_filter = ["field_name", "source_kind", "is_manual_confirmed"]
+    search_fields = ["college__name", "field_value", "source_title", "source_url", "notes"]
+    autocomplete_fields = ["college", "source_document"]
 
 
 @admin.register(Major)

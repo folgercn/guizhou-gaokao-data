@@ -6,6 +6,7 @@ urlpatterns = [
     path("", views.dashboard, name="dashboard"),
     path("sources/", views.source_list, name="source_list"),
     path("colleges/", views.college_list, name="college_list"),
+    path("colleges/<int:college_id>/", views.college_detail, name="college_detail"),
     path("documents/", views.document_list, name="document_list"),
     path("documents/<int:document_id>/", views.document_detail, name="document_detail"),
     path("documents/<int:document_id>/raw/", views.document_raw, name="document_raw"),

@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+
+{% block title %}{{ college.name }} - 院校核验{% endblock %}
+
+{% block content %}
+<section class="page-title">
+  <h1>{{ college.name }}</h1>
+  <p>{{ college.province }} {{ college.city }} · {{ college.get_ownership_display }} · {{ college.get_verification_status_display }}</p>
+</section>
+
+{% if conflicts %}
+<section>
+  <h2>冲突提示</h2>
+  {% for conflict in conflicts %}
+    <p class="notice">{{ conflict.field }} 存在多个核验值：{{ conflict.values|join:" / " }}</p>
+  {% endfor %}
+</section>
+{% endif %}
+
+<section class="detail-grid">
+  <div>
+    <h2>基础资料</h2>
+    <dl class="meta-list">
+      <dt>院校代码</dt><dd>{{ college.code|default:"-" }}</dd>
+      <dt>省份城市</dt><dd>{{ college.province|default:"-" }} {{ college.city }}</dd>
+      <dt>主管部门</dt><dd>{{ college.authority|default:"-" }}</dd>
+      <dt>办学性质</dt><dd>{{ college.get_ownership_display }}</dd>
+      <dt>办学层次</dt><dd>{{ college.education_level|default:"-" }}</dd>
+      <dt>层次标签</dt>
+      <dd>
+        {% if college.is_985 %}985 {% endif %}
+        {% if college.is_211 %}211 {% endif %}
+        {% if college.is_double_first_class %}双一流{% endif %}
+        {% if not college.is_985 and not college.is_211 and not college.is_double_first_class %}-{% endif %}
+      </dd>
+      <dt>学校官网</dt><dd>{% if college.official_site %}<a href="{{ college.official_site }}" target="_blank" rel="noreferrer">{{ college.official_site }}</a>{% else %}-{% endif %}</dd>
+      <dt>招生网</dt><dd>{% if college.admission_site %}<a href="{{ college.admission_site }}" target="_blank" rel="noreferrer">{{ college.admission_site }}</a>{% else %}-{% endif %}</dd>
+    </dl>
+  </div>
+  <div>
+    <h2>关联章程</h2>
+    <table>
+      <thead><tr><th>年份</th><th>状态</th><th>原文</th></tr></thead>
+      <tbody>
+        {% for row in charters %}
+          <tr>
+            <td>{{ row.year }}</td>
+            <td>{{ row.get_status_display }}</td>
+            <td>
+              {% if row.source_document %}
+                <a href="{% url 'document_detail' row.source_document.id %}">查看</a>
+              {% else %}
+                -
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="3">暂无关联章程。</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section>
+  <h2>核验证据</h2>
+  <table>
+    <thead><tr><th>字段</th><th>核验值</th><th>来源</th><th>链接/文档</th><th>确认</th></tr></thead>
+    <tbody>
+      {% for item in evidence %}
+        <tr>
+          <td>{{ item.get_field_name_display }}</td>
+          <td>{{ item.field_value|default:"-" }}</td>
+          <td>{{ item.get_source_kind_display }}<div class="muted">{{ item.source_title|default:"-" }}</div></td>
+          <td>
+            {% if item.source_document %}
+              <a href="{% url 'document_detail' item.source_document.id %}">来源文档</a>
+            {% elif item.source_url %}
+              <a href="{{ item.source_url }}" target="_blank" rel="noreferrer">来源链接</a>
+            {% else %}
+              -
+            {% endif %}
+          </td>
+          <td>{% if item.is_manual_confirmed %}人工确认{% else %}待确认{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5">暂无核验证据。</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

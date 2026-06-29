@@ -3,7 +3,7 @@ from django.conf import settings
 from django.test import TestCase
 from django.urls import reverse
 
-from admissions.models import CharterCoverage, Source, SourceDocument
+from admissions.models import CharterCoverage, College, CollegeVerificationEvidence, Source, SourceDocument
 
 
 class DashboardViewTests(TestCase):
@@ -80,3 +80,28 @@ class DashboardViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "text/html; charset=utf-8")
         self.assertEqual(response["X-Frame-Options"], "SAMEORIGIN")
+
+    def test_college_detail_shows_verification_evidence_and_conflicts(self):
+        user = get_user_model().objects.create_user(username="verifier", password="secret")
+        self.client.force_login(user)
+        college = College.objects.create(name="测试大学", province="贵州", authority="贵州省教育厅")
+        CollegeVerificationEvidence.objects.create(
+            college=college,
+            field_name=CollegeVerificationEvidence.FieldName.AUTHORITY,
+            field_value="贵州省教育厅",
+            source_kind=CollegeVerificationEvidence.SourceKind.CHSI_CHARTER,
+            source_title="招生章程",
+        )
+        CollegeVerificationEvidence.objects.create(
+            college=college,
+            field_name=CollegeVerificationEvidence.FieldName.AUTHORITY,
+            field_value="教育部",
+            source_kind=CollegeVerificationEvidence.SourceKind.MOE_LIST,
+            source_title="教育部名单",
+        )
+
+        response = self.client.get(reverse("college_detail", args=[college.id]))
+
+        self.assertContains(response, "核验证据")
+        self.assertContains(response, "冲突提示")
+        self.assertContains(response, "贵州省教育厅")
