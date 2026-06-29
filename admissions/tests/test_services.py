@@ -27,6 +27,7 @@ from admissions.services.moe_college import parse_moe_college_rows, save_moe_col
 from admissions.services.major_linker import _normalize_major_name, link_admission_majors_to_catalog
 from admissions.services.ocr_noise_audit import ocr_noise_reasons
 from admissions.services.plan_major_cleaner import clean_plan_major_name, clean_plan_major_names
+from admissions.services.plan_quality_audit import audit_plan_major_quality
 from admissions.services.plan_quality_marker import classify_quality_status, mark_plan_major_quality
 from admissions.services.score_segment_parser import extract_score_segment_rows, parse_score_segment_document
 from admissions.services.special_type_marker import classify_special_type, mark_special_plan_majors
@@ -147,6 +148,21 @@ class PlanQualityMarkerTests(TestCase):
         row.refresh_from_db()
         self.assertEqual(result["changed"], 1)
         self.assertEqual(row.quality_status, AdmissionUnitMajor.QualityStatus.OCR_SUSPECT)
+
+
+class PlanQualityAuditTests(TestCase):
+    def test_audit_plan_major_quality_returns_groups(self):
+        college = College.objects.create(name="测试大学")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="history", batch_name="本科批")
+        unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001")
+        AdmissionUnitMajor.objects.create(unit=unit, major_code="101", major_name="哲学", quality_status=AdmissionUnitMajor.QualityStatus.OK)
+        AdmissionUnitMajor.objects.create(unit=unit, major_code="102", major_name="哲学Deacemensattyacal", quality_status=AdmissionUnitMajor.QualityStatus.OCR_SUSPECT)
+
+        report = audit_plan_major_quality(year=2026)
+
+        self.assertEqual(report["total"], 2)
+        self.assertEqual(report["quality"][0]["quality_status"], AdmissionUnitMajor.QualityStatus.OCR_SUSPECT)
+        self.assertIn(AdmissionUnitMajor.QualityStatus.OCR_SUSPECT, report["examples"])
 
 
 class BatchNormalizerTests(TestCase):
