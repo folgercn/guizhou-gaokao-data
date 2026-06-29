@@ -1574,6 +1574,23 @@ class MajorLinkerTests(TestCase):
         self.assertEqual(lab_row.major, lab)
         self.assertEqual(vehicle_row.major, vehicle)
 
+    def test_link_admission_majors_strips_single_letter_and_short_subject_tail(self):
+        engineering = Major.objects.create(code="080201", name="机械工程", education_level=Major.EducationLevel.UNDERGRADUATE)
+        audit = Major.objects.create(code="120207", name="审计学", education_level=Major.EducationLevel.UNDERGRADUATE)
+        college = College.objects.create(name="测试大学", education_level="本科")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="普通类")
+        unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001")
+        engineering_row = AdmissionUnitMajor.objects.create(unit=unit, major_code="101", major_name="机械工程B", study_years="4")
+        audit_row = AdmissionUnitMajor.objects.create(unit=unit, major_code="102", major_name="审计学化", study_years="4")
+
+        result = link_admission_majors_to_catalog()
+
+        engineering_row.refresh_from_db()
+        audit_row.refresh_from_db()
+        self.assertEqual(result["linked"], 2)
+        self.assertEqual(engineering_row.major, engineering)
+        self.assertEqual(audit_row.major, audit)
+
     def test_link_admission_majors_strips_short_subject_suffix(self):
         undergraduate = Major.objects.create(code="100701", name="药学", education_level=Major.EducationLevel.UNDERGRADUATE)
         vocational = Major.objects.create(code="520201", name="护理", education_level=Major.EducationLevel.VOCATIONAL_COLLEGE)
@@ -1650,6 +1667,22 @@ class MajorLinkerTests(TestCase):
         self.assertEqual(result["category_linked"], 1)
         self.assertIsNone(unit_major.major)
         self.assertEqual(unit_major.major_category, category)
+
+    def test_link_admission_majors_prefers_category_for_class_names(self):
+        major = Major.objects.create(code="120201K", name="工商管理", education_level=Major.EducationLevel.UNDERGRADUATE)
+        category = MajorCategory.objects.create(code="1202", name="工商管理类", education_level=Major.EducationLevel.UNDERGRADUATE)
+        college = College.objects.create(name="测试大学", education_level="本科")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="普通类")
+        unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001")
+        unit_major = AdmissionUnitMajor.objects.create(unit=unit, major_code="101", major_name="工商管理类F", study_years="4")
+
+        result = link_admission_majors_to_catalog()
+
+        unit_major.refresh_from_db()
+        self.assertEqual(result["category_linked"], 1)
+        self.assertEqual(unit_major.major_category, category)
+        self.assertIsNone(unit_major.major)
+        self.assertEqual(major.name, "工商管理")
 
 
 class ScoreSegmentParserTests(TestCase):

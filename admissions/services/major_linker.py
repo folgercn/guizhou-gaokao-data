@@ -16,8 +16,9 @@ def link_admission_majors_to_catalog(limit=None, force=False, dry_run=False, pro
     linked = category_linked = skipped = cleared = 0
     for index, unit_major in enumerate(queryset, start=1):
         level = _catalog_level_for_unit_major(unit_major)
-        major = _match_major(major_map, level, unit_major.major_name) if level else None
-        category = _match_major_category(category_map, level, unit_major.major_name) if level and not major else None
+        category = _match_major_category(category_map, level, unit_major.major_name) if level and _prefers_major_category(unit_major.major_name) else None
+        major = _match_major(major_map, level, unit_major.major_name) if level and not category else None
+        category = category or (_match_major_category(category_map, level, unit_major.major_name) if level and not major else None)
         if major:
             if unit_major.major_id != major.id or unit_major.major_category_id:
                 if not dry_run:
@@ -89,6 +90,10 @@ def _match_major_category(category_map, level, major_name):
     return None
 
 
+def _prefers_major_category(name):
+    return "类" in str(name or "")
+
+
 def _normalized_major_name_candidates(name):
     base = _normalize_major_name(name)
     candidates = [base]
@@ -102,6 +107,10 @@ def _normalized_major_name_candidates(name):
     for suffix in ["理", "文"]:
         if base.endswith(suffix) and len(base) >= 4:
             _append_normalized_candidate(candidates, base[: -len(suffix)])
+    if re.search(r"[\u4e00-\u9fff][A-Z]$", base):
+        _append_normalized_candidate(candidates, base[:-1])
+    if base.endswith("化") and len(base) >= 4:
+        _append_normalized_candidate(candidates, base[:-1])
     if base.endswith(("医学", "药学", "护理学", "中药学", "中医学")):
         candidates.append(base)
     if not base.endswith("学") and len(base) > 2:
