@@ -155,3 +155,41 @@ class DashboardViewTests(TestCase):
         self.assertContains(response, "核验证据")
         self.assertContains(response, "冲突提示")
         self.assertContains(response, "贵州省教育厅")
+
+    def test_college_list_filters_verification_fields(self):
+        user = get_user_model().objects.create_user(username="college-filter", password="secret")
+        self.client.force_login(user)
+        public_college = College.objects.create(
+            name="公办测试大学",
+            province="贵州",
+            ownership=College.Ownership.PUBLIC,
+            verification_status="needs_review",
+        )
+        College.objects.create(
+            name="民办测试学院",
+            province="贵州",
+            ownership=College.Ownership.PRIVATE,
+            verification_status="verified",
+        )
+        CollegeVerificationEvidence.objects.create(
+            college=public_college,
+            field_name=CollegeVerificationEvidence.FieldName.AUTHORITY,
+            field_value="贵州省教育厅",
+            source_kind=CollegeVerificationEvidence.SourceKind.CHSI_CHARTER,
+        )
+        CollegeVerificationEvidence.objects.create(
+            college=public_college,
+            field_name=CollegeVerificationEvidence.FieldName.AUTHORITY,
+            field_value="教育部",
+            source_kind=CollegeVerificationEvidence.SourceKind.MOE_LIST,
+        )
+
+        response = self.client.get(
+            reverse("college_list"),
+            {"ownership": "public", "status": "needs_review", "has_conflict": "1"},
+        )
+
+        self.assertContains(response, "公办测试大学")
+        self.assertContains(response, "需复核")
+        self.assertContains(response, "2 条证据")
+        self.assertNotContains(response, "民办测试学院")

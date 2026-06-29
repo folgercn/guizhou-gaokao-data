@@ -152,6 +152,17 @@ th {
   min-width: 280px;
 }
 
+.inline-check {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.inline-check input {
+  min-width: 0;
+}
+
 .detail-grid {
   display: grid;
   gap: 18px;

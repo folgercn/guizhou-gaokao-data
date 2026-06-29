@@ -32,6 +32,14 @@ def audit_college_verification(limit=None):
     return {"verified": verified, "needs_review": needs_review, "pending": pending}
 
 
+def college_conflict_ids():
+    ids = []
+    for college in College.objects.prefetch_related("verification_evidence").order_by("id"):
+        if normalized_evidence_conflicts(college):
+            ids.append(college.id)
+    return ids
+
+
 def normalized_evidence_conflicts(college):
     values_by_field = defaultdict(set)
     raw_values_by_field = defaultdict(set)

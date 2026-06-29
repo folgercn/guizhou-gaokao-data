@@ -4,7 +4,7 @@ from django.db.models import Count, Q
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, render
 
-from .services.college_audit import normalized_evidence_conflicts
+from .services.college_audit import college_conflict_ids, normalized_evidence_conflicts
 from .services.document_utils import document_preview, document_storage_path
 from .models import (
     AdmissionUnit,
@@ -15,6 +15,7 @@ from .models import (
     ExamTrack,
     Source,
     SourceDocument,
+    VerificationStatus,
     VolunteerPlan,
 )
 
@@ -200,14 +201,37 @@ def source_list(request):
 def college_list(request):
     query = request.GET.get("q", "").strip()
     province = request.GET.get("province", "").strip()
-    colleges = College.objects.order_by("name")
+    ownership = request.GET.get("ownership", "").strip()
+    status = request.GET.get("status", "").strip()
+    has_conflict = request.GET.get("has_conflict", "").strip()
+    colleges = College.objects.annotate(evidence_count=Count("verification_evidence", distinct=True)).order_by("name")
     if query:
         colleges = colleges.filter(Q(name__icontains=query) | Q(authority__icontains=query) | Q(intro__icontains=query))
     if province:
         colleges = colleges.filter(province=province)
+    if ownership:
+        colleges = colleges.filter(ownership=ownership)
+    if status:
+        colleges = colleges.filter(verification_status=status)
+    if has_conflict:
+        colleges = colleges.filter(id__in=college_conflict_ids())
     provinces = College.objects.exclude(province="").values_list("province", flat=True).distinct().order_by("province")
     page = Paginator(colleges, 50).get_page(request.GET.get("page"))
-    return render(request, "admissions/college_list.html", {"page": page, "query": query, "province": province, "provinces": provinces})
+    return render(
+        request,
+        "admissions/college_list.html",
+        {
+            "page": page,
+            "query": query,
+            "province": province,
+            "ownership": ownership,
+            "status": status,
+            "has_conflict": has_conflict,
+            "provinces": provinces,
+            "ownerships": College.Ownership.choices,
+            "statuses": VerificationStatus.choices,
+        },
+    )
 
 
 @login_required

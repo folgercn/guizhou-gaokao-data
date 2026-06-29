@@ -16,11 +16,27 @@
       <option value="{{ item }}"{% if province == item %} selected{% endif %}>{{ item }}</option>
     {% endfor %}
   </select>
+  <select name="ownership">
+    <option value="">全部办学性质</option>
+    {% for value, label in ownerships %}
+      <option value="{{ value }}"{% if ownership == value %} selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <select name="status">
+    <option value="">全部核验状态</option>
+    {% for value, label in statuses %}
+      <option value="{{ value }}"{% if status == value %} selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <label class="inline-check">
+    <input type="checkbox" name="has_conflict" value="1"{% if has_conflict %} checked{% endif %}>
+    只看冲突
+  </label>
   <button type="submit">搜索</button>
 </form>
 
 <table>
-  <thead><tr><th>院校</th><th>地区</th><th>办学性质</th><th>层次标签</th><th>主管部门</th><th>来源</th></tr></thead>
+  <thead><tr><th>院校</th><th>地区</th><th>办学性质</th><th>层次标签</th><th>主管部门</th><th>核验</th><th>来源</th></tr></thead>
   <tbody>
     {% for college in page.object_list %}
       <tr>
@@ -37,6 +53,7 @@
           {% if not college.is_985 and not college.is_211 and not college.is_double_first_class %}-{% endif %}
         </td>
         <td>{{ college.authority|default:"-" }}</td>
+        <td>{{ college.get_verification_status_display }}<div class="muted">{{ college.evidence_count }} 条证据</div></td>
         <td>
           {% if college.source_document %}
             <a href="{% url 'document_detail' college.source_document.id %}">查看来源</a>
@@ -46,7 +63,7 @@
         </td>
       </tr>
     {% empty %}
-      <tr><td colspan="6">没有匹配院校。</td></tr>
+      <tr><td colspan="7">没有匹配院校。</td></tr>
     {% endfor %}
   </tbody>
 </table>
