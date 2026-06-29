@@ -14,7 +14,7 @@ class AdmissionUnitMajorInline(admin.TabularInline):
     model = AdmissionUnitMajor
     extra = 0
     autocomplete_fields = ["major", "major_category", "source_document"]
-    fields = ["major_code", "major_name", "special_type", "quality_status", "major", "major_category", "plan_count", "tuition", "campus", "is_sino_foreign", "is_adjustment_risk", "risk_level"]
+    fields = ["major_code", "major_name", "special_type", "quality_status", "review_status", "major", "major_category", "plan_count", "tuition", "campus", "is_sino_foreign", "is_adjustment_risk", "risk_level"]
 
 
 @admin.register(AdmissionBatch)
@@ -35,10 +35,10 @@ class AdmissionUnitAdmin(admin.ModelAdmin):
 
 @admin.register(AdmissionUnitMajor)
 class AdmissionUnitMajorAdmin(admin.ModelAdmin):
-    list_display = ["unit", "major_code", "major_name", "special_type", "quality_status", "major", "major_category", "plan_count", "tuition", "campus", "is_sino_foreign", "is_adjustment_risk", "risk_level"]
-    list_filter = ["special_type", "quality_status", "risk_level", "is_sino_foreign", "is_adjustment_risk", "unit__batch__year", "unit__batch__track", "major_category__education_level"]
-    search_fields = ["unit__college__name", "unit__group_code", "major_code", "major_name", "campus", "cooperation_notes", "risk_note"]
-    autocomplete_fields = ["unit", "major", "major_category", "source_document"]
+    list_display = ["unit", "major_code", "major_name", "special_type", "quality_status", "review_status", "reviewed_by", "major", "major_category", "plan_count", "tuition", "campus", "is_sino_foreign", "is_adjustment_risk", "risk_level"]
+    list_filter = ["special_type", "quality_status", "review_status", "risk_level", "is_sino_foreign", "is_adjustment_risk", "unit__batch__year", "unit__batch__track", "major_category__education_level"]
+    search_fields = ["unit__college__name", "unit__group_code", "major_code", "major_name", "campus", "cooperation_notes", "risk_note", "review_note"]
+    autocomplete_fields = ["unit", "major", "major_category", "source_document", "reviewed_by"]
 
 
 @admin.register(EnrollmentPlan)

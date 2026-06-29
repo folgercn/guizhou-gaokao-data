@@ -2,7 +2,9 @@ import re
 from pathlib import Path
 
 from django.conf import settings
+from django.utils import timezone
 
+from admissions.models import AdmissionUnitMajor
 from admissions.services.ocr_noise_audit import ocr_noise_reasons
 
 
@@ -32,6 +34,22 @@ def plan_major_review_info(row):
         "source_document": document,
         "source_context": _source_context(document, row),
     }
+
+
+def update_plan_major_review(row, user, review_status, review_note):
+    valid_statuses = {value for value, _label in AdmissionUnitMajor.ReviewStatus.choices}
+    status = review_status if review_status in valid_statuses else AdmissionUnitMajor.ReviewStatus.PENDING
+    note = str(review_note or "").strip()
+    row.review_status = status
+    row.review_note = note
+    if status == AdmissionUnitMajor.ReviewStatus.PENDING:
+        row.reviewed_by = None
+        row.reviewed_at = None
+    else:
+        row.reviewed_by = user if getattr(user, "is_authenticated", False) else None
+        row.reviewed_at = timezone.now()
+    row.save(update_fields=["review_status", "review_note", "reviewed_by", "reviewed_at", "updated_at"])
+    return row
 
 
 def _catalog_status(row):

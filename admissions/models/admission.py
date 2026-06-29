@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 
 from .base import ExamTrack, TimeStampedModel
@@ -72,6 +73,12 @@ class AdmissionUnitMajor(TimeStampedModel):
         HIGH = "high", "高"
         UNKNOWN = "unknown", "未知"
 
+    class ReviewStatus(models.TextChoices):
+        PENDING = "pending", "待复核"
+        CONFIRMED = "confirmed", "已确认"
+        FIXED = "fixed", "已修正"
+        IGNORED = "ignored", "忽略"
+
     unit = models.ForeignKey(AdmissionUnit, verbose_name="志愿单位/专业组", on_delete=models.CASCADE, related_name="unit_majors")
     major = models.ForeignKey(Major, verbose_name="专业目录", on_delete=models.SET_NULL, null=True, blank=True)
     major_category = models.ForeignKey(MajorCategory, verbose_name="专业类目录", on_delete=models.SET_NULL, null=True, blank=True)
@@ -93,6 +100,10 @@ class AdmissionUnitMajor(TimeStampedModel):
     risk_level = models.CharField("风险等级", max_length=20, choices=RiskLevel.choices, default=RiskLevel.UNKNOWN)
     risk_note = models.TextField("风险备注", blank=True)
     source_document = models.ForeignKey(SourceDocument, verbose_name="来源文档", on_delete=models.SET_NULL, null=True, blank=True)
+    review_status = models.CharField("复核状态", max_length=20, choices=ReviewStatus.choices, default=ReviewStatus.PENDING)
+    review_note = models.TextField("复核备注", blank=True)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="复核人", on_delete=models.SET_NULL, null=True, blank=True)
+    reviewed_at = models.DateTimeField("复核时间", null=True, blank=True)
 
     class Meta:
         verbose_name = "专业组内专业"

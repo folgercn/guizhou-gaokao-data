@@ -2,13 +2,13 @@ from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.http import FileResponse, Http404
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 
 from .services.admission_integrity import rejected_college_admission_units
 from .services.college_audit import college_conflict_ids, college_name_candidates, normalized_evidence_conflicts
 from .services.college_evidence_summary import college_evidence_field_coverage, grouped_college_evidence
 from .services.document_utils import document_preview, document_storage_path
-from .services.plan_major_review import attach_plan_major_review_info
+from .services.plan_major_review import attach_plan_major_review_info, update_plan_major_review
 from .services.unlinked_major_audit import classify_unlinked_major
 from .models import (
     AdmissionUnit,
@@ -64,6 +64,7 @@ def dashboard(request):
 def plan_major_list(request):
     query = request.GET.get("q", "").strip()
     quality_status = request.GET.get("quality_status", "").strip()
+    review_status = request.GET.get("review_status", "").strip()
     special_type = request.GET.get("special_type", "").strip()
     issue_reason = request.GET.get("issue_reason", "").strip()
     track = request.GET.get("track", "").strip()
@@ -87,6 +88,8 @@ def plan_major_list(request):
         )
     if quality_status:
         rows = rows.filter(quality_status=quality_status)
+    if review_status:
+        rows = rows.filter(review_status=review_status)
     if special_type:
         rows = rows.filter(special_type=special_type)
     if issue_reason:
@@ -121,12 +124,22 @@ def plan_major_list(request):
             "year": year,
             "track": track,
             "quality_status": quality_status,
+            "review_status": review_status,
             "special_type": special_type,
             "issue_reason": issue_reason,
             "tracks": ExamTrack.choices,
             "quality_statuses": AdmissionUnitMajor.QualityStatus.choices,
+            "review_statuses": AdmissionUnitMajor.ReviewStatus.choices,
             "special_types": AdmissionUnitMajor.SpecialType.choices,
             "quality_groups": quality_groups,
+            "review_groups": _choice_labeled_groups(
+                base_rows
+                .values("review_status")
+                .annotate(total=Count("id"))
+                .order_by("review_status"),
+                AdmissionUnitMajor.ReviewStatus.choices,
+                "review_status",
+            ),
             "special_groups": special_groups,
             "issue_groups": issue_groups,
         },
@@ -146,10 +159,13 @@ def plan_major_detail(request, major_id):
         ),
         id=major_id,
     )
+    if request.method == "POST":
+        update_plan_major_review(row, request.user, request.POST.get("review_status", ""), request.POST.get("review_note", ""))
+        return redirect("plan_major_detail", major_id=row.id)
     reason = _plan_major_issue_reason(row)
     row.issue_reason_label = "" if row.major_id or row.major_category_id else _plan_major_issue_reason_labels().get(reason, reason)
     attach_plan_major_review_info([row])
-    return render(request, "admissions/plan_major_detail.html", {"row": row})
+    return render(request, "admissions/plan_major_detail.html", {"row": row, "review_statuses": AdmissionUnitMajor.ReviewStatus.choices})
 
 
 @login_required

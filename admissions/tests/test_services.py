@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 from zipfile import ZipFile
 
+from django.contrib.auth import get_user_model
 from django.conf import settings
 from django.test import TestCase
 
@@ -31,7 +32,7 @@ from admissions.services.moe_college import parse_moe_college_rows, save_moe_col
 from admissions.services.major_linker import _normalize_major_name, link_admission_majors_to_catalog
 from admissions.services.ocr_noise_audit import ocr_noise_reasons
 from admissions.services.plan_major_cleaner import clean_plan_major_name, clean_plan_major_names
-from admissions.services.plan_major_review import plan_major_review_info
+from admissions.services.plan_major_review import plan_major_review_info, update_plan_major_review
 from admissions.services.plan_quality_audit import audit_plan_major_quality
 from admissions.services.plan_quality_marker import classify_quality_status, mark_plan_major_quality
 from admissions.services.score_segment_parser import extract_score_segment_rows, parse_score_segment_document
@@ -247,6 +248,21 @@ class PlanMajorReviewTests(TestCase):
         self.assertIn("字段串入", [item["label"] for item in info["ocr_reasons"]])
         self.assertIn("L1:", info["source_context"])
         self.assertIn("英语学限限", info["source_context"])
+
+    def test_update_plan_major_review_records_user_and_note(self):
+        user = get_user_model().objects.create_user(username="reviewer", password="secret")
+        college = College.objects.create(name="测试大学")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="history", batch_name="本科批")
+        unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001")
+        row = AdmissionUnitMajor.objects.create(unit=unit, major_code="101", major_name="英语学限限")
+
+        update_plan_major_review(row, user, AdmissionUnitMajor.ReviewStatus.CONFIRMED, "对照原文确认")
+
+        row.refresh_from_db()
+        self.assertEqual(row.review_status, AdmissionUnitMajor.ReviewStatus.CONFIRMED)
+        self.assertEqual(row.review_note, "对照原文确认")
+        self.assertEqual(row.reviewed_by, user)
+        self.assertIsNotNone(row.reviewed_at)
 
 
 class PlanQualityAuditTests(TestCase):

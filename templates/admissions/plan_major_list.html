@@ -23,6 +23,12 @@
       <option value="{{ value }}" {% if quality_status == value %}selected{% endif %}>{{ label }}</option>
     {% endfor %}
   </select>
+  <select name="review_status">
+    <option value="">全部复核状态</option>
+    {% for value, label in review_statuses %}
+      <option value="{{ value }}" {% if review_status == value %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
   <select name="special_type">
     <option value="">全部特殊类型</option>
     {% for value, label in special_types %}
@@ -66,6 +72,19 @@
     </table>
   </div>
   <div>
+    <h2>复核状态</h2>
+    <table>
+      <thead><tr><th>状态</th><th>数量</th></tr></thead>
+      <tbody>
+        {% for item in review_groups %}
+          <tr><td><a href="?year={{ year }}{% if track %}&track={{ track }}{% endif %}&review_status={{ item.review_status }}">{{ item.label }}</a></td><td>{{ item.total }}</td></tr>
+        {% empty %}
+          <tr><td colspan="2">暂无复核状态。</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div>
     <h2>问题原因</h2>
     <table>
       <thead><tr><th>原因</th><th>数量</th></tr></thead>
@@ -91,6 +110,7 @@
         <th>专业</th>
         <th>目录</th>
         <th>质量</th>
+        <th>复核</th>
         <th>特殊</th>
         <th>原因</th>
         <th>复核线索</th>
@@ -115,6 +135,7 @@
             {% endif %}
           </td>
           <td>{{ row.get_quality_status_display }}</td>
+          <td>{{ row.get_review_status_display }}</td>
           <td>{{ row.get_special_type_display|default:"-" }}</td>
           <td>
             {% if not row.major and not row.major_category %}
@@ -144,7 +165,7 @@
           </td>
         </tr>
       {% empty %}
-        <tr><td colspan="11">没有符合条件的数据。</td></tr>
+        <tr><td colspan="12">没有符合条件的数据。</td></tr>
       {% endfor %}
     </tbody>
   </table>

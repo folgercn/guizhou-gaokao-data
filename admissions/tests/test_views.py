@@ -98,10 +98,30 @@ class DashboardViewTests(TestCase):
         self.assertContains(detail_response, "专业组")
         self.assertContains(detail_response, "0001")
         self.assertContains(detail_response, "复核状态")
+        self.assertContains(detail_response, "复核记录")
         self.assertContains(detail_response, "未关联目录")
         self.assertContains(detail_response, "原文定位")
         self.assertContains(detail_response, "L2:")
         self.assertContains(detail_response, "打开原文")
+
+        post_response = self.client.post(
+            reverse("plan_major_detail", args=[major_row.id]),
+            {"review_status": AdmissionUnitMajor.ReviewStatus.CONFIRMED, "review_note": "已对照原文"},
+        )
+
+        self.assertEqual(post_response.status_code, 302)
+        major_row.refresh_from_db()
+        self.assertEqual(major_row.review_status, AdmissionUnitMajor.ReviewStatus.CONFIRMED)
+        self.assertEqual(major_row.review_note, "已对照原文")
+        self.assertEqual(major_row.reviewed_by, user)
+        self.assertIsNotNone(major_row.reviewed_at)
+
+        confirmed_response = self.client.get(reverse("plan_major_list"), {"review_status": "confirmed", "track": "history"})
+
+        self.assertEqual(confirmed_response.status_code, 200)
+        self.assertContains(confirmed_response, "已确认")
+        self.assertContains(confirmed_response, "少数民族预科")
+        self.assertNotContains(confirmed_response, "物理测试专业")
 
         reason_response = self.client.get(reverse("plan_major_list"), {"issue_reason": "preparatory", "track": "history"})
 
