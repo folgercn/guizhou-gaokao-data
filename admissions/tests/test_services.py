@@ -850,8 +850,8 @@ class AdmissionPlanParserTests(TestCase):
 
         context = rejected_unit_source_context(unit, [("101", "法学")])
 
-        self.assertIn("0001测试大学101法学", context)
-        self.assertIn("上一行", context)
+        self.assertIn("L2:0001测试大学101法学", context)
+        self.assertIn("L1:上一行", context)
 
     def test_repair_rejected_admission_units_moves_majors_and_plans(self):
         rejected = College.objects.create(name="", verification_status="rejected")

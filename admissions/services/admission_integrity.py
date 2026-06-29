@@ -67,22 +67,40 @@ def rejected_unit_source_context(unit, majors=None, radius=1):
     lines = _document_extracted_lines(document.id, document.metadata.get("admission_plan_text", {}).get("text_path", ""))
     if not lines:
         return ""
-    major_codes = [code for code, _name in (majors or [])]
+    major_terms = [(code, _major_search_term(name)) for code, name in (majors or [])]
+    for index, line in enumerate(lines):
+        compact = _compact(line)
+        for code, term in major_terms:
+            if code in compact and term and term in compact:
+                return _context_lines(lines, index, radius=radius + 1)
     for index, line in enumerate(lines):
         compact = _compact(line)
         if unit.group_code not in compact:
             continue
-        if major_codes and not any(code in compact for code in major_codes):
+        if major_terms and not any(code in compact for code, _term in major_terms):
             continue
-        start = max(index - radius, 0)
-        end = min(index + radius + 1, len(lines))
-        return "\n".join(_compact(item) for item in lines[start:end] if _compact(item))[:500]
+        return _context_lines(lines, index, radius=radius)
     for index, line in enumerate(lines):
         if unit.group_code in _compact(line):
-            start = max(index - radius, 0)
-            end = min(index + radius + 1, len(lines))
-            return "\n".join(_compact(item) for item in lines[start:end] if _compact(item))[:500]
+            return _context_lines(lines, index, radius=radius)
     return ""
+
+
+def _context_lines(lines, index, radius=1):
+    start = max(index - radius, 0)
+    end = min(index + radius + 1, len(lines))
+    parts = []
+    for line_no in range(start, end):
+        compact = _compact(lines[line_no])
+        if compact:
+            parts.append(f"L{line_no + 1}:{compact}")
+    return "\n".join(parts)[:700]
+
+
+def _major_search_term(name):
+    text = re.split(r"[（(\\[]", name or "", maxsplit=1)[0]
+    text = re.sub(r"[^0-9A-Za-z\u4e00-\u9fff]", "", text)
+    return text[:8]
 
 
 @lru_cache(maxsize=64)
