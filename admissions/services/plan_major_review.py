@@ -53,6 +53,57 @@ def update_plan_major_review(row, user, review_status, review_note):
     return row
 
 
+def bulk_update_plan_major_review(
+    year=2026,
+    review_status=AdmissionUnitMajor.ReviewStatus.CONFIRMED,
+    review_note="",
+    user=None,
+    track="",
+    quality_status="",
+    current_review_status="",
+    issues_only=False,
+    limit=None,
+    dry_run=True,
+):
+    status = _valid_review_status(review_status)
+    rows = AdmissionUnitMajor.objects.filter(unit__batch__year=year).select_related("unit__batch", "unit__college")
+    if track:
+        rows = rows.filter(unit__batch__track=track)
+    if quality_status:
+        rows = rows.filter(quality_status=quality_status)
+    if current_review_status:
+        rows = rows.filter(review_status=current_review_status)
+    if issues_only:
+        rows = rows.exclude(quality_status=AdmissionUnitMajor.QualityStatus.OK)
+    rows = rows.order_by("unit__batch__track", "unit__college__name", "major_code")
+    if limit:
+        ids = list(rows.values_list("id", flat=True)[:limit])
+        rows = AdmissionUnitMajor.objects.filter(id__in=ids).select_related("unit__batch", "unit__college").order_by("unit__batch__track", "unit__college__name", "major_code")
+    total = rows.count()
+    examples = _review_update_examples(rows, limit=10)
+    if not dry_run and total:
+        values = {
+            "review_status": status,
+            "review_note": str(review_note or "").strip(),
+            "reviewed_by": None if status == AdmissionUnitMajor.ReviewStatus.PENDING else user,
+            "reviewed_at": None if status == AdmissionUnitMajor.ReviewStatus.PENDING else timezone.now(),
+            "updated_at": timezone.now(),
+        }
+        rows.update(**values)
+    return {
+        "year": year,
+        "track": track,
+        "quality_status": quality_status,
+        "current_review_status": current_review_status,
+        "issues_only": issues_only,
+        "target_status": status,
+        "dry_run": dry_run,
+        "matched": total,
+        "updated": 0 if dry_run else total,
+        "examples": examples,
+    }
+
+
 def audit_plan_major_review(year=2026, track="", limit=10, issues_only=False):
     rows = AdmissionUnitMajor.objects.filter(unit__batch__year=year).select_related("unit__batch", "unit__college", "reviewed_by")
     if track:
@@ -73,6 +124,11 @@ def audit_plan_major_review(year=2026, track="", limit=10, issues_only=False):
         "reviewers": _reviewer_counts(reviewed),
         "pending_examples": _review_examples(pending, limit),
     }
+
+
+def _valid_review_status(value):
+    valid_statuses = {choice for choice, _label in AdmissionUnitMajor.ReviewStatus.choices}
+    return value if value in valid_statuses else AdmissionUnitMajor.ReviewStatus.PENDING
 
 
 def _catalog_status(row):
@@ -107,6 +163,24 @@ def _review_examples(queryset, limit):
                 "major_code": row.major_code,
                 "major_name": row.major_name,
                 "quality_status": row.quality_status,
+            }
+        )
+    return examples
+
+
+def _review_update_examples(queryset, limit):
+    examples = []
+    for row in queryset[:limit]:
+        examples.append(
+            {
+                "id": row.id,
+                "college": row.unit.college.name,
+                "track": row.unit.batch.track,
+                "batch": row.unit.batch.batch_name,
+                "major_code": row.major_code,
+                "major_name": row.major_name,
+                "quality_status": row.quality_status,
+                "review_status": row.review_status,
             }
         )
     return examples

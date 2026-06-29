@@ -32,7 +32,7 @@ from admissions.services.moe_college import parse_moe_college_rows, save_moe_col
 from admissions.services.major_linker import _normalize_major_name, link_admission_majors_to_catalog
 from admissions.services.ocr_noise_audit import ocr_noise_reasons
 from admissions.services.plan_major_cleaner import clean_plan_major_name, clean_plan_major_names
-from admissions.services.plan_major_review import audit_plan_major_review, plan_major_review_info, update_plan_major_review
+from admissions.services.plan_major_review import audit_plan_major_review, bulk_update_plan_major_review, plan_major_review_info, update_plan_major_review
 from admissions.services.plan_quality_audit import audit_plan_major_quality
 from admissions.services.plan_quality_marker import classify_quality_status, mark_plan_major_quality
 from admissions.services.score_segment_parser import extract_score_segment_rows, parse_score_segment_document
@@ -289,6 +289,34 @@ class PlanMajorReviewTests(TestCase):
         self.assertTrue(issue_report["issues_only"])
         self.assertEqual(issue_report["total"], 1)
         self.assertEqual(issue_report["pending"], 1)
+
+    def test_bulk_update_plan_major_review_previews_then_updates_filtered_rows(self):
+        user = get_user_model().objects.create_user(username="reviewer", password="secret")
+        college = College.objects.create(name="测试大学")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="history", batch_name="本科批")
+        unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001")
+        issue = AdmissionUnitMajor.objects.create(unit=unit, major_code="101", major_name="英语学限限", quality_status=AdmissionUnitMajor.QualityStatus.OCR_SUSPECT)
+        normal = AdmissionUnitMajor.objects.create(unit=unit, major_code="102", major_name="法学", quality_status=AdmissionUnitMajor.QualityStatus.OK)
+
+        preview = bulk_update_plan_major_review(year=2026, issues_only=True, user=user, review_note="批量确认")
+
+        issue.refresh_from_db()
+        normal.refresh_from_db()
+        self.assertEqual(preview["matched"], 1)
+        self.assertEqual(preview["updated"], 0)
+        self.assertEqual(issue.review_status, AdmissionUnitMajor.ReviewStatus.PENDING)
+        self.assertEqual(normal.review_status, AdmissionUnitMajor.ReviewStatus.PENDING)
+
+        result = bulk_update_plan_major_review(year=2026, issues_only=True, user=user, review_note="批量确认", dry_run=False)
+
+        issue.refresh_from_db()
+        normal.refresh_from_db()
+        self.assertEqual(result["updated"], 1)
+        self.assertEqual(issue.review_status, AdmissionUnitMajor.ReviewStatus.CONFIRMED)
+        self.assertEqual(issue.review_note, "批量确认")
+        self.assertEqual(issue.reviewed_by, user)
+        self.assertIsNotNone(issue.reviewed_at)
+        self.assertEqual(normal.review_status, AdmissionUnitMajor.ReviewStatus.PENDING)
 
 
 class PlanQualityAuditTests(TestCase):
