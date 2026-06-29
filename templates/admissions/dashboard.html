@@ -25,6 +25,10 @@
   <a class="stat-card" href="{% url 'plan_major_list' %}?quality_status=ocr_suspect"><strong>{{ stats.plan_quality_ocr }}</strong><span>OCR疑似</span></a>
   <a class="stat-card" href="{% url 'plan_major_list' %}?quality_status=unlinked"><strong>{{ stats.plan_quality_unlinked }}</strong><span>未关联目录</span></a>
   <a class="stat-card" href="{% url 'plan_major_list' %}?quality_status=manual_review"><strong>{{ stats.plan_quality_manual }}</strong><span>人工复核</span></a>
+  <a class="stat-card" href="{% url 'plan_major_list' %}?review_status=pending"><strong>{{ stats.plan_review_pending }}</strong><span>待复核</span></a>
+  <a class="stat-card" href="{% url 'plan_major_list' %}?review_status=confirmed"><strong>{{ stats.plan_review_confirmed }}</strong><span>已确认</span></a>
+  <a class="stat-card" href="{% url 'plan_major_list' %}?review_status=fixed"><strong>{{ stats.plan_review_fixed }}</strong><span>已修正</span></a>
+  <a class="stat-card" href="{% url 'plan_major_list' %}?review_status=ignored"><strong>{{ stats.plan_review_ignored }}</strong><span>已忽略</span></a>
   <div><strong>{{ stats.volunteer_plans }}</strong><span>我的方案</span></div>
   <a class="stat-card" href="{% url 'charter_list' %}"><strong>{{ stats.charter_found }}</strong><span>章程院校</span></a>
   <a class="stat-card" href="{% url 'charter_list' %}?status=fetched"><strong>{{ stats.charter_fetched }}</strong><span>已采章程</span></a>
