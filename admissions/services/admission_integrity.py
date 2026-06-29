@@ -1,3 +1,8 @@
+import re
+from functools import lru_cache
+from pathlib import Path
+
+from django.conf import settings
 from django.db import transaction
 
 from admissions.models import AdmissionResult, AdmissionUnit, AdmissionUnitMajor, EnrollmentPlan, VerificationStatus
@@ -34,6 +39,7 @@ def rejected_college_admission_units(limit=50, year=None, track=""):
                 "major_count": unit.unit_majors.count(),
                 "major_examples": majors,
                 "repair_candidates": candidates,
+                "source_context": rejected_unit_source_context(unit, majors),
             }
         )
     return {"total": total, "displayed": len(rows), "with_candidates": with_candidates, "without_candidates": without_candidates, "rows": rows}
@@ -52,6 +58,53 @@ def rejected_unit_repair_candidates(unit, limit=5):
         .order_by("college__name")
     )
     return list(candidates[:limit])
+
+
+def rejected_unit_source_context(unit, majors=None, radius=1):
+    document = unit.source_document
+    if not document:
+        return ""
+    lines = _document_extracted_lines(document.id, document.metadata.get("admission_plan_text", {}).get("text_path", ""))
+    if not lines:
+        return ""
+    major_codes = [code for code, _name in (majors or [])]
+    for index, line in enumerate(lines):
+        compact = _compact(line)
+        if unit.group_code not in compact:
+            continue
+        if major_codes and not any(code in compact for code in major_codes):
+            continue
+        start = max(index - radius, 0)
+        end = min(index + radius + 1, len(lines))
+        return "\n".join(_compact(item) for item in lines[start:end] if _compact(item))[:500]
+    for index, line in enumerate(lines):
+        if unit.group_code in _compact(line):
+            start = max(index - radius, 0)
+            end = min(index + radius + 1, len(lines))
+            return "\n".join(_compact(item) for item in lines[start:end] if _compact(item))[:500]
+    return ""
+
+
+@lru_cache(maxsize=64)
+def _document_extracted_lines(document_id, text_path):
+    path = _safe_data_path(text_path)
+    if not path or not path.exists():
+        return []
+    return path.read_text(encoding="utf-8", errors="replace").splitlines()
+
+
+def _safe_data_path(storage_path):
+    if not storage_path:
+        return None
+    base = Path(settings.DATA_DIR).resolve()
+    path = (base / storage_path).resolve()
+    if base not in path.parents and path != base:
+        return None
+    return path
+
+
+def _compact(text):
+    return re.sub(r"\s+", "", text or "")
 
 
 def repair_rejected_admission_units(year=None, track="", dry_run=True, limit=None):

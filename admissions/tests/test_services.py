@@ -11,7 +11,7 @@ from admissions.models import AdmissionBatch, AdmissionResult, AdmissionUnit, Ad
 from admissions.services import collect_source, seed_sources
 from admissions.services.admission_plan_text import extract_admission_plan_text
 from admissions.services.admission_plan_parser import ocr_tsv_column_lines, parse_admission_plan_document, parse_plan_lines, save_plan_rows
-from admissions.services.admission_integrity import rejected_college_admission_units, rejected_unit_repair_candidates, repair_rejected_admission_units
+from admissions.services.admission_integrity import rejected_college_admission_units, rejected_unit_repair_candidates, rejected_unit_source_context, repair_rejected_admission_units
 from admissions.services.admission_result_parser import parse_result_lines, save_admission_result_rows
 from admissions.services.batch_normalizer import normalize_admission_batches, normalize_batch_name
 from admissions.services.college_audit import audit_college_verification, college_verification_issues, normalized_evidence_conflicts
@@ -832,6 +832,26 @@ class AdmissionPlanParserTests(TestCase):
         candidates = rejected_unit_repair_candidates(rejected_unit)
 
         self.assertEqual(candidates, [candidate_unit])
+
+    def test_rejected_college_admission_unit_audit_extracts_source_context(self):
+        source = Source.objects.create(title="招生计划", source_type=Source.SourceType.ADMISSION_PLAN, url="https://example.test/plan")
+        text_path = settings.DATA_DIR / "extracted" / "tests" / "plan_context.txt"
+        text_path.parent.mkdir(parents=True, exist_ok=True)
+        text_path.write_text("上一行\n0001测试大学101法学不限1不限45000\n下一行\n", encoding="utf-8")
+        document = SourceDocument.objects.create(
+            source=source,
+            title="2026计划",
+            url="https://example.test/plan.pdf",
+            metadata={"admission_plan_text": {"text_path": "extracted/tests/plan_context.txt"}},
+        )
+        rejected = College.objects.create(name="", verification_status="rejected")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="history", batch_name="本科批")
+        unit = AdmissionUnit.objects.create(batch=batch, college=rejected, group_code="0001", source_document=document)
+
+        context = rejected_unit_source_context(unit, [("101", "法学")])
+
+        self.assertIn("0001测试大学101法学", context)
+        self.assertIn("上一行", context)
 
     def test_repair_rejected_admission_units_moves_majors_and_plans(self):
         rejected = College.objects.create(name="", verification_status="rejected")

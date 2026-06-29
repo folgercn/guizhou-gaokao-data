@@ -28,3 +28,5 @@ class Command(BaseCommand):
                 f"{unit.batch.get_track_display()} {unit.batch.batch_name} {unit.group_code}；"
                 f"专业 {item['major_count']}；候选 {candidates}；来源 {source_title}；样例 {majors}"
             )
+            if item["source_context"]:
+                self.stdout.write(f"  原文片段：{item['source_context'][:180]}")

@@ -35,6 +35,7 @@
         <th>候选院校</th>
         <th>专业数</th>
         <th>专业样例</th>
+        <th>原文片段</th>
         <th>来源</th>
       </tr>
     </thead>
@@ -60,6 +61,7 @@
                 -
               {% endfor %}
             </td>
+            <td class="mono">{{ item.source_context|linebreaksbr|default:"-" }}</td>
             <td>
               {% if unit.source_document %}
                 <a href="{% url 'document_detail' unit.source_document.id %}">原文</a>
@@ -70,7 +72,7 @@
           </tr>
         {% endwith %}
       {% empty %}
-        <tr><td colspan="7">暂无污染招生单元。</td></tr>
+        <tr><td colspan="8">暂无污染招生单元。</td></tr>
       {% endfor %}
     </tbody>
   </table>
