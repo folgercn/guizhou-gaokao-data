@@ -1433,6 +1433,21 @@ class MajorLinkerTests(TestCase):
         self.assertEqual(unit_major.major, major)
         self.assertEqual(AdmissionUnitMajor.objects.filter(major__isnull=True).count(), 1)
 
+    def test_link_admission_majors_dry_run_does_not_write(self):
+        major = Major.objects.create(code="080901", name="计算机科学与技术", education_level=Major.EducationLevel.UNDERGRADUATE)
+        college = College.objects.create(name="测试大学")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="本科批")
+        unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001")
+        unit_major = AdmissionUnitMajor.objects.create(unit=unit, major_code="101", major_name="计算机科学与技术")
+
+        result = link_admission_majors_to_catalog(dry_run=True)
+
+        unit_major.refresh_from_db()
+        self.assertEqual(result["linked"], 1)
+        self.assertIsNone(unit_major.major)
+        self.assertIsNone(unit_major.major_category)
+        self.assertEqual(major.name, "计算机科学与技术")
+
     def test_link_admission_majors_does_not_link_vocational_batches_to_undergraduate_catalog(self):
         Major.objects.create(code="120801", name="电子商务", education_level=Major.EducationLevel.UNDERGRADUATE)
         college = College.objects.create(name="测试职业学院")

@@ -3,7 +3,7 @@ import re
 from admissions.models import AdmissionUnitMajor, Major, MajorCategory
 
 
-def link_admission_majors_to_catalog(limit=None, force=False, progress=None):
+def link_admission_majors_to_catalog(limit=None, force=False, dry_run=False, progress=None):
     major_map = _major_name_map()
     category_map = _major_category_name_map()
     queryset = AdmissionUnitMajor.objects.select_related("major", "unit__batch").order_by("id")
@@ -20,20 +20,23 @@ def link_admission_majors_to_catalog(limit=None, force=False, progress=None):
         category = _match_major_category(category_map, level, unit_major.major_name) if level and not major else None
         if major:
             if unit_major.major_id != major.id or unit_major.major_category_id:
-                unit_major.major = major
-                unit_major.major_category = None
-                unit_major.save(update_fields=["major", "major_category", "updated_at"])
+                if not dry_run:
+                    unit_major.major = major
+                    unit_major.major_category = None
+                    unit_major.save(update_fields=["major", "major_category", "updated_at"])
             linked += 1
         elif category:
             if unit_major.major_category_id != category.id or unit_major.major_id:
-                unit_major.major = None
-                unit_major.major_category = category
-                unit_major.save(update_fields=["major", "major_category", "updated_at"])
+                if not dry_run:
+                    unit_major.major = None
+                    unit_major.major_category = category
+                    unit_major.save(update_fields=["major", "major_category", "updated_at"])
             category_linked += 1
         elif force and (unit_major.major_id or unit_major.major_category_id):
-            unit_major.major = None
-            unit_major.major_category = None
-            unit_major.save(update_fields=["major", "major_category", "updated_at"])
+            if not dry_run:
+                unit_major.major = None
+                unit_major.major_category = None
+                unit_major.save(update_fields=["major", "major_category", "updated_at"])
             cleared += 1
             skipped += 1
         else:
