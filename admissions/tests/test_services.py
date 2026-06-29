@@ -1058,6 +1058,11 @@ class AdmissionPlanParserTests(TestCase):
         self.assertEqual(result["rows"][0]["weak_candidates"][0]["college"], college)
         self.assertEqual(result["rows"][0]["weak_candidates"][0]["source"], "专业名样例")
 
+        filtered = rejected_college_admission_units(year=2025, track="history", weak_candidate_count=1)
+
+        self.assertEqual(filtered["displayed"], 1)
+        self.assertEqual(filtered["rows"][0]["linked_weak_candidate_count"], 1)
+
     def test_weak_candidates_from_rejected_college_name_uses_cleaned_name(self):
         college = College.objects.create(name="重庆三峡医药高等专科学校")
 

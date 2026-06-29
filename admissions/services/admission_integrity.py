@@ -8,7 +8,7 @@ from django.db import transaction
 from admissions.models import AdmissionResult, AdmissionUnit, AdmissionUnitMajor, College, EnrollmentPlan, VerificationStatus, VolunteerChoice
 
 
-def rejected_college_admission_units(limit=50, year=None, track="", triage_level=""):
+def rejected_college_admission_units(limit=50, year=None, track="", triage_level="", weak_candidate_count=None):
     rows = []
     queryset = (
         AdmissionUnit.objects.filter(college__verification_status=VerificationStatus.REJECTED)
@@ -35,6 +35,9 @@ def rejected_college_admission_units(limit=50, year=None, track="", triage_level
         triage = rejected_unit_triage(unit, candidates, weak_candidates, context)
         if triage_level and triage["level"] != triage_level:
             continue
+        linked_weak_count = len([item for item in weak_candidates if item["college"]])
+        if weak_candidate_count is not None and linked_weak_count != weak_candidate_count:
+            continue
         if limit and len(rows) >= limit:
             break
         rows.append(
@@ -46,6 +49,7 @@ def rejected_college_admission_units(limit=50, year=None, track="", triage_level
                 "source_context": context,
                 "weak_candidate_names": weak_candidate_names_from_context(context),
                 "weak_candidates": weak_candidates,
+                "linked_weak_candidate_count": linked_weak_count,
                 "triage": triage,
             }
         )
