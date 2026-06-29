@@ -98,6 +98,9 @@ def _normalized_major_name_candidates(name):
     base = _normalize_major_name(name)
     candidates = [base]
     candidates.extend(_noisy_prefix_candidates(base))
+    _append_punctuation_compact_candidate(candidates, base)
+    _append_known_suffix_candidates(candidates, base)
+    _append_category_prefix_candidate(candidates, base)
     for suffix in ["思想政治", "普通类", "普通", "航海类", "航海", "不限", "物理", "化学", "生物", "政治", "历史", "地理"]:
         if base.endswith(suffix) and len(base) >= len(suffix) + 2:
             stripped = base[: -len(suffix)]
@@ -109,7 +112,16 @@ def _normalized_major_name_candidates(name):
             _append_normalized_candidate(candidates, base[: -len(suffix)])
     if re.search(r"[\u4e00-\u9fff][A-Z]$", base):
         _append_normalized_candidate(candidates, base[:-1])
+    if re.search(r"[\u4e00-\u9fff][A-Z][=|、]*$", base):
+        _append_normalized_candidate(candidates, re.sub(r"[A-Z][=|、]*$", "", base))
     if base.endswith("化") and len(base) >= 4:
+        _append_normalized_candidate(candidates, base[:-1])
+    if re.search(r"[\u4e00-\u9fff]\d+$", base):
+        _append_normalized_candidate(candidates, re.sub(r"\d+$", "", base))
+    for suffix in ["限", "言", "用", "于", "招", "业"]:
+        if base.endswith(suffix) and len(base) >= 4:
+            _append_normalized_candidate(candidates, base[: -len(suffix)])
+    if base.endswith("学学") and len(base) >= 4:
         _append_normalized_candidate(candidates, base[:-1])
     if base.endswith(("医学", "药学", "护理学", "中药学", "中医学")):
         candidates.append(base)
@@ -128,6 +140,43 @@ def _append_normalized_candidate(candidates, value):
         candidates.append(normalized)
 
 
+def _append_punctuation_compact_candidate(candidates, value):
+    compacted = re.sub(r"[，,、]", "", str(value or ""))
+    if compacted != value:
+        _append_normalized_candidate(candidates, compacted)
+
+
+def _append_known_suffix_candidates(candidates, value):
+    text = str(value or "").strip()
+    for suffix in ["地方专项计划", "国家专项计划", "高校专项计划", "优师专项", "民族班", "定向"]:
+        if text.endswith(suffix) and len(text) >= len(suffix) + 2:
+            stripped = text[: -len(suffix)]
+            _append_normalized_candidate(candidates, stripped)
+            _append_normalized_candidate(candidates, re.sub(r"[A-Z]$", "", stripped))
+
+
+def _append_category_prefix_candidate(candidates, value):
+    text = str(value or "")
+    if "类" not in text:
+        return
+    index = text.index("类")
+    prefix = text[: index + 1]
+    rest = text[index + 1 :]
+    if rest:
+        cleaned_rest = re.sub(r"[，,、;；。：:()\[\]（）\]、色盲限校区班及]+", "", rest)
+        prefix_body = prefix[:-1]
+        if len(rest) > 12:
+            return
+        if (
+            "类" in rest
+            or len(cleaned_rest) > 3
+            or re.search(r"(大学|学院|[A-Za-z]{2,}|\d{3,}|统考|一般)", rest)
+        ) and not cleaned_rest.startswith(prefix_body):
+            return
+    if len(prefix) >= 3:
+        _append_normalized_candidate(candidates, prefix)
+
+
 def _append_subject_tail_candidates(candidates, value):
     value = str(value or "").strip()
     for suffix in ["思想政治", "不限", "物理", "化学", "生物", "政治", "历史", "地理"]:
@@ -142,7 +191,7 @@ def _noisy_prefix_candidates(base):
     for pattern in [
         r"(代码|校选代码|再选科目|计划语种|学费|办学地点|学地点|学点|校区|年校区).*$",
         r"[A-Za-z]{2,}.*$",
-        r"[，,;；。].*$",
+        r"[，,、;；。].*$",
     ]:
         cleaned = re.sub(pattern, "", base).strip()
         if cleaned and cleaned != base and len(cleaned) >= 2:

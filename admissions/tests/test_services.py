@@ -1721,6 +1721,61 @@ class MajorLinkerTests(TestCase):
         self.assertIsNone(unit_major.major)
         self.assertEqual(major.name, "工商管理")
 
+    def test_link_admission_majors_strips_project_and_noise_tails(self):
+        nursing = Major.objects.create(code="101101", name="护理学", education_level=Major.EducationLevel.UNDERGRADUATE)
+        trade = Major.objects.create(code="020401", name="国际经济与贸易", education_level=Major.EducationLevel.UNDERGRADUATE)
+        preschool = Major.objects.create(code="040106", name="学前教育", education_level=Major.EducationLevel.UNDERGRADUATE)
+        college = College.objects.create(name="测试大学", education_level="本科")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="history", batch_name="本科批")
+        unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001")
+        nursing_row = AdmissionUnitMajor.objects.create(unit=unit, major_code="101", major_name="护理学地方专项计划", study_years="4")
+        trade_row = AdmissionUnitMajor.objects.create(unit=unit, major_code="102", major_name="国际经济与贸易用", study_years="4")
+        preschool_row = AdmissionUnitMajor.objects.create(unit=unit, major_code="103", major_name="学前教育C=", study_years="4")
+
+        result = link_admission_majors_to_catalog()
+
+        nursing_row.refresh_from_db()
+        trade_row.refresh_from_db()
+        preschool_row.refresh_from_db()
+        self.assertEqual(result["linked"], 3)
+        self.assertEqual(nursing_row.major, nursing)
+        self.assertEqual(trade_row.major, trade)
+        self.assertEqual(preschool_row.major, preschool)
+
+    def test_link_admission_majors_uses_category_prefix_and_compacted_punctuation(self):
+        category = MajorCategory.objects.create(code="0501", name="中国语言文学类", education_level=Major.EducationLevel.UNDERGRADUATE)
+        unsafe_category = MajorCategory.objects.create(code="0201", name="经济学类", education_level=Major.EducationLevel.UNDERGRADUATE)
+        geography_category = MajorCategory.objects.create(code="0705", name="地理科学类", education_level=Major.EducationLevel.UNDERGRADUATE)
+        tourism = Major.objects.create(code="540113", name="休闲服务与管理", education_level=Major.EducationLevel.VOCATIONAL_COLLEGE)
+        nursing = Major.objects.create(code="520201", name="护理", education_level=Major.EducationLevel.VOCATIONAL_COLLEGE)
+        college = College.objects.create(name="测试职业学院", education_level="高职(专科)")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="history", batch_name="高职(专科)批")
+        undergraduate_batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="history", batch_name="本科批")
+        undergraduate_unit = AdmissionUnit.objects.create(batch=undergraduate_batch, college=College.objects.create(name="测试大学", education_level="本科"), group_code="0002")
+        vocational_unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001")
+        category_row = AdmissionUnitMajor.objects.create(unit=undergraduate_unit, major_code="101", major_name="中国语言文学类、;学", study_years="4")
+        unsafe_row = AdmissionUnitMajor.objects.create(unit=undergraduate_unit, major_code="104", major_name="经济学类锦校区)大连理工大学", study_years="4")
+        unsafe_short_row = AdmissionUnitMajor.objects.create(unit=undergraduate_unit, major_code="105", major_name="地理科学类国际经济与贸易", study_years="4")
+        tourism_row = AdmissionUnitMajor.objects.create(unit=vocational_unit, major_code="102", major_name="休闲，服务与管理", study_years="3")
+        nursing_row = AdmissionUnitMajor.objects.create(unit=vocational_unit, major_code="103", major_name="护理2", study_years="3")
+
+        result = link_admission_majors_to_catalog()
+
+        category_row.refresh_from_db()
+        unsafe_row.refresh_from_db()
+        unsafe_short_row.refresh_from_db()
+        tourism_row.refresh_from_db()
+        nursing_row.refresh_from_db()
+        self.assertEqual(result["linked"], 2)
+        self.assertEqual(result["category_linked"], 1)
+        self.assertEqual(category_row.major_category, category)
+        self.assertIsNone(unsafe_row.major_category)
+        self.assertIsNone(unsafe_short_row.major_category)
+        self.assertEqual(tourism_row.major, tourism)
+        self.assertEqual(nursing_row.major, nursing)
+        self.assertEqual(unsafe_category.name, "经济学类")
+        self.assertEqual(geography_category.name, "地理科学类")
+
 
 class ScoreSegmentParserTests(TestCase):
     @patch("admissions.services.score_segment_parser.subprocess.check_output")
