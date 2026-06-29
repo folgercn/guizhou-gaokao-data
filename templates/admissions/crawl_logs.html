@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}采集日志 - 贵州高考志愿资料库{% endblock %}
+
+{% block content %}
+<section class="page-title">
+  <h1>采集日志</h1>
+  <p>用于核对招生章程、政策、分数段等资料是否完整保存。</p>
+</section>
+
+<table>
+  <thead>
+    <tr>
+      <th>开始时间</th>
+      <th>来源</th>
+      <th>状态</th>
+      <th>发现</th>
+      <th>新增</th>
+      <th>错误</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for run in runs %}
+      <tr>
+        <td>{{ run.started_at|date:"Y-m-d H:i:s" }}</td>
+        <td>{{ run.source.title|default:"-" }}</td>
+        <td>{{ run.get_status_display }}</td>
+        <td>{{ run.documents_found }}</td>
+        <td>{{ run.documents_created }}</td>
+        <td>{{ run.error_message|default:"" }}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6">暂无采集日志。</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

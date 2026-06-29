@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{% block title %}概览 - 贵州高考志愿资料库{% endblock %}
+
+{% block content %}
+<section class="page-title">
+  <h1>数据完整性概览</h1>
+  <p>普通类物理/历史，先保存官方原文和来源，再逐步解析为结构化数据。</p>
+</section>
+
+<section class="stats-grid">
+  <div><strong>{{ stats.sources }}</strong><span>数据源</span></div>
+  <div><strong>{{ stats.enabled_sources }}</strong><span>启用采集</span></div>
+  <div><strong>{{ stats.documents }}</strong><span>原始文档</span></div>
+  <div><strong>{{ stats.colleges }}</strong><span>院校</span></div>
+  <div><strong>{{ stats.admission_units }}</strong><span>专业组</span></div>
+  <div><strong>{{ stats.volunteer_plans }}</strong><span>我的方案</span></div>
+</section>
+
+<section class="split">
+  <div>
+    <h2>数据源类型</h2>
+    <table>
+      <thead><tr><th>类型</th><th>数量</th></tr></thead>
+      <tbody>
+        {% for item in source_groups %}
+          <tr><td>{{ item.source_type }}</td><td>{{ item.total }}</td></tr>
+        {% empty %}
+          <tr><td colspan="2">暂无数据源，先运行 seed_sources。</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div>
+    <h2>最近采集</h2>
+    <table>
+      <thead><tr><th>时间</th><th>来源</th><th>状态</th><th>新增</th></tr></thead>
+      <tbody>
+        {% for run in latest_runs %}
+          <tr>
+            <td>{{ run.started_at|date:"m-d H:i" }}</td>
+            <td>{{ run.source.title|default:"-" }}</td>
+            <td>{{ run.get_status_display }}</td>
+            <td>{{ run.documents_created }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="4">暂无采集日志。</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section>
+  <h2>最近原始文档</h2>
+  <table>
+    <thead><tr><th>文档</th><th>来源</th><th>状态</th><th>采集时间</th><th>SHA256</th></tr></thead>
+    <tbody>
+      {% for doc in latest_docs %}
+        <tr>
+          <td>{{ doc.title }}</td>
+          <td>{{ doc.source.title }}</td>
+          <td>{{ doc.get_status_display }}</td>
+          <td>{{ doc.fetched_at|date:"Y-m-d H:i" }}</td>
+          <td class="mono">{{ doc.sha256|slice:":12" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5">暂无原始文档。</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}
