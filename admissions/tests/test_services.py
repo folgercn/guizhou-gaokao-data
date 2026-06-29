@@ -1057,6 +1057,26 @@ class AdmissionPlanParserTests(TestCase):
         self.assertNotIn("大连理工大学", names)
         self.assertNotIn("北京交通大学", names)
 
+    def test_weak_candidate_names_from_major_examples_handles_truncated_college_names(self):
+        College.objects.create(name="黑龙江八一农垦大学")
+        College.objects.create(name="辽宁特殊教育师范高等专科学校")
+        College.objects.create(name="湖南国防工业职业技术学院")
+        College.objects.create(name="上海外国语大学贤达经济人文学院")
+
+        names = weak_candidate_names_from_major_examples(
+            [
+                ("101", "供应链管理学黑龙江八一农垦大"),
+                ("102", "学前教育校辽宁特殊教育师范高等专科学"),
+                ("103", "应用化工技术军士生院定向培养湖南国防工业职业技术学"),
+                ("104", "英语达经济人文学院上海外国语大学贤"),
+            ]
+        )
+
+        self.assertIn("黑龙江八一农垦大学", names)
+        self.assertIn("辽宁特殊教育师范高等专科学校", names)
+        self.assertIn("湖南国防工业职业技术学院", names)
+        self.assertIn("上海外国语大学贤达经济人文学院", names)
+
     def test_rejected_college_admission_unit_uses_major_examples_as_weak_candidates(self):
         rejected = College.objects.create(name="", verification_status="rejected")
         college = College.objects.create(name="北京科技大学天津学院")

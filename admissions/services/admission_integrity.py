@@ -197,10 +197,18 @@ def _college_name_aliases(name):
         candidate = no_brackets if no_brackets.endswith(suffix) else compact
         if candidate.endswith(suffix) and len(candidate) > len(suffix):
             prefix = candidate[: -len(suffix)]
+            if suffix != "大学":
+                aliases.add(candidate[:-1])
             aliases.add(f"{suffix}{prefix}")
             if suffix == "学院":
                 aliases.add(f"院{prefix}学")
-            for size in range(1, min(4, len(prefix)) + 1):
+            if suffix == "大学":
+                aliases.add(f"学{prefix}大")
+            if suffix == "学校":
+                aliases.add(f"校{prefix}学")
+            if suffix == "职业技术学院":
+                aliases.add(f"术学院{prefix}职业技术")
+            for size in range(1, min(8, len(prefix)) + 1):
                 aliases.add(f"{prefix[-size:]}{suffix}{prefix[:-size]}")
     return aliases
 
