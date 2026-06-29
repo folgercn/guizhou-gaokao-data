@@ -5,7 +5,7 @@ from unittest.mock import Mock, patch
 from django.conf import settings
 from django.test import TestCase
 
-from admissions.models import AdmissionResult, AdmissionUnitMajor, CharterCoverage, CharterFact, College, CollegeMajorMetric, CollegeRank, CollegeVerificationEvidence, CrawlRun, ScoreSegment, Source, SourceDocument
+from admissions.models import AdmissionResult, AdmissionUnitMajor, CharterCoverage, CharterFact, College, CollegeMajorMetric, CollegeRank, CollegeVerificationEvidence, CrawlRun, Major, ScoreSegment, Source, SourceDocument
 from admissions.services import collect_source, seed_sources
 from admissions.services.admission_plan_text import extract_admission_plan_text
 from admissions.services.admission_plan_parser import ocr_tsv_column_lines, parse_admission_plan_document, parse_plan_lines, save_plan_rows
@@ -22,6 +22,7 @@ from admissions.services.data_quality import build_data_quality_report, format_d
 from admissions.services.document_utils import document_preview
 from admissions.services.moe_college import parse_moe_college_rows, save_moe_college_evidence
 from admissions.services.score_segment_parser import extract_score_segment_rows, parse_score_segment_document
+from admissions.services.undergraduate_major_catalog import parse_undergraduate_major_catalog_text, save_major_catalog_rows
 
 
 class SourceSeedTests(TestCase):
@@ -498,6 +499,38 @@ class AdmissionPlanParserTests(TestCase):
 
         self.assertTrue(result["skipped"])
         self.assertEqual(result["parsed"], 0)
+
+
+class UndergraduateMajorCatalogTests(TestCase):
+    def test_parse_undergraduate_major_catalog_text(self):
+        rows = parse_undergraduate_major_catalog_text(
+            """
+            01 学科门类：哲学
+            0101 哲学类
+            010101 哲学
+            010103K 宗教学
+            02 学科门类：经济学
+            0203 金融学类
+            020306T 信用管理（注：可授经济学或管理学学士学位）
+            """
+        )
+
+        self.assertEqual(len(rows), 3)
+        self.assertEqual(rows[0].code, "010101")
+        self.assertEqual(rows[0].discipline, "哲学")
+        self.assertEqual(rows[0].category, "哲学类")
+        self.assertEqual(rows[2].name, "信用管理")
+        self.assertIn("经济学或管理学", rows[2].notes)
+
+    def test_save_major_catalog_rows_upserts_major(self):
+        rows = parse_undergraduate_major_catalog_text("01 学科门类：哲学\n0101 哲学类\n010101 哲学")
+
+        first = save_major_catalog_rows(rows)
+        second = save_major_catalog_rows(rows)
+
+        self.assertEqual(first["created"], 1)
+        self.assertEqual(second["updated"], 1)
+        self.assertEqual(Major.objects.get(code="010101").name, "哲学")
 
 
 class ScoreSegmentParserTests(TestCase):
