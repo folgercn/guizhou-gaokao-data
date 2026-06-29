@@ -18,6 +18,7 @@
   <a class="stat-card" href="{% url 'college_list' %}?status=pending"><strong>{{ stats.college_pending }}</strong><span>院校待核验</span></a>
   <a class="stat-card" href="{% url 'college_list' %}?status=rejected"><strong>{{ stats.college_rejected }}</strong><span>院校已废弃</span></a>
   <div><strong>{{ stats.admission_units }}</strong><span>专业组</span></div>
+  <a class="stat-card" href="{% url 'rejected_admission_unit_list' %}"><strong>{{ stats.rejected_admission_units }}</strong><span>污染专业组</span></a>
   <a class="stat-card" href="{% url 'plan_major_list' %}"><strong>{{ stats.plan_majors_2026 }}</strong><span>2026计划专业</span></a>
   <a class="stat-card" href="{% url 'plan_major_list' %}?quality_status=ok"><strong>{{ stats.plan_quality_ok }}</strong><span>计划正常</span></a>
   <a class="stat-card" href="{% url 'plan_major_list' %}?quality_status=ocr_suspect"><strong>{{ stats.plan_quality_ocr }}</strong><span>OCR疑似</span></a>

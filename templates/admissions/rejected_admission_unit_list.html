@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% block title %}污染招生单元 - 贵州高考志愿资料库{% endblock %}
+
+{% block content %}
+<section class="page-title">
+  <h1>污染招生单元</h1>
+  <p>关联到已废弃院校的招生单元，需要回看原始文档修复归属。</p>
+</section>
+
+<section>
+  <h2>总数 {{ total }}</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>院校</th>
+        <th>批次</th>
+        <th>代码</th>
+        <th>专业数</th>
+        <th>专业样例</th>
+        <th>来源</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in page.object_list %}
+        {% with unit=item.unit %}
+          <tr>
+            <td><a href="{% url 'college_detail' unit.college.id %}">{{ unit.college.name|default:"<空>" }}</a></td>
+            <td>{{ unit.batch.get_track_display }} {{ unit.batch.batch_name }}</td>
+            <td class="mono">{{ unit.group_code }}</td>
+            <td>{{ item.major_count }}</td>
+            <td>
+              {% for code, name in item.major_examples %}
+                <div>{{ code }} {{ name }}</div>
+              {% empty %}
+                -
+              {% endfor %}
+            </td>
+            <td>
+              {% if unit.source_document %}
+                <a href="{% url 'document_detail' unit.source_document.id %}">原文</a>
+              {% else %}
+                -
+              {% endif %}
+            </td>
+          </tr>
+        {% endwith %}
+      {% empty %}
+        <tr><td colspan="6">暂无污染招生单元。</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% include "admissions/pagination.html" with page=page %}
+</section>
+{% endblock %}

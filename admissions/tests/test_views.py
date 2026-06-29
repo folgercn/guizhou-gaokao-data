@@ -29,6 +29,7 @@ class DashboardViewTests(TestCase):
         self.assertContains(dashboard, "院校需复核")
         self.assertContains(dashboard, "院校待核验")
         self.assertContains(dashboard, "院校已废弃")
+        self.assertContains(dashboard, "污染专业组")
         self.assertEqual(logs.status_code, 200)
         self.assertContains(logs, "采集日志")
 
@@ -67,6 +68,24 @@ class DashboardViewTests(TestCase):
         self.assertNotContains(response, "物理测试专业")
         self.assertContains(response, "需人工复核")
         self.assertContains(response, "预科")
+        self.assertContains(response, "原文")
+
+    def test_rejected_admission_unit_page_renders_polluted_units(self):
+        user = get_user_model().objects.create_user(username="pollution", password="secret")
+        self.client.force_login(user)
+        source = Source.objects.create(title="招生计划", source_type=Source.SourceType.ADMISSION_PLAN, url="https://example.test/plan")
+        document = SourceDocument.objects.create(source=source, title="2026计划", url="https://example.test/plan.pdf")
+        college = College.objects.create(name="", verification_status="rejected")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="history", batch_name="本科批")
+        unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001", source_document=document)
+        AdmissionUnitMajor.objects.create(unit=unit, major_code="101", major_name="法学")
+
+        response = self.client.get(reverse("rejected_admission_unit_list"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "污染招生单元")
+        self.assertContains(response, "0001")
+        self.assertContains(response, "法学")
         self.assertContains(response, "原文")
 
     def test_document_and_charter_pages_render_for_logged_in_user(self):

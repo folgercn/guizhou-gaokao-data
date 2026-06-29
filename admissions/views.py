@@ -4,6 +4,7 @@ from django.db.models import Count, Q
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, render
 
+from .services.admission_integrity import rejected_college_admission_units
 from .services.college_audit import college_conflict_ids, normalized_evidence_conflicts
 from .services.document_utils import document_preview, document_storage_path
 from .models import (
@@ -32,6 +33,7 @@ def dashboard(request):
         "college_pending": College.objects.filter(verification_status=VerificationStatus.PENDING).count(),
         "college_rejected": College.objects.filter(verification_status=VerificationStatus.REJECTED).count(),
         "admission_units": AdmissionUnit.objects.count(),
+        "rejected_admission_units": AdmissionUnit.objects.filter(college__verification_status=VerificationStatus.REJECTED).count(),
         "plan_majors_2026": AdmissionUnitMajor.objects.filter(unit__batch__year=2026).count(),
         "plan_quality_ok": AdmissionUnitMajor.objects.filter(unit__batch__year=2026, quality_status=AdmissionUnitMajor.QualityStatus.OK).count(),
         "plan_quality_ocr": AdmissionUnitMajor.objects.filter(unit__batch__year=2026, quality_status=AdmissionUnitMajor.QualityStatus.OCR_SUSPECT).count(),
@@ -115,6 +117,17 @@ def plan_major_list(request):
             "quality_groups": quality_groups,
             "special_groups": special_groups,
         },
+    )
+
+
+@login_required
+def rejected_admission_unit_list(request):
+    result = rejected_college_admission_units(limit=0)
+    page = Paginator(result["rows"], 50).get_page(request.GET.get("page"))
+    return render(
+        request,
+        "admissions/rejected_admission_unit_list.html",
+        {"page": page, "total": result["total"]},
     )
 
 
