@@ -5,13 +5,14 @@ from unittest.mock import Mock, patch
 from django.conf import settings
 from django.test import TestCase
 
-from admissions.models import AdmissionResult, AdmissionUnitMajor, CharterCoverage, CharterFact, College, CollegeMajorMetric, CollegeVerificationEvidence, CrawlRun, ScoreSegment, Source, SourceDocument
+from admissions.models import AdmissionResult, AdmissionUnitMajor, CharterCoverage, CharterFact, College, CollegeMajorMetric, CollegeRank, CollegeVerificationEvidence, CrawlRun, ScoreSegment, Source, SourceDocument
 from admissions.services import collect_source, seed_sources
 from admissions.services.admission_plan_text import extract_admission_plan_text
 from admissions.services.admission_plan_parser import ocr_tsv_column_lines, parse_admission_plan_document, parse_plan_lines, save_plan_rows
 from admissions.services.admission_result_parser import parse_result_lines, save_admission_result_rows
 from admissions.services.college_audit import audit_college_verification, normalized_evidence_conflicts
 from admissions.services.chsi_college import collect_chsi_college_evidence, parse_chsi_college_list, save_chsi_college_evidence
+from admissions.services.chsi_college_appraisal import parse_college_appraisal_rows, sync_chsi_college_appraisals
 from admissions.services.chsi_major_metrics import parse_major_metric_rows, save_major_metric_rows
 from admissions.services.chsi_profile_detail import parse_chsi_profile_detail, parse_intro_url
 from admissions.services.college_project_tags import parse_project_names, save_project_tags
@@ -380,6 +381,45 @@ class ChsiMajorMetricTests(TestCase):
         metric = CollegeMajorMetric.objects.get()
         self.assertEqual(metric.major_name, "法学")
         self.assertEqual(metric.vote_count, 120)
+
+
+class ChsiCollegeAppraisalTests(TestCase):
+    def test_parse_college_appraisal_rows_extracts_score_rows(self):
+        rows = parse_college_appraisal_rows(
+            {
+                "flag": True,
+                "msg": {"schappraisalinfo": [{"type": "综合", "avgRank": 4.6, "count": 1902}, {"type": "生活", "avgRank": 4.3, "count": 1872}]},
+            }
+        )
+
+        self.assertEqual(rows, [{"category": "综合", "score": 4.6, "count": 1902}, {"category": "生活", "score": 4.3, "count": 1872}])
+
+    def test_sync_chsi_college_appraisals_uses_saved_json_documents(self):
+        college = College.objects.create(name="测试大学")
+        source = Source.objects.create(
+            title="阳光高考院校专业评价接口",
+            source_type=Source.SourceType.COLLEGE_PROFILE,
+            url="https://example.test/appraisal",
+            parser_key="chsi_major_metrics",
+        )
+        path = settings.DATA_DIR / "raw" / "tests" / "college_appraisal.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('{"flag": true, "msg": {"schappraisalinfo": [{"type": "综合", "avgRank": 4.6, "count": 1902}]}}', encoding="utf-8")
+        SourceDocument.objects.create(
+            source=source,
+            title="阳光高考专业评价 测试大学",
+            url="https://example.test/appraisal/1",
+            storage_path="raw/tests/college_appraisal.json",
+            metadata={"school_name": college.name},
+        )
+
+        result = sync_chsi_college_appraisals()
+
+        self.assertEqual(result["created"], 1)
+        rank = CollegeRank.objects.get(college=college)
+        self.assertEqual(rank.ranking_name, "阳光高考院校满意度")
+        self.assertEqual(rank.category, "综合")
+        self.assertEqual(rank.rank_text, "4.6")
 
 
 class AdmissionPlanParserTests(TestCase):
