@@ -71,10 +71,11 @@ def document_list(request):
 def document_detail(request, document_id):
     document = get_object_or_404(SourceDocument.objects.select_related("source"), id=document_id)
     charters = CharterCoverage.objects.filter(source_document=document).order_by("school_name")
+    facts = document.charter_facts.select_related("college").order_by("fact_type", "keyword")
     return render(
         request,
         "admissions/document_detail.html",
-        {"document": document, "preview": document_preview(document), "charters": charters},
+        {"document": document, "preview": document_preview(document), "charters": charters, "facts": facts},
     )
 
 

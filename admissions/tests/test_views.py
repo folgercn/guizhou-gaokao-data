@@ -3,7 +3,7 @@ from django.conf import settings
 from django.test import TestCase
 from django.urls import reverse
 
-from admissions.models import CharterCoverage, College, CollegeVerificationEvidence, Source, SourceDocument
+from admissions.models import CharterCoverage, CharterFact, College, CollegeVerificationEvidence, Source, SourceDocument
 
 
 class DashboardViewTests(TestCase):
@@ -36,13 +36,22 @@ class DashboardViewTests(TestCase):
             content_type="text/html",
             metadata={"school_name": "测试大学", "text_chars": 20},
         )
-        CharterCoverage.objects.create(
+        charter = CharterCoverage.objects.create(
             source=source,
             year=2026,
             school_name="测试大学",
             school_id="1",
             status=CharterCoverage.Status.FETCHED,
             source_document=document,
+        )
+        college = College.objects.create(name="测试大学")
+        CharterFact.objects.create(
+            charter=charter,
+            college=college,
+            source_document=document,
+            fact_type=CharterFact.FactType.ADJUSTMENT,
+            keyword="服从调剂",
+            snippet="服从调剂的考生可调剂录取",
         )
 
         sources = self.client.get(reverse("source_list"), {"q": "阳光高考"})
@@ -53,9 +62,10 @@ class DashboardViewTests(TestCase):
         charters = self.client.get(reverse("charter_list"), {"q": "测试大学"})
 
         self.assertContains(sources, "阳光高考招生章程")
-        self.assertContains(colleges, "没有匹配院校")
+        self.assertContains(colleges, "测试大学")
         self.assertContains(documents, "测试大学招生章程")
         self.assertContains(detail, "结构化摘要")
+        self.assertContains(detail, "服从调剂")
         self.assertContains(detail, "本地原文文件不存在")
         self.assertEqual(raw.status_code, 404)
         self.assertContains(charters, "查看原文")

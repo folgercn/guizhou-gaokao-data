@@ -26,6 +26,7 @@ class CharterCoverage(TimeStampedModel):
     status = models.CharField("状态", max_length=20, choices=Status.choices, default=Status.DISCOVERED)
     source_document = models.ForeignKey(SourceDocument, verbose_name="原始文档", on_delete=models.SET_NULL, null=True, blank=True)
     error_message = models.TextField("错误信息", blank=True)
+    fact_parsed_at = models.DateTimeField("结构化解析时间", null=True, blank=True)
 
     class Meta:
         verbose_name = "招生章程覆盖"

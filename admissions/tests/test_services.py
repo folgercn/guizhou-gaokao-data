@@ -3,11 +3,12 @@ from unittest.mock import Mock, patch
 from django.conf import settings
 from django.test import TestCase
 
-from admissions.models import CharterCoverage, College, CollegeVerificationEvidence, CrawlRun, Source, SourceDocument
+from admissions.models import CharterCoverage, CharterFact, College, CollegeVerificationEvidence, CrawlRun, Source, SourceDocument
 from admissions.services import collect_source, seed_sources
 from admissions.services.college_audit import audit_college_verification, normalized_evidence_conflicts
 from admissions.services.chsi_college import collect_chsi_college_evidence, parse_chsi_college_list, save_chsi_college_evidence
 from admissions.services.college_verification import build_charter_evidence
+from admissions.services.charter_facts import parse_all_charter_facts, parse_charter_facts, snippets_for_keyword
 from admissions.services.document_utils import document_preview
 from admissions.services.moe_college import parse_moe_college_rows, save_moe_college_evidence
 
@@ -178,6 +179,66 @@ class CollegeVerificationTests(TestCase):
         self.assertEqual(same.verification_status, "pending")
         self.assertEqual(real.verification_status, "needs_review")
         self.assertEqual(result["needs_review"], 1)
+
+
+class CharterFactTests(TestCase):
+    def test_snippets_for_keyword_limits_and_extracts_context(self):
+        snippets = snippets_for_keyword("第一条 服从调剂的考生可在专业组内调剂录取。第二条 体检要求按规定执行。", "调剂")
+
+        self.assertEqual(len(snippets), 1)
+        self.assertIn("专业组内", snippets[0])
+
+    def test_parse_charter_facts_creates_keyword_facts(self):
+        source = Source.objects.create(title="阳光高考招生章程", source_type=Source.SourceType.CHARTER, url="https://example.test")
+        path = settings.DATA_DIR / "raw" / "tests" / "charter_fact.html"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("<html><body>录取规则：服从调剂的考生可调剂录取。体检要求按国家规定执行。学费每年5000元。</body></html>", encoding="utf-8")
+        document = SourceDocument.objects.create(
+            source=source,
+            title="测试章程",
+            url="https://example.test/charter",
+            content_type="text/html",
+            storage_path="raw/tests/charter_fact.html",
+        )
+        charter = CharterCoverage.objects.create(
+            source=source,
+            year=2026,
+            school_name="测试大学",
+            school_id="1",
+            status=CharterCoverage.Status.FETCHED,
+            source_document=document,
+        )
+
+        result = parse_charter_facts(charter)
+
+        self.assertGreaterEqual(result["created"], 3)
+        self.assertTrue(CharterFact.objects.filter(fact_type=CharterFact.FactType.ADJUSTMENT, keyword="服从调剂").exists())
+
+    def test_parse_all_charter_facts_skips_existing_by_default(self):
+        source = Source.objects.create(title="阳光高考招生章程", source_type=Source.SourceType.CHARTER, url="https://example.test")
+        path = settings.DATA_DIR / "raw" / "tests" / "charter_fact_skip.html"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("<html><body>录取规则：服从调剂。学费5000元。</body></html>", encoding="utf-8")
+        document = SourceDocument.objects.create(
+            source=source,
+            title="测试章程",
+            url="https://example.test/charter",
+            content_type="text/html",
+            storage_path="raw/tests/charter_fact_skip.html",
+        )
+        charter = CharterCoverage.objects.create(
+            source=source,
+            year=2026,
+            school_name="测试大学",
+            school_id="1",
+            status=CharterCoverage.Status.FETCHED,
+            source_document=document,
+        )
+        parse_charter_facts(charter)
+
+        result = parse_all_charter_facts()
+
+        self.assertEqual(result["processed"], 0)
 
 
 CHSI_COLLEGE_HTML = """
