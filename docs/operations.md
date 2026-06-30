@@ -75,6 +75,19 @@
 .venv/bin/python manage.py audit_plan_major_quality --year 2026 --limit 10
 ```
 
+复核进度：
+
+```bash
+.venv/bin/python manage.py audit_plan_major_review --year 2026 --issues-only --limit 10
+```
+
+质量正常的计划专业可批量确认为已核验，避免和真正问题混在一起：
+
+```bash
+.venv/bin/python manage.py mark_plan_major_review --year 2026 --quality-status ok --current-review-status pending --status confirmed --note 自动确认质量正常专业
+.venv/bin/python manage.py mark_plan_major_review --year 2026 --quality-status ok --current-review-status pending --status confirmed --note 自动确认质量正常专业 --apply
+```
+
 页面核验入口：
 
 - `/enrollment-plans/`：按年份、科类、批次、院校、专业查询贵州招生计划。
