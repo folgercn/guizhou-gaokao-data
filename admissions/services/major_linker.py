@@ -3,23 +3,30 @@ import re
 from admissions.models import AdmissionUnitMajor, Major, MajorCategory
 
 
-def link_admission_majors_to_catalog(limit=None, force=False, dry_run=False, progress=None):
+def link_admission_majors_to_catalog(year=None, limit=None, force=False, dry_run=False, progress=None):
     major_map = _major_name_map()
     category_map = _major_category_name_map()
     queryset = AdmissionUnitMajor.objects.select_related("major", "unit__batch").order_by("id")
+    if year:
+        queryset = queryset.filter(unit__batch__year=year)
     if not force:
         queryset = queryset.filter(major__isnull=True)
     if limit:
         queryset = queryset[:limit]
 
     total = queryset.count() if hasattr(queryset, "count") else len(queryset)
-    linked = category_linked = skipped = cleared = 0
+    linked = category_linked = skipped = cleared = changed = 0
+    examples = []
     for index, unit_major in enumerate(queryset, start=1):
         level = _catalog_level_for_unit_major(unit_major)
         category = _match_major_category(category_map, level, unit_major.major_name) if level and _prefers_major_category(unit_major.major_name) else None
         major = _match_major(major_map, level, unit_major.major_name) if level and not category else None
         category = category or (_match_major_category(category_map, level, unit_major.major_name) if level and not major else None)
         if major:
+            should_change = unit_major.major_id != major.id or unit_major.major_category_id
+            if should_change:
+                changed += 1
+                _append_change_example(examples, unit_major, "major", major)
             if unit_major.major_id != major.id or unit_major.major_category_id:
                 if not dry_run:
                     unit_major.major = major
@@ -27,6 +34,10 @@ def link_admission_majors_to_catalog(limit=None, force=False, dry_run=False, pro
                     unit_major.save(update_fields=["major", "major_category", "updated_at"])
             linked += 1
         elif category:
+            should_change = unit_major.major_category_id != category.id or unit_major.major_id
+            if should_change:
+                changed += 1
+                _append_change_example(examples, unit_major, "category", category)
             if unit_major.major_category_id != category.id or unit_major.major_id:
                 if not dry_run:
                     unit_major.major = None
@@ -34,6 +45,8 @@ def link_admission_majors_to_catalog(limit=None, force=False, dry_run=False, pro
                     unit_major.save(update_fields=["major", "major_category", "updated_at"])
             category_linked += 1
         elif force and (unit_major.major_id or unit_major.major_category_id):
+            changed += 1
+            _append_change_example(examples, unit_major, "clear", None)
             if not dry_run:
                 unit_major.major = None
                 unit_major.major_category = None
@@ -44,7 +57,32 @@ def link_admission_majors_to_catalog(limit=None, force=False, dry_run=False, pro
             skipped += 1
         if progress and (index == 1 or index % 1000 == 0 or index == total):
             progress(index, total, linked + category_linked, skipped, cleared)
-    return {"total": total, "linked": linked, "category_linked": category_linked, "skipped": skipped, "cleared": cleared}
+    return {
+        "total": total,
+        "linked": linked,
+        "category_linked": category_linked,
+        "skipped": skipped,
+        "cleared": cleared,
+        "changed": changed,
+        "examples": examples,
+    }
+
+
+def _append_change_example(examples, unit_major, target_type, target):
+    if len(examples) >= 30:
+        return
+    examples.append(
+        {
+            "id": unit_major.id,
+            "college": unit_major.unit.college.name,
+            "major_code": unit_major.major_code,
+            "major_name": unit_major.major_name,
+            "from_major": unit_major.major.name if unit_major.major_id else "",
+            "from_category": unit_major.major_category.name if unit_major.major_category_id else "",
+            "target_type": target_type,
+            "to": getattr(target, "name", "") if target else "",
+        }
+    )
 
 
 def _major_name_map():

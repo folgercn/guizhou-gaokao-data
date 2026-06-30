@@ -1635,6 +1635,28 @@ class MajorLinkerTests(TestCase):
         self.assertIsNone(unit_major.major)
         self.assertIsNone(unit_major.major_category)
         self.assertEqual(major.name, "计算机科学与技术")
+        self.assertEqual(result["changed"], 1)
+
+    def test_link_admission_majors_filters_by_year(self):
+        major = Major.objects.create(code="080901", name="计算机科学与技术", education_level=Major.EducationLevel.UNDERGRADUATE)
+        college = College.objects.create(name="测试大学")
+        batch_2025 = AdmissionBatch.objects.create(year=2025, province="贵州", category="普通类", track="physics", batch_name="本科批")
+        batch_2026 = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="本科批")
+        unit_2025 = AdmissionUnit.objects.create(batch=batch_2025, college=college, group_code="0001")
+        unit_2026 = AdmissionUnit.objects.create(batch=batch_2026, college=college, group_code="0002")
+        row_2025 = AdmissionUnitMajor.objects.create(unit=unit_2025, major_code="101", major_name="计算机科学与技术")
+        row_2026 = AdmissionUnitMajor.objects.create(unit=unit_2026, major_code="101", major_name="计算机科学与技术")
+
+        result = link_admission_majors_to_catalog(year=2026)
+
+        row_2025.refresh_from_db()
+        row_2026.refresh_from_db()
+        self.assertEqual(result["total"], 1)
+        self.assertEqual(result["changed"], 1)
+        self.assertEqual(result["examples"][0]["target_type"], "major")
+        self.assertEqual(result["examples"][0]["to"], "计算机科学与技术")
+        self.assertIsNone(row_2025.major)
+        self.assertEqual(row_2026.major, major)
 
     def test_link_admission_majors_does_not_link_vocational_batches_to_undergraduate_catalog(self):
         Major.objects.create(code="120801", name="电子商务", education_level=Major.EducationLevel.UNDERGRADUATE)

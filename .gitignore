@@ -1,5 +1,6 @@
 .env
 .venv/
+.venv-ocr/
 __pycache__/
 *.py[cod]
 db.sqlite3
@@ -7,6 +8,7 @@ data/raw/
 data/extracted/
 data/processed/
 data/backups/
+data/ocr_benchmark/
 .DS_Store
 .pytest_cache/
 htmlcov/
