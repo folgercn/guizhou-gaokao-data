@@ -35,6 +35,38 @@
       {% endfor %}
     </select>
   </label>
+  <label>
+    计划从
+    <input type="number" name="plan_min" value="{{ plan_min }}">
+  </label>
+  <label>
+    计划到
+    <input type="number" name="plan_max" value="{{ plan_max }}">
+  </label>
+  <label>
+    学费从
+    <input type="number" name="tuition_min" value="{{ tuition_min }}">
+  </label>
+  <label>
+    学费到
+    <input type="number" name="tuition_max" value="{{ tuition_max }}">
+  </label>
+  <label>
+    合作办学
+    <select name="sino_foreign">
+      <option value="">全部</option>
+      <option value="1" {% if sino_foreign == "1" %}selected{% endif %}>只看合作办学</option>
+      <option value="0" {% if sino_foreign == "0" %}selected{% endif %}>排除合作办学</option>
+    </select>
+  </label>
+  <label>
+    调剂
+    <select name="adjustment">
+      <option value="">全部</option>
+      <option value="1" {% if adjustment == "1" %}selected{% endif %}>存在调剂</option>
+      <option value="0" {% if adjustment == "0" %}selected{% endif %}>不调剂</option>
+    </select>
+  </label>
   <button type="submit">筛选</button>
 </form>
 
