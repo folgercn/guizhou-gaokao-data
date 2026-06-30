@@ -127,6 +127,17 @@
 - 院校排名：展示已采集的排名来源。
 - 专业评价指标：展示专业满意度、推荐指数、推荐人数等阳光高考指标。
 
+## 章程事实
+
+页面查询入口：
+
+- `/charter-facts/`：跨院校查询招生章程结构化事实。
+- `/charter-facts/?fact_type=adjustment`：专业调剂相关片段。
+- `/charter-facts/?fact_type=transfer_major`：转专业相关片段。
+- `/charter-facts/?fact_type=sino_foreign`：中外合作相关片段。
+- `/charter-facts/?fact_type=body_limit`：体检限制相关片段。
+- `/charter-facts/?fact_type=language_limit`：语种限制相关片段。
+
 ## 基础质量审计
 
 ```bash

@@ -43,6 +43,10 @@
   <a class="stat-card" href="{% url 'charter_list' %}?status=fetched"><strong>{{ stats.charter_fetched }}</strong><span>已采章程</span></a>
   <a class="stat-card" href="{% url 'charter_list' %}?status=no_info"><strong>{{ stats.charter_no_info }}</strong><span>暂无章程</span></a>
   <a class="stat-card" href="{% url 'charter_list' %}?status=failed"><strong>{{ stats.charter_failed }}</strong><span>章程失败</span></a>
+  <a class="stat-card" href="{% url 'charter_fact_list' %}"><strong>{{ stats.charter_facts }}</strong><span>章程事实</span></a>
+  <a class="stat-card" href="{% url 'charter_fact_list' %}?fact_type=adjustment"><strong>{{ stats.charter_adjustment_facts }}</strong><span>调剂事实</span></a>
+  <a class="stat-card" href="{% url 'charter_fact_list' %}?fact_type=transfer_major"><strong>{{ stats.charter_transfer_facts }}</strong><span>转专业</span></a>
+  <a class="stat-card" href="{% url 'charter_fact_list' %}?fact_type=sino_foreign"><strong>{{ stats.charter_sino_foreign_facts }}</strong><span>中外合作</span></a>
 </section>
 
 <section class="split">

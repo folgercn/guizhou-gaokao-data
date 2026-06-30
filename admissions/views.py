@@ -16,6 +16,7 @@ from .models import (
     AdmissionUnitMajor,
     AdmissionResult,
     CharterCoverage,
+    CharterFact,
     College,
     CollegeMajorMetric,
     CollegeRank,
@@ -78,6 +79,10 @@ def dashboard(request):
         "charter_fetched": CharterCoverage.objects.filter(status=CharterCoverage.Status.FETCHED).count(),
         "charter_no_info": CharterCoverage.objects.filter(status=CharterCoverage.Status.NO_INFO).count(),
         "charter_failed": CharterCoverage.objects.filter(status=CharterCoverage.Status.FAILED).count(),
+        "charter_facts": CharterFact.objects.count(),
+        "charter_adjustment_facts": CharterFact.objects.filter(fact_type=CharterFact.FactType.ADJUSTMENT).count(),
+        "charter_transfer_facts": CharterFact.objects.filter(fact_type=CharterFact.FactType.TRANSFER_MAJOR).count(),
+        "charter_sino_foreign_facts": CharterFact.objects.filter(fact_type=CharterFact.FactType.SINO_FOREIGN).count(),
     }
     source_groups = Source.objects.values("source_type").annotate(total=Count("id")).order_by("source_type")
     latest_runs = CrawlRun.objects.select_related("source").order_by("-started_at")[:10]
