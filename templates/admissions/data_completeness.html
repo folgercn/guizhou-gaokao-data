@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}数据缺口 - 贵州高考志愿资料库{% endblock %}
+
+{% block content %}
+<section class="page-title">
+  <h1>数据缺口</h1>
+  <p>按 {{ year }} 招生计划院校和科类核对章程、录取结果、专业目录关联和计划质量问题。</p>
+</section>
+
+<section class="stats-grid">
+  <div><strong>{{ summary.college_track_count }}</strong><span>院校科类</span></div>
+  <a class="stat-card" href="?year={{ year }}&result_year={{ result_year }}&track={{ track }}&gap=missing_charter"><strong>{{ summary.missing_charter }}</strong><span>缺章程</span></a>
+  <a class="stat-card" href="?year={{ year }}&result_year={{ result_year }}&track={{ track }}&gap=missing_results"><strong>{{ summary.missing_results }}</strong><span>缺录取结果</span></a>
+  <a class="stat-card" href="?year={{ year }}&result_year={{ result_year }}&track={{ track }}&gap=quality_issues"><strong>{{ summary.quality_issues }}</strong><span>计划质量问题</span></a>
+  <a class="stat-card" href="?year={{ year }}&result_year={{ result_year }}&track={{ track }}&gap=unlinked_majors"><strong>{{ summary.unlinked_majors }}</strong><span>未关联专业目录</span></a>
+</section>
+
+<form class="filters" method="get">
+  <label>
+    计划年份
+    <input type="number" name="year" value="{{ year }}">
+  </label>
+  <label>
+    录取结果年份
+    <input type="number" name="result_year" value="{{ result_year }}">
+  </label>
+  <label>
+    科类
+    <select name="track">
+      <option value="">全部</option>
+      {% for value, label in tracks %}
+        <option value="{{ value }}" {% if track == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>
+    缺口
+    <select name="gap">
+      <option value="">全部</option>
+      {% for value, label in gap_types %}
+        <option value="{{ value }}" {% if gap == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button type="submit">筛选</button>
+</form>
+
+<section>
+  <table>
+    <thead>
+      <tr>
+        <th>院校</th>
+        <th>科类</th>
+        <th>专业组</th>
+        <th>计划专业</th>
+        <th>未关联</th>
+        <th>质量问题</th>
+        <th>章程</th>
+        <th>{{ result_year }}录取结果</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in page.object_list %}
+        <tr>
+          <td><a href="{% url 'college_detail' row.college_id %}">{{ row.college_name }}</a></td>
+          <td>{{ row.track_label }}</td>
+          <td>{{ row.unit_count }}</td>
+          <td>{{ row.major_count }}</td>
+          <td>
+            {% if row.unlinked_major_count %}
+              <a href="{% url 'plan_major_list' %}?year={{ year }}&track={{ row.track }}&quality_status=unlinked">{{ row.unlinked_major_count }}</a>
+            {% else %}
+              0
+            {% endif %}
+          </td>
+          <td>
+            {% if row.quality_issue_count %}
+              <a href="{% url 'plan_major_list' %}?year={{ year }}&track={{ row.track }}&issue_only=1">{{ row.quality_issue_count }}</a>
+            {% else %}
+              0
+            {% endif %}
+          </td>
+          <td>
+            {% if row.charter_document_id %}
+              <a href="{% url 'document_detail' row.charter_document_id %}">{{ row.charter_status_label }}</a>
+            {% else %}
+              {{ row.charter_status_label }}
+            {% endif %}
+          </td>
+          <td>{{ row.result_count }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="8">暂无缺口。</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% include "admissions/pagination.html" with page=page %}
+</section>
+{% endblock %}

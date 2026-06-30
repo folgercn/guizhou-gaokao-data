@@ -1,9 +1,11 @@
 from django.urls import path
 
 from . import views
+from .view_parts.data_completeness import data_completeness
 
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),
+    path("completeness/", data_completeness, name="data_completeness"),
     path("sources/", views.source_list, name="source_list"),
     path("plan-majors/", views.plan_major_list, name="plan_major_list"),
     path("plan-majors/<int:major_id>/", views.plan_major_detail, name="plan_major_detail"),
