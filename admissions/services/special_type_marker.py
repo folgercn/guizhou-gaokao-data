@@ -32,7 +32,7 @@ def classify_special_type(major_name, batch_name=""):
         return AdmissionUnitMajor.SpecialType.PREPARATORY
     if re.search(r"(试验班|实验班|拔尖|卓越)", text):
         return AdmissionUnitMajor.SpecialType.EXPERIMENTAL_CLASS
-    if "艺术" in batch or re.search(r"(音乐|绘画|动画|美术|设计|舞蹈|表演|戏剧|编导|播音)", text):
+    if "艺术" in batch or re.search(r"(音乐|绘画|动画|美术|艺术设计|视觉传达设计|环境设计|产品设计|服装与服饰设计|数字媒体艺术|舞蹈|表演|戏剧|编导|播音)", text):
         return AdmissionUnitMajor.SpecialType.ART
     if re.search(r"(军官|指挥|公安|警务|侦查|治安|边防|作战|军事|舰艇|潜艇|火箭军|国防)", text):
         return AdmissionUnitMajor.SpecialType.MILITARY_POLICE

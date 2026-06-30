@@ -86,6 +86,8 @@ class UnlinkedMajorAuditTests(TestCase):
             "经济管理试验班": "experimental_class",
             "金融学学地点:校区": "ocr_noise",
             "历史学类]": "ocr_noise",
+            "环境设计": "art",
+            "机械设计制造及其自动": "manual_review",
             "英语学限限": "ocr_noise",
             "护理学色弱考生不予录取，学地": "ocr_noise",
             "低空智联网技术高职（专科）": "ocr_noise",
@@ -137,6 +139,8 @@ class SpecialTypeMarkerTests(TestCase):
         self.assertEqual(classify_special_type("工科试验班（未来能源）"), AdmissionUnitMajor.SpecialType.EXPERIMENTAL_CLASS)
         self.assertEqual(classify_special_type("作战指挥（特种兵分队指挥军官）"), AdmissionUnitMajor.SpecialType.MILITARY_POLICE)
         self.assertEqual(classify_special_type("音乐表演（民族）"), AdmissionUnitMajor.SpecialType.ART)
+        self.assertEqual(classify_special_type("环境设计"), AdmissionUnitMajor.SpecialType.ART)
+        self.assertEqual(classify_special_type("机械设计制造及其自动"), "")
         self.assertEqual(classify_special_type("计算机科学与技术"), "")
 
     def test_mark_special_plan_majors_updates_rows(self):
@@ -295,28 +299,59 @@ class PlanMajorReviewTests(TestCase):
         college = College.objects.create(name="测试大学")
         batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="history", batch_name="本科批")
         unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001")
-        issue = AdmissionUnitMajor.objects.create(unit=unit, major_code="101", major_name="英语学限限", quality_status=AdmissionUnitMajor.QualityStatus.OCR_SUSPECT)
+        issue = AdmissionUnitMajor.objects.create(
+            unit=unit,
+            major_code="101",
+            major_name="英语学限限",
+            quality_status=AdmissionUnitMajor.QualityStatus.OCR_SUSPECT,
+            special_type=AdmissionUnitMajor.SpecialType.PREPARATORY,
+        )
         normal = AdmissionUnitMajor.objects.create(unit=unit, major_code="102", major_name="法学", quality_status=AdmissionUnitMajor.QualityStatus.OK)
+        other_issue = AdmissionUnitMajor.objects.create(
+            unit=unit,
+            major_code="103",
+            major_name="公安学",
+            quality_status=AdmissionUnitMajor.QualityStatus.OCR_SUSPECT,
+            special_type=AdmissionUnitMajor.SpecialType.MILITARY_POLICE,
+        )
 
-        preview = bulk_update_plan_major_review(year=2026, issues_only=True, user=user, review_note="批量确认")
+        preview = bulk_update_plan_major_review(
+            year=2026,
+            issues_only=True,
+            special_type=AdmissionUnitMajor.SpecialType.PREPARATORY,
+            user=user,
+            review_note="批量确认",
+        )
 
         issue.refresh_from_db()
         normal.refresh_from_db()
+        other_issue.refresh_from_db()
         self.assertEqual(preview["matched"], 1)
         self.assertEqual(preview["updated"], 0)
         self.assertEqual(issue.review_status, AdmissionUnitMajor.ReviewStatus.PENDING)
         self.assertEqual(normal.review_status, AdmissionUnitMajor.ReviewStatus.PENDING)
+        self.assertEqual(other_issue.review_status, AdmissionUnitMajor.ReviewStatus.PENDING)
 
-        result = bulk_update_plan_major_review(year=2026, issues_only=True, user=user, review_note="批量确认", dry_run=False)
+        result = bulk_update_plan_major_review(
+            year=2026,
+            issues_only=True,
+            special_type=AdmissionUnitMajor.SpecialType.PREPARATORY,
+            user=user,
+            review_note="批量确认",
+            dry_run=False,
+        )
 
         issue.refresh_from_db()
         normal.refresh_from_db()
+        other_issue.refresh_from_db()
         self.assertEqual(result["updated"], 1)
+        self.assertEqual(result["special_type"], AdmissionUnitMajor.SpecialType.PREPARATORY)
         self.assertEqual(issue.review_status, AdmissionUnitMajor.ReviewStatus.CONFIRMED)
         self.assertEqual(issue.review_note, "批量确认")
         self.assertEqual(issue.reviewed_by, user)
         self.assertIsNotNone(issue.reviewed_at)
         self.assertEqual(normal.review_status, AdmissionUnitMajor.ReviewStatus.PENDING)
+        self.assertEqual(other_issue.review_status, AdmissionUnitMajor.ReviewStatus.PENDING)
 
 
 class PlanQualityAuditTests(TestCase):

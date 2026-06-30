@@ -98,6 +98,13 @@
 .venv/bin/python manage.py mark_plan_major_review --year 2026 --quality-status ok --current-review-status pending --status confirmed --note 自动确认质量正常专业 --apply
 ```
 
+已识别为预科、试验班、军警等特殊招生项时，可按特殊类型精确批量确认；艺术类和 OCR 疑似先人工看样例：
+
+```bash
+.venv/bin/python manage.py mark_plan_major_review --year 2026 --quality-status manual_review --special-type preparatory --current-review-status pending --status confirmed --note 自动确认已识别预科特殊招生项
+.venv/bin/python manage.py mark_plan_major_review --year 2026 --quality-status manual_review --special-type preparatory --current-review-status pending --status confirmed --note 自动确认已识别预科特殊招生项 --apply
+```
+
 页面核验入口：
 
 - `/enrollment-plans/`：按年份、科类、批次、院校、专业查询贵州招生计划。

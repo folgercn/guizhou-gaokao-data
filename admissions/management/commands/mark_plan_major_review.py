@@ -12,6 +12,7 @@ class Command(BaseCommand):
         parser.add_argument("--year", type=int, default=2026)
         parser.add_argument("--track", choices=["", "physics", "history"], default="")
         parser.add_argument("--quality-status", choices=[value for value, _label in AdmissionUnitMajor.QualityStatus.choices], default="")
+        parser.add_argument("--special-type", choices=[value for value, _label in AdmissionUnitMajor.SpecialType.choices], default="")
         parser.add_argument("--current-review-status", choices=[value for value, _label in AdmissionUnitMajor.ReviewStatus.choices], default="")
         parser.add_argument("--status", choices=[value for value, _label in AdmissionUnitMajor.ReviewStatus.choices], default=AdmissionUnitMajor.ReviewStatus.CONFIRMED)
         parser.add_argument("--note", default="")
@@ -29,6 +30,7 @@ class Command(BaseCommand):
             user=user,
             track=options["track"],
             quality_status=options["quality_status"],
+            special_type=options["special_type"],
             current_review_status=options["current_review_status"],
             issues_only=options["issues_only"],
             limit=options.get("limit"),

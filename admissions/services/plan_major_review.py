@@ -60,6 +60,7 @@ def bulk_update_plan_major_review(
     user=None,
     track="",
     quality_status="",
+    special_type="",
     current_review_status="",
     issues_only=False,
     limit=None,
@@ -71,6 +72,8 @@ def bulk_update_plan_major_review(
         rows = rows.filter(unit__batch__track=track)
     if quality_status:
         rows = rows.filter(quality_status=quality_status)
+    if special_type:
+        rows = rows.filter(special_type=special_type)
     if current_review_status:
         rows = rows.filter(review_status=current_review_status)
     if issues_only:
@@ -94,6 +97,7 @@ def bulk_update_plan_major_review(
         "year": year,
         "track": track,
         "quality_status": quality_status,
+        "special_type": special_type,
         "current_review_status": current_review_status,
         "issues_only": issues_only,
         "target_status": status,
