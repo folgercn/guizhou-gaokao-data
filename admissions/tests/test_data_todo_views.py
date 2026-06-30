@@ -1,4 +1,7 @@
+from io import StringIO
+
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 
@@ -40,3 +43,15 @@ class DataTodoViewTests(TestCase):
         self.assertContains(response, "quality_status=ocr_suspect")
         self.assertContains(response, "gap=missing_charter")
         self.assertContains(response, "status=no_info")
+
+    def test_audit_data_todo_command_outputs_counts_and_urls(self):
+        College.objects.create(name="命令待办大学", verification_status=VerificationStatus.PENDING)
+        out = StringIO()
+
+        call_command("audit_data_todo", stdout=out)
+
+        output = out.getvalue()
+        self.assertIn("2026 数据待办", output)
+        self.assertIn("待处理合计", output)
+        self.assertIn("/completeness/?year=2026&result_year=2025&gap=missing_charter", output)
+        self.assertIn("/colleges/verification-issues/?status=pending", output)

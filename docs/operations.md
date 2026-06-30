@@ -85,6 +85,12 @@
 .venv/bin/python manage.py audit_plan_major_review --year 2026 --issues-only --limit 10
 ```
 
+当前数据待办和处理入口：
+
+```bash
+.venv/bin/python manage.py audit_data_todo
+```
+
 质量正常的计划专业可批量确认为已核验，避免和真正问题混在一起：
 
 ```bash
