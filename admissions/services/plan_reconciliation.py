@@ -22,6 +22,8 @@ def build_plan_reconciliation(document_id=3183, parser_version="ppocr_v5_bbox_v1
     document = SourceDocument.objects.get(id=document_id)
     staged = _staged_rows(document, parser_version, include_sports_art=include_sports_art)
     main = _main_majors(document)
+    plans = _enrollment_plans(document)
+    has_staging_base = staged.exists()
     staged_by_key = _latest_staged_by_key(staged)
     staged_keys = {_row_key(row) for row in staged if row.college_code and row.major_code}
     main_keys = {_major_key(major) for major in main}
@@ -29,25 +31,29 @@ def build_plan_reconciliation(document_id=3183, parser_version="ppocr_v5_bbox_v1
     split_units = _split_unit_groups(document)
     staged_total = sum(row.plan_count or 0 for row in staged_by_key.values())
     main_total = sum(major.plan_count or 0 for major in main)
+    plan_table_total = sum(plan.plan_count or 0 for plan in plans)
     return {
         "document_id": document.id,
         "parser_version": parser_version,
+        "has_staging_base": has_staging_base,
         "staged_rows": staged.count(),
         "staged_keys": len(staged_keys),
         "duplicate_staged_keys": staged.count() - len(staged_keys),
         "main_majors": main.count(),
-        "matched": len(staged_keys & main_keys),
-        "missing_in_main": len(staged_keys - main_keys),
-        "ghost_majors": len(main_keys - staged_keys),
+        "matched": len(staged_keys & main_keys) if has_staging_base else 0,
+        "missing_in_main": len(staged_keys - main_keys) if has_staging_base else 0,
+        "ghost_majors": len(main_keys - staged_keys) if has_staging_base else 0,
         "staged_plan_total": staged_total,
         "main_plan_total": main_total,
         "plan_total_delta": main_total - staged_total,
+        "enrollment_plan_total": plan_table_total,
+        "enrollment_plan_delta": plan_table_total - main_total,
         "duplicate_plan_groups": len(duplicate_plans),
         "duplicate_plan_rows": sum(group["count"] - 1 for group in duplicate_plans),
         "split_unit_groups": len(split_units),
         "examples": {
-            "missing_in_main": sorted(staged_keys - main_keys)[:limit],
-            "ghost_majors": sorted(main_keys - staged_keys)[:limit],
+            "missing_in_main": sorted(staged_keys - main_keys)[:limit] if has_staging_base else [],
+            "ghost_majors": sorted(main_keys - staged_keys)[:limit] if has_staging_base else [],
             "duplicate_plans": duplicate_plans[:limit],
             "split_units": split_units[:limit],
         },
@@ -73,6 +79,27 @@ def deduplicate_enrollment_plans(document_id=3183, apply=False):
         remove_ids = [plan.id for plan in plans[1:]]
         deleted += EnrollmentPlan.objects.filter(id__in=remove_ids).delete()[0]
     return {"document_id": document.id, "apply": True, "groups": len(groups), "deleted": deleted, "updated": updated}
+
+
+@transaction.atomic
+def sync_enrollment_plan_counts(document_id=3183, apply=False):
+    document = SourceDocument.objects.get(id=document_id)
+    plans = _enrollment_plans(document).select_related("unit_major")
+    mismatches = []
+    for plan in plans:
+        if not plan.unit_major:
+            continue
+        expected = plan.unit_major.plan_count or 0
+        if plan.plan_count != expected:
+            mismatches.append((plan, expected))
+    if not apply:
+        return {"document_id": document.id, "apply": False, "mismatches": len(mismatches), "updated": 0}
+    updated = 0
+    for plan, expected in mismatches:
+        plan.plan_count = expected
+        plan.save(update_fields=["plan_count", "updated_at"])
+        updated += 1
+    return {"document_id": document.id, "apply": True, "mismatches": len(mismatches), "updated": updated}
 
 
 @transaction.atomic
@@ -168,11 +195,15 @@ def _normalize_major_name(value):
 
 
 def _duplicate_plan_groups(document):
-    plans = EnrollmentPlan.objects.filter(Q(source_document=document) | Q(unit_major__source_document=document) | Q(unit__source_document=document))
+    plans = _enrollment_plans(document)
     grouped = defaultdict(list)
     for plan in plans.only("id", "year", "batch_id", "unit_id", "unit_major_id"):
         grouped[(plan.year, plan.batch_id, plan.unit_id, plan.unit_major_id)].append(plan.id)
     return [{"key": key, "count": len(ids), "ids": sorted(ids)} for key, ids in grouped.items() if len(ids) > 1]
+
+
+def _enrollment_plans(document):
+    return EnrollmentPlan.objects.filter(Q(source_document=document) | Q(unit_major__source_document=document) | Q(unit__source_document=document))
 
 
 def _split_unit_groups(document):

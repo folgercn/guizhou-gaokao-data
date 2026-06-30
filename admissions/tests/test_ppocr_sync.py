@@ -1,7 +1,13 @@
 from django.test import TestCase
 
 from admissions.models import AdmissionBatch, AdmissionPlanOcrRow, AdmissionUnit, AdmissionUnitMajor, College, EnrollmentPlan, Source, SourceDocument
-from admissions.services.plan_reconciliation import build_plan_reconciliation, deduplicate_enrollment_plans, merge_split_admission_units, purge_ghost_plan_majors
+from admissions.services.plan_reconciliation import (
+    build_plan_reconciliation,
+    deduplicate_enrollment_plans,
+    merge_split_admission_units,
+    purge_ghost_plan_majors,
+    sync_enrollment_plan_counts,
+)
 from admissions.services.ppocr_sync import build_ppocr_sync_report, sync_ppocr_to_main
 
 
@@ -234,6 +240,18 @@ class PlanReconciliationTests(TestCase):
         self.assertEqual(result["deleted"], 1)
         self.assertEqual(EnrollmentPlan.objects.get(unit_major=major).plan_count, 2)
 
+    def test_sync_enrollment_plan_counts_updates_mismatched_plan(self):
+        major = AdmissionUnitMajor.objects.create(unit=self.unit, major_code="101", major_name="法学", plan_count=2, source_document=self.document)
+        plan = EnrollmentPlan.objects.create(year=2026, batch=self.batch, unit=self.unit, unit_major=major, plan_count=9, source_document=self.document)
+
+        preview = sync_enrollment_plan_counts(document_id=self.document.id)
+        result = sync_enrollment_plan_counts(document_id=self.document.id, apply=True)
+
+        plan.refresh_from_db()
+        self.assertEqual(preview["mismatches"], 1)
+        self.assertEqual(result["updated"], 1)
+        self.assertEqual(plan.plan_count, 2)
+
     def test_merge_split_admission_units_moves_major_to_target(self):
         polluted_batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="history", batch_name="本科批视力要求")
         split_unit = AdmissionUnit.objects.create(batch=polluted_batch, college=self.college, group_code="0001", group_name="测试大学", source_document=self.document)
@@ -247,3 +265,13 @@ class PlanReconciliationTests(TestCase):
         self.assertEqual(preview["groups"], 1)
         self.assertEqual(result["merged_units"], 1)
         self.assertEqual(split_major.unit, self.unit)
+
+    def test_reconciliation_without_staging_base_does_not_report_ghosts(self):
+        AdmissionUnitMajor.objects.create(unit=self.unit, major_code="101", major_name="法学", plan_count=2, source_document=self.document)
+
+        report = build_plan_reconciliation(document_id=self.document.id, parser_version="missing_parser")
+
+        self.assertFalse(report["has_staging_base"])
+        self.assertEqual(report["main_majors"], 1)
+        self.assertEqual(report["ghost_majors"], 0)
+        self.assertEqual(report["missing_in_main"], 0)
