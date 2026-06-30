@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block title %}OCR 复核 - 贵州高考志愿资料库{% endblock %}
+
+{% block content %}
+<section class="page-title">
+  <h1>OCR 复核</h1>
+  <p>{{ document.title }} · 第 {{ page_no }} 页 · 共 {{ page.paginator.count }} 行</p>
+</section>
+
+<form class="filters" method="get">
+  <select name="document_id">
+    {% for item in documents %}
+    <option value="{{ item.id }}" {% if document.id == item.id %}selected{% endif %}>#{{ item.id }} {{ item.title }}
+    </option>
+    {% endfor %}
+  </select>
+  <select name="page_no">
+    {% for item in page_numbers %}
+    <option value="{{ item }}" {% if page_no == item %}selected{% endif %}>第 {{ item }} 页</option>
+    {% endfor %}
+  </select>
+  <select name="row_type">
+    <option value="">全部类型</option>
+    {% for value, label in row_types %}
+    <option value="{{ value }}" {% if row_type == value %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <select name="review_status">
+    <option value="">全部状态</option>
+    {% for value, label in review_statuses %}
+    <option value="{{ value }}" {% if review_status == value %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <label class="inline-check">
+    <input type="checkbox" name="issue_only" value="1" {% if issue_only %}checked{% endif %}>
+    只看问题
+  </label>
+  <button type="submit">筛选</button>
+</form>
+
+<section class="ocr-review">
+  <div class="ocr-page">
+    <img src="{{ image_url }}" alt="第 {{ page_no }} 页原图">
+  </div>
+  <div class="ocr-rows">
+    {% for row in page.object_list %}
+    <form class="ocr-row" method="post">
+      {% csrf_token %}
+      <input type="hidden" name="row_id" value="{{ row.id }}">
+      <div class="ocr-row-head">
+        <span class="mono">#{{ row.row_order }}</span>
+        <span>{{ row.get_row_type_display }}</span>
+        <span>{{ row.get_review_status_display }}</span>
+        <span>置信度 {{ row.confidence|default:"-" }}</span>
+        <span class="mono">{{ row.source_bbox }}</span>
+      </div>
+      <div class="muted">{{ row.raw_line_text }}</div>
+      <div class="ocr-fields">
+        <select name="row_type">
+          {% for value, label in row_types %}
+          <option value="{{ value }}" {% if row.row_type == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <select name="review_status">
+          {% for value, label in review_statuses %}
+          <option value="{{ value }}" {% if row.review_status == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <input name="issue_reason" value="{{ row.issue_reason }}" placeholder="问题原因">
+        <input name="college_code" value="{{ row.college_code }}" placeholder="院校代码">
+        <input name="college_name" value="{{ row.college_name }}" placeholder="院校名称">
+        <input name="major_code" value="{{ row.major_code }}" placeholder="专业代码">
+        <input name="major_name" value="{{ row.major_name }}" placeholder="专业名称">
+        <input name="subject_requirement" value="{{ row.subject_requirement }}" placeholder="再选科目">
+        <input name="plan_count" value="{{ row.plan_count|default:'' }}" placeholder="计划">
+        <input name="language_limit" value="{{ row.language_limit }}" placeholder="语种">
+        <input name="study_years" value="{{ row.study_years }}" placeholder="学制">
+        <input name="tuition" value="{{ row.tuition|default:'' }}" placeholder="学费">
+        <input name="notes" value="{{ row.notes }}" placeholder="备注">
+        <button type="submit">保存</button>
+      </div>
+    </form>
+    {% empty %}
+    <p class="notice">本页没有匹配行。</p>
+    {% endfor %}
+    {% include "admissions/pagination.html" with page=page %}
+  </div>
+</section>
+{% endblock %}

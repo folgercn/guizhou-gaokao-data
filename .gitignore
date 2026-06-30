@@ -9,6 +9,7 @@ data/extracted/
 data/processed/
 data/backups/
 data/ocr_benchmark/
+data/ocr/
 .DS_Store
 .pytest_cache/
 htmlcov/

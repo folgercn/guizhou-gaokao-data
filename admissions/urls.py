@@ -8,6 +8,7 @@ from .view_parts.data_completeness import data_completeness
 from .view_parts.data_todo import data_todo
 from .view_parts.enrollment_plan import enrollment_plan_list
 from .view_parts.major_catalog import major_catalog_list
+from .view_parts.ppocr_review import ppocr_plan_page_image, ppocr_plan_review
 from .view_parts.score_segment import score_segment_list
 
 urlpatterns = [
@@ -20,6 +21,8 @@ urlpatterns = [
     path("score-segments/", score_segment_list, name="score_segment_list"),
     path("sources/", views.source_list, name="source_list"),
     path("plan-majors/", views.plan_major_list, name="plan_major_list"),
+    path("ppocr-plan/", ppocr_plan_review, name="ppocr_plan_review"),
+    path("ppocr-plan/documents/<int:document_id>/pages/<int:page_no>.png", ppocr_plan_page_image, name="ppocr_plan_page_image"),
     path("plan-majors/<int:major_id>/", views.plan_major_detail, name="plan_major_detail"),
     path("admission-units/rejected/", views.rejected_admission_unit_list, name="rejected_admission_unit_list"),
     path("colleges/", views.college_list, name="college_list"),

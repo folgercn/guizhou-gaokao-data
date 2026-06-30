@@ -159,6 +159,58 @@ th {
   white-space: nowrap;
 }
 
+.ocr-review {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(360px, 1fr) minmax(560px, 1.3fr);
+}
+
+.ocr-page {
+  background: #ffffff;
+  border: 1px solid #d8dee8;
+  max-height: 82vh;
+  overflow: auto;
+  position: sticky;
+  top: 12px;
+}
+
+.ocr-page img {
+  display: block;
+  width: 100%;
+}
+
+.ocr-rows {
+  display: grid;
+  gap: 12px;
+}
+
+.ocr-row {
+  background: #ffffff;
+  border: 1px solid #d8dee8;
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.ocr-row-head,
+.ocr-fields {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ocr-fields {
+  margin-top: 10px;
+}
+
+.ocr-fields input,
+.ocr-fields select {
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  min-width: 92px;
+  padding: 7px 8px;
+}
+
 .inline-check input {
   min-width: 0;
 }

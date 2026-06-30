@@ -6,6 +6,7 @@ from .college import College, CollegeRank, CollegeTag, CollegeVerificationEviden
 from .crawl import CrawlRun
 from .document import SourceDocument
 from .major import CollegeMajor, CollegeMajorMetric, Major, MajorCategory
+from .ocr import AdmissionPlanOcrRow
 from .source import Source
 from .statistics import AdmissionResult, EnrollmentPlan, ScoreSegment
 from .volunteer import RiskNote, VolunteerChoice, VolunteerPlan
@@ -13,6 +14,7 @@ from .volunteer import RiskNote, VolunteerChoice, VolunteerPlan
 __all__ = [
     "AdmissionBatch",
     "AdmissionResult",
+    "AdmissionPlanOcrRow",
     "AdmissionUnit",
     "AdmissionUnitMajor",
     "College",
