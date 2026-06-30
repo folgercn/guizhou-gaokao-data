@@ -473,7 +473,12 @@ def charter_list(request):
     status = request.GET.get("status", "").strip()
     rows = CharterCoverage.objects.select_related("source_document", "source").order_by("school_name")
     if query:
-        rows = rows.filter(Q(school_name__icontains=query) | Q(charter_title__icontains=query) | Q(province__icontains=query))
+        rows = rows.filter(
+            Q(school_name__icontains=query)
+            | Q(charter_title__icontains=query)
+            | Q(province__icontains=query)
+            | Q(error_message__icontains=query)
+        )
     if status:
         rows = rows.filter(status=status)
     page = Paginator(rows, 50).get_page(request.GET.get("page"))

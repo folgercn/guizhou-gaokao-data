@@ -44,4 +44,8 @@ class Command(BaseCommand):
             f"{summary['college_issues']['by_status'].get(VerificationStatus.NEEDS_REVIEW, 0)}  "
             "/colleges/verification-issues/?status=needs_review"
         )
-        self.stdout.write(f"- 暂无章程院校: {summary['charter_status'].get(CharterCoverage.Status.NO_INFO, 0)}  /charters/?status=no_info")
+        self.stdout.write(f"- 暂无章程院校: {summary['unresolved_no_info_charters']}  /charters/?status=no_info")
+        self.stdout.write(
+            f"- 分校区引用主校章程: {summary['referenced_no_info_charters']}  "
+            "/charters/?status=no_info&q=引用主校章程"
+        )

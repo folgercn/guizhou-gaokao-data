@@ -25,6 +25,7 @@ from admissions.services.chsi_major_metrics import parse_major_metric_rows, save
 from admissions.services.chsi_profile_detail import parse_chsi_profile_detail, parse_intro_url
 from admissions.services.college_project_tags import parse_project_names, save_project_tags
 from admissions.services.college_verification import build_charter_evidence
+from admissions.services.campus_charter_reference import REFERENCE_NOTE_PREFIX, apply_campus_charter_references
 from admissions.services.charter_facts import parse_all_charter_facts, parse_charter_facts, snippets_for_keyword
 from admissions.services.data_quality import build_data_quality_report, format_data_quality_report
 from admissions.services.document_utils import document_preview
@@ -570,6 +571,74 @@ class CollectorTests(TestCase):
 
 
 class CollegeVerificationTests(TestCase):
+    def test_apply_campus_charter_references_previews_without_writing(self):
+        source = Source.objects.create(title="阳光高考招生章程", source_type=Source.SourceType.CHARTER, url="https://example.test")
+        parent_doc = SourceDocument.objects.create(source=source, title="上海交通大学章程", url="https://example.test/sjtu")
+        College.objects.create(name="上海交通大学医学院", province="上海", authority="教育部")
+        CharterCoverage.objects.create(
+            source=source,
+            year=2026,
+            school_name="上海交通大学医学院",
+            school_id="208",
+            province="上海",
+            authority="教育部",
+            status=CharterCoverage.Status.NO_INFO,
+        )
+        CharterCoverage.objects.create(
+            source=source,
+            year=2026,
+            school_name="上海交通大学",
+            school_id="207",
+            province="上海",
+            authority="教育部",
+            charter_url="https://example.test/sjtu",
+            status=CharterCoverage.Status.FETCHED,
+            source_document=parent_doc,
+        )
+
+        result = apply_campus_charter_references()
+
+        item = [row for row in result["items"] if row["campus_name"] == "上海交通大学医学院"][0]
+        self.assertEqual(item["status"], "ready")
+        self.assertEqual(result["created"], 0)
+        self.assertFalse(CollegeVerificationEvidence.objects.exists())
+        self.assertEqual(CharterCoverage.objects.get(school_name="上海交通大学医学院").error_message, "")
+
+    def test_apply_campus_charter_references_writes_manual_evidence(self):
+        source = Source.objects.create(title="阳光高考招生章程", source_type=Source.SourceType.CHARTER, url="https://example.test")
+        parent_doc = SourceDocument.objects.create(source=source, title="上海交通大学章程", url="https://example.test/sjtu")
+        college = College.objects.create(name="上海交通大学医学院", province="上海", authority="教育部")
+        campus = CharterCoverage.objects.create(
+            source=source,
+            year=2026,
+            school_name="上海交通大学医学院",
+            school_id="208",
+            province="上海",
+            authority="教育部",
+            status=CharterCoverage.Status.NO_INFO,
+        )
+        CharterCoverage.objects.create(
+            source=source,
+            year=2026,
+            school_name="上海交通大学",
+            school_id="207",
+            province="上海",
+            authority="教育部",
+            charter_url="https://example.test/sjtu",
+            status=CharterCoverage.Status.FETCHED,
+            source_document=parent_doc,
+        )
+
+        result = apply_campus_charter_references(apply=True)
+
+        campus.refresh_from_db()
+        self.assertEqual(result["created"], 3)
+        self.assertTrue(campus.error_message.startswith(REFERENCE_NOTE_PREFIX))
+        evidence = CollegeVerificationEvidence.objects.get(college=college, field_name=CollegeVerificationEvidence.FieldName.NAME)
+        self.assertEqual(evidence.source_kind, CollegeVerificationEvidence.SourceKind.MANUAL)
+        self.assertEqual(evidence.source_url, "https://example.test/sjtu")
+        self.assertTrue(evidence.is_manual_confirmed)
+
     def test_build_charter_evidence_creates_basic_evidence(self):
         source = Source.objects.create(title="阳光高考招生章程", source_type=Source.SourceType.CHARTER, url="https://example.test")
         document = SourceDocument.objects.create(source=source, title="章程", url="https://example.test/doc")

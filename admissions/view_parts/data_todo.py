@@ -71,8 +71,14 @@ def _tasks(summary):
         },
         {
             "title": "暂无章程院校",
-            "count": summary["charter_status"].get(CharterCoverage.Status.NO_INFO, 0),
+            "count": summary["unresolved_no_info_charters"],
             "status": "后续复查",
             "url": f"{reverse('charter_list')}?status=no_info",
+        },
+        {
+            "title": "分校区引用主校章程",
+            "count": summary["referenced_no_info_charters"],
+            "status": "已单独归类",
+            "url": f"{reverse('charter_list')}?status=no_info&q=引用主校章程",
         },
     ]

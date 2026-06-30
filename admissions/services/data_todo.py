@@ -1,6 +1,7 @@
 from django.db.models import Count
 
 from admissions.models import AdmissionUnitMajor, CharterCoverage
+from admissions.services.campus_charter_reference import referenced_no_info_count, unresolved_no_info_count
 from admissions.services.college_audit import college_verification_issue_summary
 from admissions.services.data_completeness import build_completeness_report
 
@@ -23,6 +24,8 @@ def build_data_todo_summary(year=2026, result_year=2025):
         "college_issue_total": sum(college_summary["by_status"].values()),
         "college_issue_type_count": len([total for total in college_summary["by_status"].values() if total]),
         "charter_status": charter_status,
+        "referenced_no_info_charters": referenced_no_info_count(year),
+        "unresolved_no_info_charters": unresolved_no_info_count(year),
         "total_open": _total_open(completeness["summary"], plan_pending, college_summary),
     }
 

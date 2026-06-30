@@ -33,7 +33,12 @@
           <div class="muted">阳光高考ID：{{ row.school_id }}</div>
         </td>
         <td>{{ row.tags|join:" / " }}</td>
-        <td>{{ row.get_status_display }}</td>
+        <td>
+          {{ row.get_status_display }}
+          {% if row.error_message %}
+            <div class="muted">{{ row.error_message }}</div>
+          {% endif %}
+        </td>
         <td>
           {% if row.source_document %}
             <a href="{% url 'document_detail' row.source_document.id %}">查看原文</a>

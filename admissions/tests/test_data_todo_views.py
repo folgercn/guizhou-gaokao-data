@@ -30,6 +30,14 @@ class DataTodoViewTests(TestCase):
             school_name="暂无章程大学",
             status=CharterCoverage.Status.NO_INFO,
         )
+        CharterCoverage.objects.create(
+            source=source,
+            year=2026,
+            school_id="1002",
+            school_name="分校区大学",
+            status=CharterCoverage.Status.NO_INFO,
+            error_message="分校区引用主校章程：分校区大学 参考 主校大学 2026 招生章程",
+        )
 
         response = self.client.get(reverse("data_todo"))
 
@@ -40,9 +48,11 @@ class DataTodoViewTests(TestCase):
         self.assertContains(response, "复核 OCR 疑似专业")
         self.assertContains(response, "院校证据源不足")
         self.assertContains(response, "暂无章程院校")
+        self.assertContains(response, "分校区引用主校章程")
         self.assertContains(response, "quality_status=ocr_suspect")
         self.assertContains(response, "gap=missing_charter")
         self.assertContains(response, "status=no_info")
+        self.assertContains(response, "q=引用主校章程")
 
     def test_audit_data_todo_command_outputs_counts_and_urls(self):
         College.objects.create(name="命令待办大学", verification_status=VerificationStatus.PENDING)
