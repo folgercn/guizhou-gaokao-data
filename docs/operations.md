@@ -94,6 +94,11 @@
 页面核验入口：
 
 - `/enrollment-plans/`：按年份、科类、批次、院校、专业查询贵州招生计划。
+- `/enrollment-plans/?track=physics&quality_status=unlinked`：首选物理且未关联专业目录的招生计划。
+- `/enrollment-plans/?track=history&special_type=preparatory`：首选历史预科计划。
+- `/enrollment-plans/?sino_foreign=1`：只看中外合作/联合培养计划。
+- `/enrollment-plans/?adjustment=1`：只看存在专业调剂的专业组。
+- `/enrollment-plans/?tuition_min=30000`：只看高学费计划，用于筛中外合作、民办高收费等风险。
 - `/majors/`：查询国家专业目录。
 - `/majors/?kind=category`：查询国家专业类目录。
 - `/plan-majors/?track=physics`：普通类首选物理。

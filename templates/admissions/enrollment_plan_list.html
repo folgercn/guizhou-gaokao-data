@@ -36,6 +36,43 @@
     </select>
   </label>
   <label>
+    专业组
+    <input type="search" name="group_code" value="{{ group_code }}" placeholder="如 0183">
+  </label>
+  <label>
+    专业代码
+    <input type="search" name="major_code" value="{{ major_code }}" placeholder="如 501">
+  </label>
+  <label>
+    质量
+    <select name="quality_status">
+      <option value="">全部</option>
+      {% for value, label in quality_statuses %}
+        <option value="{{ value }}" {% if quality_status == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>
+    复核
+    <select name="review_status">
+      <option value="">全部</option>
+      {% for value, label in review_statuses %}
+        <option value="{{ value }}" {% if review_status == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>
+    特殊类型
+    <select name="special_type">
+      <option value="">全部</option>
+      {% for value, label in special_types %}
+        {% if value %}
+          <option value="{{ value }}" {% if special_type == value %}selected{% endif %}>{{ label }}</option>
+        {% endif %}
+      {% endfor %}
+    </select>
+  </label>
+  <label>
     计划从
     <input type="number" name="plan_min" value="{{ plan_min }}">
   </label>
@@ -71,6 +108,7 @@
 </form>
 
 <section>
+  <p class="muted">共 {{ page.paginator.count }} 条。</p>
   <table>
     <thead>
       <tr>
@@ -85,6 +123,8 @@
         <th>学制</th>
         <th>校区</th>
         <th>选科</th>
+        <th>质量</th>
+        <th>特殊</th>
         <th>调剂/合作</th>
         <th>来源</th>
       </tr>
@@ -110,6 +150,14 @@
           <td>{{ row.unit_major.campus|default:"-" }}</td>
           <td>{{ row.unit_major.subject_requirement|default:row.unit.subject_requirement|default:"-" }}</td>
           <td>
+            {% if row.unit_major %}
+              {{ row.unit_major.get_quality_status_display }} / {{ row.unit_major.get_review_status_display }}
+            {% else %}
+              -
+            {% endif %}
+          </td>
+          <td>{{ row.unit_major.get_special_type_display|default:"-" }}</td>
+          <td>
             {% if row.unit.has_adjustment %}调剂{% else %}不调剂{% endif %}
             {% if row.unit.is_sino_foreign or row.unit_major.is_sino_foreign %} / 合作办学{% endif %}
             {% if row.unit_major.risk_level != "unknown" %} / {{ row.unit_major.get_risk_level_display }}风险{% endif %}
@@ -123,7 +171,7 @@
           </td>
         </tr>
       {% empty %}
-        <tr><td colspan="13">暂无招生计划。</td></tr>
+        <tr><td colspan="15">暂无招生计划。</td></tr>
       {% endfor %}
     </tbody>
   </table>

@@ -19,6 +19,9 @@ class EnrollmentPlanViewTests(TestCase):
                 unit=unit,
                 major_code=f"{index:03d}",
                 major_name=f"测试专业{index:03d}",
+                quality_status=AdmissionUnitMajor.QualityStatus.OK,
+                review_status=AdmissionUnitMajor.ReviewStatus.CONFIRMED,
+                special_type=AdmissionUnitMajor.SpecialType.PREPARATORY,
                 tuition=5000,
                 study_years="四年",
                 is_sino_foreign=True,
@@ -33,6 +36,11 @@ class EnrollmentPlanViewTests(TestCase):
                 "year": "2026",
                 "track": "physics",
                 "batch": "本科批",
+                "group_code": "5001",
+                "major_code": "0",
+                "quality_status": "ok",
+                "review_status": "confirmed",
+                "special_type": "preparatory",
                 "plan_min": "2",
                 "plan_max": "2",
                 "tuition_min": "5000",
@@ -47,11 +55,18 @@ class EnrollmentPlanViewTests(TestCase):
         self.assertContains(response, "计划测试大学")
         self.assertContains(response, "000 测试专业000")
         self.assertContains(response, "5000")
+        self.assertContains(response, "正常 / 已确认")
+        self.assertContains(response, "预科")
         self.assertContains(response, "原文")
         self.assertContains(response, "page=2")
         self.assertContains(response, "q=%E6%B5%8B%E8%AF%95")
         self.assertContains(response, "track=physics")
         self.assertContains(response, "batch=%E6%9C%AC%E7%A7%91%E6%89%B9")
+        self.assertContains(response, "group_code=5001")
+        self.assertContains(response, "major_code=0")
+        self.assertContains(response, "quality_status=ok")
+        self.assertContains(response, "review_status=confirmed")
+        self.assertContains(response, "special_type=preparatory")
         self.assertContains(response, "plan_min=2")
         self.assertContains(response, "plan_max=2")
         self.assertContains(response, "tuition_min=5000")
