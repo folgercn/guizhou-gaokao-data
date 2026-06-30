@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block title %}专业目录 - 贵州高考志愿资料库{% endblock %}
+
+{% block content %}
+<section class="page-title">
+  <h1>专业目录</h1>
+  <p>国家专业目录和专业类目录，用于核对招生计划专业名称、专业类和目录层次。</p>
+</section>
+
+<form class="filters" method="get">
+  <label>
+    搜索
+    <input type="search" name="q" value="{{ query }}" placeholder="代码 / 专业 / 门类">
+  </label>
+  <label>
+    类型
+    <select name="kind">
+      <option value="major" {% if kind == "major" %}selected{% endif %}>专业</option>
+      <option value="category" {% if kind == "category" %}selected{% endif %}>专业类</option>
+    </select>
+  </label>
+  <label>
+    层次
+    <select name="education_level">
+      <option value="">全部</option>
+      {% for value, label in education_levels %}
+        <option value="{{ value }}" {% if education_level == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button type="submit">筛选</button>
+</form>
+
+<section>
+  <table>
+    <thead>
+      <tr>
+        <th>代码</th>
+        <th>名称</th>
+        <th>层次</th>
+        <th>门类/大类</th>
+        <th>{% if kind == "major" %}专业类{% else %}备注{% endif %}</th>
+        {% if kind == "major" %}
+          <th>学位</th>
+          <th>学制</th>
+        {% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in page.object_list %}
+        <tr>
+          <td class="mono">{{ row.code }}</td>
+          <td>{{ row.name }}</td>
+          <td>{{ row.get_education_level_display|default:"-" }}</td>
+          <td>{{ row.discipline|default:"-" }}</td>
+          <td>{% if kind == "major" %}{{ row.category|default:"-" }}{% else %}{{ row.notes|default:"-" }}{% endif %}</td>
+          {% if kind == "major" %}
+            <td>{{ row.degree_type|default:"-" }}</td>
+            <td>{{ row.study_years|default:"-" }}</td>
+          {% endif %}
+        </tr>
+      {% empty %}
+        <tr><td colspan="{% if kind == 'major' %}7{% else %}5{% endif %}">暂无专业目录。</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% include "admissions/pagination.html" with page=page %}
+</section>
+{% endblock %}

@@ -4,12 +4,14 @@ from . import views
 from .view_parts.admission_result import admission_result_list
 from .view_parts.data_completeness import data_completeness
 from .view_parts.enrollment_plan import enrollment_plan_list
+from .view_parts.major_catalog import major_catalog_list
 from .view_parts.score_segment import score_segment_list
 
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),
     path("completeness/", data_completeness, name="data_completeness"),
     path("enrollment-plans/", enrollment_plan_list, name="enrollment_plan_list"),
+    path("majors/", major_catalog_list, name="major_catalog_list"),
     path("admission-results/", admission_result_list, name="admission_result_list"),
     path("score-segments/", score_segment_list, name="score_segment_list"),
     path("sources/", views.source_list, name="source_list"),
