@@ -40,6 +40,7 @@
 
 页面核验入口：
 
+- `/completeness/`：按院校科类查看缺章程、缺录取结果、计划质量问题、未关联专业目录。
 - `/colleges/?status=needs_review`：主管部门、办学层次等字段有冲突。
 - `/colleges/?status=pending`：证据源不足，后续补来源。
 - `/colleges/?status=rejected`：明显无效或已废弃院校记录。
@@ -81,6 +82,33 @@
 - `/plan-majors/?quality_status=ocr_suspect`：疑似 OCR 噪声。
 - `/plan-majors/?quality_status=unlinked`：未关联专业目录。
 - `/plan-majors/?quality_status=manual_review`：需人工复核。
+
+## 录取结果和一分一段
+
+页面查询入口：
+
+- `/admission-results/`：按年份、科类、批次、院校、专业查询录取/投档结果。
+- `/admission-results/?year=2025&track=physics&batch=本科批`：2025 首选物理本科批。
+- `/admission-results/?year=2025&track=history&batch=本科批`：2025 首选历史本科批。
+- `/score-segments/`：按年份、科类、分数区间查询一分一段。
+- `/score-segments/?year=2026&track=physics&score_min=500&score_max=650`：物理类分数区间。
+- `/score-segments/?year=2026&track=history&score_min=500&score_max=650`：历史类分数区间。
+
+查看顺序建议：
+
+1. 先看 `/completeness/`，确认目标院校科类是否缺章程或录取结果。
+2. 再看 `/admission-results/`，以最低位次为主，最低分只做辅助。
+3. 最后用 `/score-segments/` 把分数换算到 2026 位次区间。
+
+## 院校详情
+
+院校详情页展示：
+
+- 基础资料：985、211、双一流、公办/民办/中外合作、主管部门、官网、招生网。
+- 核验证据：教育部名单、阳光高考院校库、招生章程等来源对照。
+- 关联章程：可点开原始章程文档。
+- 院校排名：展示已采集的排名来源。
+- 专业评价指标：展示专业满意度、推荐指数、推荐人数等阳光高考指标。
 
 ## 基础质量审计
 
