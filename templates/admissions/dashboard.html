@@ -12,6 +12,9 @@
   <a class="stat-card" href="{% url 'source_list' %}"><strong>{{ stats.sources }}</strong><span>数据源</span></a>
   <div><strong>{{ stats.enabled_sources }}</strong><span>启用采集</span></div>
   <a class="stat-card" href="{% url 'document_list' %}"><strong>{{ stats.documents }}</strong><span>原始文档</span></a>
+  <a class="stat-card" href="{% url 'data_completeness' %}"><strong>{{ stats.college_track_count }}</strong><span>数据缺口</span></a>
+  <a class="stat-card" href="{% url 'data_completeness' %}?gap=missing_charter"><strong>{{ stats.missing_charter }}</strong><span>缺章程</span></a>
+  <a class="stat-card" href="{% url 'data_completeness' %}?gap=missing_results"><strong>{{ stats.missing_results }}</strong><span>缺录取</span></a>
   <a class="stat-card" href="{% url 'college_list' %}"><strong>{{ stats.colleges }}</strong><span>院校</span></a>
   <a class="stat-card" href="{% url 'college_list' %}?status=verified"><strong>{{ stats.college_verified }}</strong><span>院校已核验</span></a>
   <a class="stat-card" href="{% url 'college_list' %}?status=needs_review"><strong>{{ stats.college_needs_review }}</strong><span>院校需复核</span></a>
@@ -20,7 +23,12 @@
   <div><strong>{{ stats.admission_units }}</strong><span>专业组</span></div>
   <a class="stat-card" href="{% url 'rejected_admission_unit_list' %}"><strong>{{ stats.rejected_admission_units }}</strong><span>污染专业组</span></a>
   <a class="stat-card" href="{% url 'rejected_admission_unit_list' %}?year=2026"><strong>{{ stats.rejected_admission_units_2026 }}</strong><span>2026污染专业组</span></a>
+  <a class="stat-card" href="{% url 'enrollment_plan_list' %}"><strong>{{ stats.enrollment_plans_2026 }}</strong><span>招生计划</span></a>
   <a class="stat-card" href="{% url 'plan_major_list' %}"><strong>{{ stats.plan_majors_2026 }}</strong><span>2026计划专业</span></a>
+  <a class="stat-card" href="{% url 'major_catalog_list' %}"><strong>{{ stats.majors }}</strong><span>专业目录</span></a>
+  <a class="stat-card" href="{% url 'major_catalog_list' %}?kind=category"><strong>{{ stats.major_categories }}</strong><span>专业类目录</span></a>
+  <a class="stat-card" href="{% url 'admission_result_list' %}"><strong>{{ stats.admission_results }}</strong><span>录取结果</span></a>
+  <a class="stat-card" href="{% url 'score_segment_list' %}"><strong>{{ stats.score_segments }}</strong><span>一分一段</span></a>
   <a class="stat-card" href="{% url 'plan_major_list' %}?quality_status=ok"><strong>{{ stats.plan_quality_ok }}</strong><span>计划正常</span></a>
   <a class="stat-card" href="{% url 'plan_major_list' %}?quality_status=ocr_suspect"><strong>{{ stats.plan_quality_ocr }}</strong><span>OCR疑似</span></a>
   <a class="stat-card" href="{% url 'plan_major_list' %}?quality_status=unlinked"><strong>{{ stats.plan_quality_unlinked }}</strong><span>未关联目录</span></a>
@@ -33,8 +41,8 @@
   <div><strong>{{ stats.volunteer_plans }}</strong><span>我的方案</span></div>
   <a class="stat-card" href="{% url 'charter_list' %}"><strong>{{ stats.charter_found }}</strong><span>章程院校</span></a>
   <a class="stat-card" href="{% url 'charter_list' %}?status=fetched"><strong>{{ stats.charter_fetched }}</strong><span>已采章程</span></a>
-  <div><strong>{{ stats.charter_no_info }}</strong><span>暂无章程</span></div>
-  <div><strong>{{ stats.charter_failed }}</strong><span>章程失败</span></div>
+  <a class="stat-card" href="{% url 'charter_list' %}?status=no_info"><strong>{{ stats.charter_no_info }}</strong><span>暂无章程</span></a>
+  <a class="stat-card" href="{% url 'charter_list' %}?status=failed"><strong>{{ stats.charter_failed }}</strong><span>章程失败</span></a>
 </section>
 
 <section class="split">

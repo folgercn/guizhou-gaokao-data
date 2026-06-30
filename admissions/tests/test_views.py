@@ -22,6 +22,13 @@ class DashboardViewTests(TestCase):
 
         self.assertEqual(dashboard.status_code, 200)
         self.assertContains(dashboard, "数据完整性概览")
+        self.assertContains(dashboard, "数据缺口")
+        self.assertContains(dashboard, "缺章程")
+        self.assertContains(dashboard, "缺录取")
+        self.assertContains(dashboard, "招生计划")
+        self.assertContains(dashboard, "专业目录")
+        self.assertContains(dashboard, "录取结果")
+        self.assertContains(dashboard, "一分一段")
         self.assertContains(dashboard, "OCR疑似")
         self.assertContains(dashboard, "未关联目录")
         self.assertContains(dashboard, "人工复核")
@@ -38,6 +45,8 @@ class DashboardViewTests(TestCase):
         self.assertContains(dashboard, "院校已废弃")
         self.assertContains(dashboard, "污染专业组")
         self.assertContains(dashboard, "2026污染专业组")
+        self.assertContains(dashboard, "status=no_info")
+        self.assertContains(dashboard, "status=failed")
         self.assertEqual(logs.status_code, 200)
         self.assertContains(logs, "采集日志")
 

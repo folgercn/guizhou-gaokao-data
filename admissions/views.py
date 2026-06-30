@@ -7,19 +7,25 @@ from django.shortcuts import get_object_or_404, redirect, render
 from .services.admission_integrity import rejected_college_admission_units
 from .services.college_audit import college_conflict_ids, college_name_candidates, normalized_evidence_conflicts
 from .services.college_evidence_summary import college_evidence_field_coverage, grouped_college_evidence
+from .services.data_completeness import build_completeness_report
 from .services.document_utils import document_preview, document_storage_path
 from .services.plan_major_review import attach_plan_major_review_info, update_plan_major_review
 from .services.unlinked_major_audit import classify_unlinked_major
 from .models import (
     AdmissionUnit,
     AdmissionUnitMajor,
+    AdmissionResult,
     CharterCoverage,
     College,
     CollegeMajorMetric,
     CollegeRank,
     CollegeVerificationEvidence,
     CrawlRun,
+    EnrollmentPlan,
     ExamTrack,
+    Major,
+    MajorCategory,
+    ScoreSegment,
     Source,
     SourceDocument,
     VerificationStatus,
@@ -36,10 +42,19 @@ def _page_query(request):
 
 @login_required
 def dashboard(request):
+    completeness_summary = build_completeness_report(year=2026, result_year=2025)["summary"]
     stats = {
         "sources": Source.objects.count(),
         "enabled_sources": Source.objects.filter(enabled=True).count(),
         "documents": SourceDocument.objects.count(),
+        "enrollment_plans_2026": EnrollmentPlan.objects.filter(year=2026).count(),
+        "admission_results": AdmissionResult.objects.count(),
+        "score_segments": ScoreSegment.objects.count(),
+        "majors": Major.objects.count(),
+        "major_categories": MajorCategory.objects.count(),
+        "college_track_count": completeness_summary["college_track_count"],
+        "missing_charter": completeness_summary["missing_charter"],
+        "missing_results": completeness_summary["missing_results"],
         "colleges": College.objects.count(),
         "college_verified": College.objects.filter(verification_status=VerificationStatus.VERIFIED).count(),
         "college_needs_review": College.objects.filter(verification_status=VerificationStatus.NEEDS_REVIEW).count(),
