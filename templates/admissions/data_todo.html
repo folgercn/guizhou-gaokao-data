@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block title %}数据待办 - 贵州高考志愿资料库{% endblock %}
+
+{% block content %}
+<section class="page-title">
+  <h1>数据待办</h1>
+  <p>{{ year }} 招生计划对照 {{ result_year }} 录取结果，集中处理剩余数据缺口和复核项。</p>
+</section>
+
+<form class="filters" method="get">
+  <label>
+    计划年份
+    <input type="number" name="year" value="{{ year }}">
+  </label>
+  <label>
+    录取年份
+    <input type="number" name="result_year" value="{{ result_year }}">
+  </label>
+  <button type="submit">刷新</button>
+</form>
+
+<section class="stats-grid">
+  <div><strong>{{ summary.total_open }}</strong><span>待处理合计</span></div>
+  <a class="stat-card" href="{% url 'data_completeness' %}?year={{ year }}&result_year={{ result_year }}"><strong>{{ summary.completeness.college_track_count }}</strong><span>院校科类</span></a>
+  <a class="stat-card" href="{% url 'plan_major_list' %}?year={{ year }}&review_status=pending&issue_only=1"><strong>{{ summary.plan_pending_total }}</strong><span>计划待复核问题</span></a>
+  <a class="stat-card" href="{% url 'college_verification_issue_list' %}"><strong>{{ summary.college_issue_total }}</strong><span>院校核验问题</span></a>
+</section>
+
+<section>
+  <h2>处理入口</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>事项</th>
+        <th>数量</th>
+        <th>状态</th>
+        <th>入口</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for task in tasks %}
+        <tr>
+          <td>{{ task.title }}</td>
+          <td>{{ task.count }}</td>
+          <td>{{ task.status }}</td>
+          <td><a href="{{ task.url }}">查看</a></td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="split">
+  <div>
+    <h2>计划质量</h2>
+    <table>
+      <thead><tr><th>状态</th><th>总数</th><th>待复核问题</th></tr></thead>
+      <tbody>
+        <tr><td>OCR 疑似</td><td>{{ summary.plan_quality.ocr_suspect|default:0 }}</td><td>{{ summary.plan_pending.ocr_suspect|default:0 }}</td></tr>
+        <tr><td>未关联目录</td><td>{{ summary.plan_quality.unlinked|default:0 }}</td><td>{{ summary.plan_pending.unlinked|default:0 }}</td></tr>
+        <tr><td>人工复核</td><td>{{ summary.plan_quality.manual_review|default:0 }}</td><td>{{ summary.plan_pending.manual_review|default:0 }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div>
+    <h2>院校核验</h2>
+    <table>
+      <thead><tr><th>状态</th><th>数量</th></tr></thead>
+      <tbody>
+        <tr><td>证据源不足</td><td>{{ summary.college_issues.by_status.pending|default:0 }}</td></tr>
+        <tr><td>字段冲突</td><td>{{ summary.college_issues.by_status.needs_review|default:0 }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

@@ -11,6 +11,7 @@
 <section class="stats-grid">
   <a class="stat-card" href="{% url 'source_list' %}"><strong>{{ stats.sources }}</strong><span>数据源</span></a>
   <div><strong>{{ stats.enabled_sources }}</strong><span>启用采集</span></div>
+  <a class="stat-card" href="{% url 'data_todo' %}"><strong>{{ stats.plan_review_pending_issues|add:stats.missing_charter|add:stats.missing_results|add:stats.college_needs_review|add:stats.college_pending }}</strong><span>数据待办</span></a>
   <a class="stat-card" href="{% url 'document_list' %}"><strong>{{ stats.documents }}</strong><span>原始文档</span></a>
   <a class="stat-card" href="{% url 'data_completeness' %}"><strong>{{ stats.college_track_count }}</strong><span>数据缺口</span></a>
   <a class="stat-card" href="{% url 'data_completeness' %}?gap=missing_charter"><strong>{{ stats.missing_charter }}</strong><span>缺章程</span></a>

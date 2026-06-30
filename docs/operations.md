@@ -40,6 +40,7 @@
 
 页面核验入口：
 
+- `/data-todo/`：汇总当前数据待办，集中进入缺章程、缺录取、计划质量和院校核验问题。
 - `/completeness/`：按院校科类查看缺章程、缺录取结果、计划质量问题、未关联专业目录。
 - `/colleges/?status=needs_review`：主管部门、办学层次等字段有冲突。
 - `/colleges/?status=pending`：证据源不足，后续补来源。

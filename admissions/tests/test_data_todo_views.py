@@ -1,0 +1,42 @@
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+
+from admissions.models import AdmissionBatch, AdmissionUnit, AdmissionUnitMajor, CharterCoverage, College, Source, VerificationStatus
+
+
+class DataTodoViewTests(TestCase):
+    def test_data_todo_shows_open_data_tasks(self):
+        user = get_user_model().objects.create_user(username="todo-reader", password="secret")
+        self.client.force_login(user)
+        source = Source.objects.create(title="阳光高考招生章程", url="https://example.test")
+        college = College.objects.create(name="待办测试大学", verification_status=VerificationStatus.PENDING)
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="本科批")
+        unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="101", subject_requirement="物理")
+        AdmissionUnitMajor.objects.create(
+            unit=unit,
+            major_code="501",
+            major_name="疑似专业",
+            quality_status=AdmissionUnitMajor.QualityStatus.OCR_SUSPECT,
+            review_status=AdmissionUnitMajor.ReviewStatus.PENDING,
+        )
+        CharterCoverage.objects.create(
+            source=source,
+            year=2026,
+            school_id="1001",
+            school_name="暂无章程大学",
+            status=CharterCoverage.Status.NO_INFO,
+        )
+
+        response = self.client.get(reverse("data_todo"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "数据待办")
+        self.assertContains(response, "补章程缺口")
+        self.assertContains(response, "补录取结果缺口")
+        self.assertContains(response, "复核 OCR 疑似专业")
+        self.assertContains(response, "院校证据源不足")
+        self.assertContains(response, "暂无章程院校")
+        self.assertContains(response, "quality_status=ocr_suspect")
+        self.assertContains(response, "gap=missing_charter")
+        self.assertContains(response, "status=no_info")
