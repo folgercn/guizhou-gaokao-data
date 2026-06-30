@@ -77,6 +77,9 @@
 
 页面核验入口：
 
+- `/enrollment-plans/`：按年份、科类、批次、院校、专业查询贵州招生计划。
+- `/majors/`：查询国家专业目录。
+- `/majors/?kind=category`：查询国家专业类目录。
 - `/plan-majors/?track=physics`：普通类首选物理。
 - `/plan-majors/?track=history`：普通类首选历史。
 - `/plan-majors/?quality_status=ocr_suspect`：疑似 OCR 噪声。
@@ -97,8 +100,9 @@
 查看顺序建议：
 
 1. 先看 `/completeness/`，确认目标院校科类是否缺章程或录取结果。
-2. 再看 `/admission-results/`，以最低位次为主，最低分只做辅助。
-3. 最后用 `/score-segments/` 把分数换算到 2026 位次区间。
+2. 再看 `/enrollment-plans/`，确认专业组、组内专业、计划数、学费、校区和调剂信息。
+3. 用 `/admission-results/` 查往年最低位次，最低分只做辅助。
+4. 最后用 `/score-segments/` 把分数换算到 2026 位次区间。
 
 ## 院校详情
 
