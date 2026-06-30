@@ -8,6 +8,7 @@ data/raw/
 data/extracted/
 data/processed/
 data/backups/
+data/exports/
 data/ocr_benchmark/
 data/ocr/
 .DS_Store

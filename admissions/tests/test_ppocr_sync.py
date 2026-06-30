@@ -1,6 +1,9 @@
+import json
+from tempfile import NamedTemporaryFile
+
 from django.test import TestCase
 
-from admissions.models import AdmissionBatch, AdmissionPlanOcrRow, AdmissionUnit, AdmissionUnitMajor, College, EnrollmentPlan, Source, SourceDocument
+from admissions.models import AdmissionBatch, AdmissionPlanOcrRow, AdmissionUnit, AdmissionUnitMajor, College, EnrollmentPlan, Major, Source, SourceDocument
 from admissions.services.plan_reconciliation import (
     build_plan_reconciliation,
     deduplicate_enrollment_plans,
@@ -8,6 +11,7 @@ from admissions.services.plan_reconciliation import (
     purge_ghost_plan_majors,
     sync_enrollment_plan_counts,
 )
+from admissions.services.plan_llm_suggestions import import_plan_major_llm_suggestions
 from admissions.services.ppocr_sync import build_ppocr_sync_report, sync_ppocr_to_main
 
 
@@ -275,3 +279,61 @@ class PlanReconciliationTests(TestCase):
         self.assertEqual(report["main_majors"], 1)
         self.assertEqual(report["ghost_majors"], 0)
         self.assertEqual(report["missing_in_main"], 0)
+
+    def test_import_llm_suggestions_applies_valid_updates_only(self):
+        major = Major.objects.create(code="030101K", name="法学")
+        row = AdmissionUnitMajor.objects.create(
+            unit=self.unit,
+            major_code="101",
+            major_name="法学高职（专科）",
+            plan_count=2,
+            quality_status=AdmissionUnitMajor.QualityStatus.MANUAL_REVIEW,
+            source_document=self.document,
+        )
+        review_row = AdmissionUnitMajor.objects.create(
+            unit=self.unit,
+            major_code="102",
+            major_name="疑似专业",
+            plan_count=1,
+            quality_status=AdmissionUnitMajor.QualityStatus.OCR_SUSPECT,
+            source_document=self.document,
+        )
+        suggestions = [
+            {
+                "unit_major_id": row.id,
+                "action": "update",
+                "confidence": 0.95,
+                "auto_apply": True,
+                "reason": "去掉串入层次文字并关联目录。",
+                "suggested_fields": {
+                    "major_name": "法学",
+                    "quality_status": "ok",
+                    "review_status": "confirmed",
+                    "major_catalog_name": "法学",
+                },
+            },
+            {
+                "unit_major_id": review_row.id,
+                "action": "needs_review",
+                "confidence": 0.5,
+                "auto_apply": False,
+                "reason": "需要人工看原文。",
+                "suggested_fields": {"quality_status": "ok"},
+            },
+        ]
+        with NamedTemporaryFile("w+", suffix=".json", encoding="utf-8") as file:
+            json.dump(suggestions, file, ensure_ascii=False)
+            file.flush()
+            preview = import_plan_major_llm_suggestions(file.name, document_id=self.document.id)
+            result = import_plan_major_llm_suggestions(file.name, document_id=self.document.id, apply=True)
+
+        row.refresh_from_db()
+        self.assertEqual(preview["eligible"], 2)
+        self.assertEqual(result["updated"], 2)
+        self.assertEqual(row.major_name, "法学")
+        self.assertEqual(row.quality_status, AdmissionUnitMajor.QualityStatus.OK)
+        self.assertEqual(row.review_status, AdmissionUnitMajor.ReviewStatus.CONFIRMED)
+        self.assertEqual(row.major, major)
+        review_row.refresh_from_db()
+        self.assertEqual(review_row.quality_status, AdmissionUnitMajor.QualityStatus.MANUAL_REVIEW)
+        self.assertIn("[LLM复核标记]", review_row.review_note)
