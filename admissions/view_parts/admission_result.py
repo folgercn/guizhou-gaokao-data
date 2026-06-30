@@ -12,6 +12,10 @@ def admission_result_list(request):
     year = int(request.GET.get("year") or 2025)
     track = request.GET.get("track", "").strip()
     batch_name = request.GET.get("batch", "").strip()
+    rank_min = _to_int(request.GET.get("rank_min"))
+    rank_max = _to_int(request.GET.get("rank_max"))
+    score_min = _to_int(request.GET.get("score_min"))
+    score_max = _to_int(request.GET.get("score_max"))
     rows = (
         AdmissionResult.objects.filter(year=year)
         .select_related("batch", "college", "unit", "unit_major", "source_document")
@@ -21,6 +25,14 @@ def admission_result_list(request):
         rows = rows.filter(batch__track=track)
     if batch_name:
         rows = rows.filter(batch__batch_name=batch_name)
+    if rank_min is not None:
+        rows = rows.filter(min_rank__gte=rank_min)
+    if rank_max is not None:
+        rows = rows.filter(min_rank__lte=rank_max)
+    if score_min is not None:
+        rows = rows.filter(min_score__gte=score_min)
+    if score_max is not None:
+        rows = rows.filter(min_score__lte=score_max)
     if query:
         rows = rows.filter(
             Q(college__name__icontains=query)
@@ -38,6 +50,10 @@ def admission_result_list(request):
             "year": year,
             "track": track,
             "batch_name": batch_name,
+            "rank_min": rank_min or "",
+            "rank_max": rank_max or "",
+            "score_min": score_min or "",
+            "score_max": score_max or "",
             "tracks": ExamTrack.choices,
             "batch_names": _batch_names(year, track),
             "page_query": _page_query(request),
@@ -50,6 +66,15 @@ def _batch_names(year, track):
     if track:
         rows = rows.filter(batch__track=track)
     return rows.values_list("batch__batch_name", flat=True).distinct().order_by("batch__batch_name")
+
+
+def _to_int(value):
+    if value in (None, ""):
+        return None
+    try:
+        return int(value)
+    except ValueError:
+        return None
 
 
 def _page_query(request):

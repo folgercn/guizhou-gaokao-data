@@ -29,7 +29,16 @@ class AdmissionResultViewTests(TestCase):
 
         response = self.client.get(
             reverse("admission_result_list"),
-            {"q": "测试", "year": "2025", "track": "history", "batch": "本科批"},
+            {
+                "q": "测试",
+                "year": "2025",
+                "track": "history",
+                "batch": "本科批",
+                "rank_min": "1000",
+                "rank_max": "1050",
+                "score_min": "500",
+                "score_max": "500",
+            },
         )
 
         self.assertEqual(response.status_code, 200)
@@ -41,3 +50,7 @@ class AdmissionResultViewTests(TestCase):
         self.assertContains(response, "q=%E6%B5%8B%E8%AF%95")
         self.assertContains(response, "track=history")
         self.assertContains(response, "batch=%E6%9C%AC%E7%A7%91%E6%89%B9")
+        self.assertContains(response, "rank_min=1000")
+        self.assertContains(response, "rank_max=1050")
+        self.assertContains(response, "score_min=500")
+        self.assertContains(response, "score_max=500")

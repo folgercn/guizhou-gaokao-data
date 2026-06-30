@@ -35,6 +35,22 @@
       {% endfor %}
     </select>
   </label>
+  <label>
+    位次从
+    <input type="number" name="rank_min" value="{{ rank_min }}">
+  </label>
+  <label>
+    位次到
+    <input type="number" name="rank_max" value="{{ rank_max }}">
+  </label>
+  <label>
+    分数从
+    <input type="number" name="score_min" value="{{ score_min }}">
+  </label>
+  <label>
+    分数到
+    <input type="number" name="score_max" value="{{ score_max }}">
+  </label>
   <button type="submit">筛选</button>
 </form>
 
