@@ -59,8 +59,8 @@
     <tbody>
       {% for fact in facts %}
         <tr>
-          <td>{{ fact.get_fact_type_display }}</td>
-          <td>{{ fact.keyword }}</td>
+          <td><a href="{% url 'charter_fact_list' %}?fact_type={{ fact.fact_type }}">{{ fact.get_fact_type_display }}</a></td>
+          <td><a href="{% url 'charter_fact_list' %}?q={{ fact.keyword|urlencode }}">{{ fact.keyword }}</a></td>
           <td>{{ fact.snippet }}</td>
           <td>{% if fact.needs_review %}待复核{% else %}已确认{% endif %}</td>
         </tr>

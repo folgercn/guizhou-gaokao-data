@@ -344,6 +344,8 @@ class DashboardViewTests(TestCase):
         self.assertContains(documents, "测试大学招生章程")
         self.assertContains(detail, "结构化摘要")
         self.assertContains(detail, "服从调剂")
+        self.assertContains(detail, "charter-facts/?fact_type=adjustment")
+        self.assertContains(detail, "charter-facts/?q=%E6%9C%8D%E4%BB%8E%E8%B0%83%E5%89%82")
         self.assertContains(detail, "本地原文文件不存在")
         self.assertEqual(raw.status_code, 404)
         self.assertContains(charters, "查看原文")
