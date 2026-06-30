@@ -151,6 +151,42 @@ class DashboardViewTests(TestCase):
         self.assertContains(reason_response, "预科")
         self.assertNotContains(reason_response, "物理测试专业")
 
+    def test_plan_major_pagination_preserves_filters(self):
+        user = get_user_model().objects.create_user(username="pager", password="secret")
+        self.client.force_login(user)
+        college = College.objects.create(name="分页测试大学")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="history", batch_name="本科批")
+        unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001")
+        rows = [
+            AdmissionUnitMajor(
+                unit=unit,
+                major_code=f"{index:03d}",
+                major_name=f"测试专业{index:03d}",
+                quality_status=AdmissionUnitMajor.QualityStatus.MANUAL_REVIEW,
+            )
+            for index in range(51)
+        ]
+        AdmissionUnitMajor.objects.bulk_create(rows)
+
+        response = self.client.get(
+            reverse("plan_major_list"),
+            {
+                "q": "测试",
+                "quality_status": AdmissionUnitMajor.QualityStatus.MANUAL_REVIEW,
+                "review_status": AdmissionUnitMajor.ReviewStatus.PENDING,
+                "track": "history",
+                "issue_only": "1",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "page=2")
+        self.assertContains(response, "q=%E6%B5%8B%E8%AF%95")
+        self.assertContains(response, "quality_status=manual_review")
+        self.assertContains(response, "review_status=pending")
+        self.assertContains(response, "track=history")
+        self.assertContains(response, "issue_only=1")
+
     def test_rejected_admission_unit_page_renders_polluted_units(self):
         user = get_user_model().objects.create_user(username="pollution", password="secret")
         self.client.force_login(user)

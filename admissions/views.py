@@ -25,6 +25,13 @@ from .models import (
 )
 
 
+def _page_query(request):
+    query = request.GET.copy()
+    query.pop("page", None)
+    encoded = query.urlencode()
+    return f"&{encoded}" if encoded else ""
+
+
 @login_required
 def dashboard(request):
     stats = {
@@ -151,6 +158,7 @@ def plan_major_list(request):
             ),
             "special_groups": special_groups,
             "issue_groups": issue_groups,
+            "page_query": _page_query(request),
         },
     )
 
@@ -201,6 +209,7 @@ def rejected_admission_unit_list(request):
             "triage": triage,
             "triage_groups": triage_groups,
             "tracks": ExamTrack.choices,
+            "page_query": _page_query(request),
         },
     )
 
@@ -278,7 +287,14 @@ def document_list(request):
     return render(
         request,
         "admissions/document_list.html",
-        {"page": page, "query": query, "source_type": source_type, "status": status, "source_types": Source.SourceType.choices},
+        {
+            "page": page,
+            "query": query,
+            "source_type": source_type,
+            "status": status,
+            "source_types": Source.SourceType.choices,
+            "page_query": _page_query(request),
+        },
     )
 
 
@@ -330,7 +346,13 @@ def source_list(request):
     return render(
         request,
         "admissions/source_list.html",
-        {"page": page, "query": query, "source_type": source_type, "source_types": Source.SourceType.choices},
+        {
+            "page": page,
+            "query": query,
+            "source_type": source_type,
+            "source_types": Source.SourceType.choices,
+            "page_query": _page_query(request),
+        },
     )
 
 
@@ -385,6 +407,7 @@ def college_list(request):
             "provinces": provinces,
             "ownerships": College.Ownership.choices,
             "statuses": VerificationStatus.choices,
+            "page_query": _page_query(request),
         },
     )
 
@@ -431,5 +454,11 @@ def charter_list(request):
     return render(
         request,
         "admissions/charter_list.html",
-        {"page": page, "query": query, "status": status, "statuses": CharterCoverage.Status.choices},
+        {
+            "page": page,
+            "query": query,
+            "status": status,
+            "statuses": CharterCoverage.Status.choices,
+            "page_query": _page_query(request),
+        },
     )
