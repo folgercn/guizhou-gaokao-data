@@ -9,6 +9,7 @@ from admissions.scrapers.spiders.chsi_charter import ChsiCharterSpider
 from admissions.scrapers.pipelines import ChsiCharterPipeline
 from admissions.services.chsi_parser import parse_latest_charter_link, parse_school_cards, parse_year
 from admissions.services.charter_storage import save_charter_item
+from admissions.services.charter_status import MISSING_LINK_ERROR, normalize_missing_link_failures
 
 
 LIST_HTML = """
@@ -104,6 +105,30 @@ class CharterStorageTests(TestCase):
         CharterCoverage.objects.create(source=source, year=2026, school_name="失败大学", school_id="3", status=CharterCoverage.Status.FAILED)
 
         self.assertEqual(set(_completed_school_ids(source)), {"1", "2"})
+
+    def test_normalize_missing_link_failures_requires_apply(self):
+        source = Source.objects.create(title="阳光高考招生章程", source_type=Source.SourceType.CHARTER, url="https://example.test")
+        row = CharterCoverage.objects.create(
+            source=source,
+            year=2026,
+            school_name="暂无链接大学",
+            school_id="4",
+            status=CharterCoverage.Status.FAILED,
+            error_message=MISSING_LINK_ERROR,
+        )
+
+        preview = normalize_missing_link_failures()
+        row.refresh_from_db()
+
+        self.assertEqual(preview, {"matched": 1, "updated": 0})
+        self.assertEqual(row.status, CharterCoverage.Status.FAILED)
+
+        applied = normalize_missing_link_failures(apply=True)
+        row.refresh_from_db()
+
+        self.assertEqual(applied, {"matched": 1, "updated": 1})
+        self.assertEqual(row.status, CharterCoverage.Status.NO_INFO)
+        self.assertEqual(row.error_message, "")
 
 
 def _charter_item():
