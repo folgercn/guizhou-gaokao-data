@@ -52,6 +52,8 @@ class DataCompletenessViewTests(TestCase):
         self.assertContains(response, "已采集")
         self.assertContains(response, "缺章程")
         self.assertContains(response, "缺录取结果")
+        self.assertContains(response, "charters/?q=%E7%BC%BA%E5%8F%A3%E5%A4%A7%E5%AD%A6")
+        self.assertContains(response, "/admission-results/?year=2025&track=history&q=%E7%BC%BA%E5%8F%A3%E5%A4%A7%E5%AD%A6")
         self.assertContains(response, "未关联专业目录")
 
         gap_response = self.client.get(

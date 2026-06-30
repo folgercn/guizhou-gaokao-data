@@ -84,11 +84,19 @@
           <td>
             {% if row.charter_document_id %}
               <a href="{% url 'document_detail' row.charter_document_id %}">{{ row.charter_status_label }}</a>
+            {% elif row.missing_charter %}
+              <a href="{% url 'charter_list' %}?q={{ row.college_name|urlencode }}">{{ row.charter_status_label }}</a>
             {% else %}
               {{ row.charter_status_label }}
             {% endif %}
           </td>
-          <td>{{ row.result_count }}</td>
+          <td>
+            {% if row.result_count %}
+              <a href="{% url 'admission_result_list' %}?year={{ result_year }}&track={{ row.track }}&q={{ row.college_name|urlencode }}">{{ row.result_count }}</a>
+            {% else %}
+              <a href="{% url 'admission_result_list' %}?year={{ result_year }}&track={{ row.track }}&q={{ row.college_name|urlencode }}">缺录取</a>
+            {% endif %}
+          </td>
         </tr>
       {% empty %}
         <tr><td colspan="8">暂无缺口。</td></tr>
