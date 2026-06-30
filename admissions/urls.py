@@ -2,6 +2,7 @@ from django.urls import path
 
 from . import views
 from .view_parts.admission_result import admission_result_list
+from .view_parts.charter_fact import charter_fact_list
 from .view_parts.data_completeness import data_completeness
 from .view_parts.enrollment_plan import enrollment_plan_list
 from .view_parts.major_catalog import major_catalog_list
@@ -24,5 +25,6 @@ urlpatterns = [
     path("documents/<int:document_id>/", views.document_detail, name="document_detail"),
     path("documents/<int:document_id>/raw/", views.document_raw, name="document_raw"),
     path("charters/", views.charter_list, name="charter_list"),
+    path("charter-facts/", charter_fact_list, name="charter_fact_list"),
     path("logs/", views.crawl_logs, name="crawl_logs"),
 ]

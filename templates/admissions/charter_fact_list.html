@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block title %}章程事实 - 贵州高考志愿资料库{% endblock %}
+
+{% block content %}
+<section class="page-title">
+  <h1>章程事实</h1>
+  <p>跨院校检索招生章程中的调剂、体检、语种、单科、学费、校区、转专业和中外合作等片段。</p>
+</section>
+
+<form class="filters" method="get">
+  <label>
+    搜索
+    <input type="search" name="q" value="{{ query }}" placeholder="院校 / 关键词 / 原文片段">
+  </label>
+  <label>
+    类型
+    <select name="fact_type">
+      <option value="">全部</option>
+      {% for value, label in fact_types %}
+        <option value="{{ value }}" {% if fact_type == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>
+    复核
+    <select name="review">
+      <option value="">全部</option>
+      <option value="pending" {% if review == "pending" %}selected{% endif %}>待复核</option>
+      <option value="confirmed" {% if review == "confirmed" %}selected{% endif %}>已确认</option>
+    </select>
+  </label>
+  <button type="submit">筛选</button>
+</form>
+
+<section>
+  <table>
+    <thead>
+      <tr>
+        <th>院校</th>
+        <th>类型</th>
+        <th>关键词</th>
+        <th>原文片段</th>
+        <th>复核</th>
+        <th>来源</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for fact in page.object_list %}
+        <tr>
+          <td><a href="{% url 'college_detail' fact.college_id %}">{{ fact.college.name }}</a></td>
+          <td>{{ fact.get_fact_type_display }}</td>
+          <td>{{ fact.keyword }}</td>
+          <td>{{ fact.snippet }}</td>
+          <td>{% if fact.needs_review %}待复核{% else %}已确认{% endif %}</td>
+          <td>
+            {% if fact.source_document_id %}
+              <a href="{% url 'document_detail' fact.source_document_id %}">原文</a>
+            {% else %}
+              -
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6">暂无章程事实。</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% include "admissions/pagination.html" with page=page %}
+</section>
+{% endblock %}
