@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block title %}录取结果 - 贵州高考志愿资料库{% endblock %}
+
+{% block content %}
+<section class="page-title">
+  <h1>录取结果</h1>
+  <p>按年份、科类、批次、院校和专业检索投档/录取结果，位次优先，分数辅助。</p>
+</section>
+
+<form class="filters" method="get">
+  <label>
+    搜索
+    <input type="search" name="q" value="{{ query }}" placeholder="院校 / 专业 / 专业组">
+  </label>
+  <label>
+    年份
+    <input type="number" name="year" value="{{ year }}">
+  </label>
+  <label>
+    科类
+    <select name="track">
+      <option value="">全部</option>
+      {% for value, label in tracks %}
+        <option value="{{ value }}" {% if track == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>
+    批次
+    <select name="batch">
+      <option value="">全部</option>
+      {% for item in batch_names %}
+        <option value="{{ item }}" {% if batch_name == item %}selected{% endif %}>{{ item }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button type="submit">筛选</button>
+</form>
+
+<section>
+  <table>
+    <thead>
+      <tr>
+        <th>年份</th>
+        <th>科类</th>
+        <th>批次</th>
+        <th>院校</th>
+        <th>专业组</th>
+        <th>专业</th>
+        <th>最低分</th>
+        <th>最低位次</th>
+        <th>计划/录取</th>
+        <th>来源</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in page.object_list %}
+        <tr>
+          <td>{{ row.year }}</td>
+          <td>{{ row.batch.get_track_display }}</td>
+          <td>{{ row.batch.batch_name }}</td>
+          <td><a href="{% url 'college_detail' row.college_id %}">{{ row.college.name }}</a></td>
+          <td>{{ row.unit.group_code|default:"-" }}</td>
+          <td>
+            {% if row.unit_major %}
+              {{ row.unit_major.major_code }} {{ row.unit_major.major_name }}
+            {% else %}
+              -
+            {% endif %}
+          </td>
+          <td>{{ row.min_score|default:"-" }}</td>
+          <td>{{ row.min_rank|default:"-" }}</td>
+          <td>{{ row.plan_count|default:"-" }} / {{ row.admitted_count|default:"-" }}</td>
+          <td>
+            {% if row.source_document_id %}
+              <a href="{% url 'document_detail' row.source_document_id %}">原文</a>
+            {% else %}
+              -
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="10">暂无录取结果。</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% include "admissions/pagination.html" with page=page %}
+</section>
+{% endblock %}
