@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{% block title %}一分一段 - 贵州高考志愿资料库{% endblock %}
+
+{% block content %}
+<section class="page-title">
+  <h1>一分一段</h1>
+  <p>贵州普通类首选物理/历史分数段统计，用累计人数近似位次区间。</p>
+</section>
+
+<form class="filters" method="get">
+  <label>
+    年份
+    <input type="number" name="year" value="{{ year }}">
+  </label>
+  <label>
+    科类
+    <select name="track">
+      <option value="">全部</option>
+      {% for value, label in tracks %}
+        <option value="{{ value }}" {% if track == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>
+    最低分
+    <input type="number" name="score_min" value="{{ score_min }}">
+  </label>
+  <label>
+    最高分
+    <input type="number" name="score_max" value="{{ score_max }}">
+  </label>
+  <button type="submit">筛选</button>
+</form>
+
+<section>
+  <table>
+    <thead>
+      <tr>
+        <th>年份</th>
+        <th>科类</th>
+        <th>分数</th>
+        <th>本段人数</th>
+        <th>累计人数</th>
+        <th>累计比例</th>
+        <th>来源</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in page.object_list %}
+        <tr>
+          <td>{{ row.year }}</td>
+          <td>{{ row.get_track_display }}</td>
+          <td>{{ row.score }}</td>
+          <td>{{ row.segment_count }}</td>
+          <td>{{ row.cumulative_count }}</td>
+          <td>{{ row.cumulative_ratio|default:"-" }}</td>
+          <td>
+            {% if row.source_document_id %}
+              <a href="{% url 'document_detail' row.source_document_id %}">原文</a>
+            {% else %}
+              -
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7">暂无分数段数据。</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% include "admissions/pagination.html" with page=page %}
+</section>
+{% endblock %}

@@ -3,11 +3,13 @@ from django.urls import path
 from . import views
 from .view_parts.admission_result import admission_result_list
 from .view_parts.data_completeness import data_completeness
+from .view_parts.score_segment import score_segment_list
 
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),
     path("completeness/", data_completeness, name="data_completeness"),
     path("admission-results/", admission_result_list, name="admission_result_list"),
+    path("score-segments/", score_segment_list, name="score_segment_list"),
     path("sources/", views.source_list, name="source_list"),
     path("plan-majors/", views.plan_major_list, name="plan_major_list"),
     path("plan-majors/<int:major_id>/", views.plan_major_detail, name="plan_major_detail"),
