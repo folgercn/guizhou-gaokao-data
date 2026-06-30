@@ -123,10 +123,21 @@ class UnlinkedMajorAuditTests(TestCase):
         unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001")
         AdmissionUnitMajor.objects.create(unit=unit, major_code="101", major_name="少数民族预科")
         AdmissionUnitMajor.objects.create(unit=unit, major_code="102", major_name="未知专业")
+        AdmissionUnitMajor.objects.create(
+            unit=unit,
+            major_code="103",
+            major_name="少数民族预科",
+            review_status=AdmissionUnitMajor.ReviewStatus.CONFIRMED,
+        )
 
-        report = audit_unlinked_plan_majors(year=2026, reason="preparatory")
+        report = audit_unlinked_plan_majors(
+            year=2026,
+            reason="preparatory",
+            review_status=AdmissionUnitMajor.ReviewStatus.PENDING,
+        )
 
         self.assertEqual(report["total"], 1)
+        self.assertEqual(report["review_status"], AdmissionUnitMajor.ReviewStatus.PENDING)
         self.assertEqual(report["by_reason"], {"preparatory": 1})
         self.assertEqual(report["top_names"], [("少数民族预科", 1)])
         self.assertEqual(report["details"][0]["major_code"], "101")

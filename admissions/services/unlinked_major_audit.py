@@ -5,12 +5,16 @@ from admissions.models import AdmissionUnitMajor
 from admissions.services.ocr_noise_audit import ocr_noise_reasons
 
 
-def audit_unlinked_plan_majors(year=2026, limit=30, reason=""):
+def audit_unlinked_plan_majors(year=2026, limit=30, reason="", quality_status="", review_status=""):
     rows = (
         AdmissionUnitMajor.objects.filter(unit__batch__year=year, major__isnull=True, major_category__isnull=True)
         .select_related("unit__batch", "unit__college")
         .order_by("major_name")
     )
+    if quality_status:
+        rows = rows.filter(quality_status=quality_status)
+    if review_status:
+        rows = rows.filter(review_status=review_status)
     by_reason = Counter()
     top_names = Counter()
     examples = {}
@@ -29,6 +33,8 @@ def audit_unlinked_plan_majors(year=2026, limit=30, reason=""):
         )
     return {
         "year": year,
+        "quality_status": quality_status,
+        "review_status": review_status,
         "total": sum(by_reason.values()),
         "by_reason": dict(by_reason.most_common()),
         "top_names": top_names.most_common(limit),

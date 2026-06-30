@@ -77,6 +77,7 @@
 
 ```bash
 .venv/bin/python manage.py audit_plan_major_quality --year 2026 --limit 10
+.venv/bin/python manage.py audit_unlinked_plan_majors --year 2026 --review-status pending --quality-status unlinked --limit 20
 ```
 
 复核进度：
