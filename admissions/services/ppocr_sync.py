@@ -18,9 +18,9 @@ class SyncAction:
     fields: tuple[str, ...] = ()
 
 
-def build_ppocr_sync_report(document_id=3183, parser_version="ppocr_v5_bbox_v1", limit_examples=20):
+def build_ppocr_sync_report(document_id=3183, parser_version="ppocr_v5_bbox_v1", limit_examples=20, match_batch_name=True):
     document = SourceDocument.objects.get(id=document_id)
-    actions = classify_ppocr_sync_actions(document, parser_version)
+    actions = classify_ppocr_sync_actions(document, parser_version, match_batch_name=match_batch_name)
     return {
         "document_id": document.id,
         "parser_version": parser_version,
@@ -37,7 +37,7 @@ def build_ppocr_sync_report(document_id=3183, parser_version="ppocr_v5_bbox_v1",
     }
 
 
-def classify_ppocr_sync_actions(document, parser_version="ppocr_v5_bbox_v1"):
+def classify_ppocr_sync_actions(document, parser_version="ppocr_v5_bbox_v1", match_batch_name=True):
     staged_rows = (
         AdmissionPlanOcrRow.objects.filter(source_document=document, parser_version=parser_version, row_type=AdmissionPlanOcrRow.RowType.MAJOR)
         .exclude(Q(major_name__regex=SPORTS_ART_RE) | Q(reviewed=True))
@@ -47,11 +47,14 @@ def classify_ppocr_sync_actions(document, parser_version="ppocr_v5_bbox_v1"):
         AdmissionUnitMajor.objects.filter(Q(source_document=document) | Q(unit__source_document=document))
         .select_related("unit", "unit__batch", "unit__college")
     )
-    old_map = {_major_match_key(row.unit.batch.year, row.unit.batch.track, row.unit.batch.batch_name, row.unit.group_code, row.major_code): row for row in old_rows}
+    old_map = {}
+    for row in old_rows:
+        key = _major_match_key(row.unit.batch.year, row.unit.batch.track, row.unit.batch.batch_name, row.unit.group_code, row.major_code, match_batch_name)
+        old_map.setdefault(key, []).append(row)
     actions = {"new": [], "null_fill": [], "conflict": [], "skipped_reviewed": 0, "skipped_sports_art": _sports_art_count(document, parser_version)}
     actions["skipped_reviewed"] = AdmissionPlanOcrRow.objects.filter(source_document=document, parser_version=parser_version, row_type=AdmissionPlanOcrRow.RowType.MAJOR, reviewed=True).count()
     for row in staged_rows:
-        old = old_map.get(_major_match_key(row.year, row.track, row.batch_name, row.college_code, row.major_code))
+        old = _match_old_major(old_map, row, match_batch_name)
         if not old:
             actions["new"].append(SyncAction("new", row.id))
             continue
@@ -73,10 +76,11 @@ def sync_ppocr_to_main(
     include_new=True,
     include_null_fill=True,
     text_conflicts_only=False,
+    match_batch_name=True,
 ):
     document = SourceDocument.objects.get(id=document_id)
-    actions = classify_ppocr_sync_actions(document, parser_version)
-    result = build_ppocr_sync_report(document_id=document.id, parser_version=parser_version)
+    actions = classify_ppocr_sync_actions(document, parser_version, match_batch_name=match_batch_name)
+    result = build_ppocr_sync_report(document_id=document.id, parser_version=parser_version, match_batch_name=match_batch_name)
     result.update({"apply": apply, "created": 0, "updated": 0, "plans_created": 0, "plans_updated": 0})
     if not apply:
         return result
@@ -217,8 +221,24 @@ def _conflict_fields(row, old):
     return fields
 
 
-def _major_match_key(year, track, batch_name, group_code, major_code):
-    return (year, track or "", batch_name or "", group_code or "", major_code or "")
+def _major_match_key(year, track, batch_name, group_code, major_code, match_batch_name=True):
+    batch_part = batch_name or "" if match_batch_name else ""
+    return (year, track or "", batch_part, group_code or "", major_code or "")
+
+
+def _match_old_major(old_map, row, match_batch_name=True):
+    candidates = old_map.get(_major_match_key(row.year, row.track, row.batch_name, row.college_code, row.major_code, match_batch_name), [])
+    if len(candidates) <= 1:
+        return candidates[0] if candidates else None
+    row_name = _normalize_major_name(row.major_name)
+    for candidate in candidates:
+        if _normalize_major_name(candidate.major_name) == row_name:
+            return candidate
+    return None
+
+
+def _normalize_major_name(value):
+    return (value or "").replace("（", "(").replace("）", ")").replace(" ", "").strip()
 
 
 def _action_preview(action):
