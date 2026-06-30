@@ -96,6 +96,60 @@
   </div>
 </section>
 
+<section class="detail-grid">
+  <div>
+    <h2>院校排名</h2>
+    <table>
+      <thead><tr><th>年份</th><th>榜单</th><th>排名</th><th>分类</th></tr></thead>
+      <tbody>
+        {% for row in ranks %}
+          <tr>
+            <td>{{ row.year }}</td>
+            <td>
+              {% if row.source_url %}
+                <a href="{{ row.source_url }}" target="_blank" rel="noreferrer">{{ row.ranking_name }}</a>
+              {% else %}
+                {{ row.ranking_name }}
+              {% endif %}
+            </td>
+            <td>{{ row.rank_text }}</td>
+            <td>{{ row.category|default:"-" }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="4">暂无排名数据。</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div>
+    <h2>专业评价指标</h2>
+    <table>
+      <thead><tr><th>专业</th><th>指标</th><th>评分</th><th>人数</th><th>来源</th></tr></thead>
+      <tbody>
+        {% for row in major_metrics %}
+          <tr>
+            <td>{{ row.major_name }}</td>
+            <td>{{ row.get_metric_type_display }}</td>
+            <td>{{ row.score }}</td>
+            <td>{{ row.vote_count }}</td>
+            <td>
+              {% if row.source_document_id %}
+                <a href="{% url 'document_detail' row.source_document_id %}">原文</a>
+              {% elif row.source_url %}
+                <a href="{{ row.source_url }}" target="_blank" rel="noreferrer">来源</a>
+              {% else %}
+                -
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5">暂无专业评价指标。</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
 <section>
   <h2>证据字段覆盖</h2>
   <p class="muted">重点核验：院校名称、主管部门、办学性质、办学层次、985/211/双一流、官网和招生网。</p>

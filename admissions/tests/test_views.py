@@ -3,7 +3,7 @@ from django.conf import settings
 from django.test import TestCase
 from django.urls import reverse
 
-from admissions.models import AdmissionBatch, AdmissionUnit, AdmissionUnitMajor, CharterCoverage, CharterFact, College, CollegeVerificationEvidence, Source, SourceDocument
+from admissions.models import AdmissionBatch, AdmissionUnit, AdmissionUnitMajor, CharterCoverage, CharterFact, College, CollegeMajorMetric, CollegeRank, CollegeVerificationEvidence, Source, SourceDocument
 
 
 class DashboardViewTests(TestCase):
@@ -268,6 +268,14 @@ class DashboardViewTests(TestCase):
         candidate = College.objects.create(name="中国地质大学(北京)", verification_status="verified")
         batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="本科批")
         AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001")
+        CollegeRank.objects.create(college=college, year=2026, ranking_name="软科中国大学排名", rank_text="50")
+        CollegeMajorMetric.objects.create(
+            college=college,
+            metric_type=CollegeMajorMetric.MetricType.RECOMMEND_SCORE,
+            major_name="地质学",
+            score=4.8,
+            vote_count=120,
+        )
 
         response = self.client.get(reverse("college_detail", args=[college.id]))
 
@@ -276,6 +284,10 @@ class DashboardViewTests(TestCase):
         self.assertContains(response, "2026")
         self.assertContains(response, "physics")
         self.assertContains(response, candidate.name)
+        self.assertContains(response, "院校排名")
+        self.assertContains(response, "软科中国大学排名")
+        self.assertContains(response, "专业评价指标")
+        self.assertContains(response, "地质学")
 
     def test_document_and_charter_pages_render_for_logged_in_user(self):
         user = get_user_model().objects.create_user(username="father", password="secret")

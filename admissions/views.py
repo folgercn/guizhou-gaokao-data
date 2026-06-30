@@ -15,6 +15,8 @@ from .models import (
     AdmissionUnitMajor,
     CharterCoverage,
     College,
+    CollegeMajorMetric,
+    CollegeRank,
     CollegeVerificationEvidence,
     CrawlRun,
     ExamTrack,
@@ -424,6 +426,8 @@ def college_detail(request, college_id):
     candidates = college_name_candidates(college) if college.verification_status != VerificationStatus.VERIFIED else []
     admission_usage = list(college.admission_units.values("batch__year", "batch__track").annotate(total=Count("id")).order_by("batch__year", "batch__track"))
     charters = CharterCoverage.objects.filter(school_name=college.name).select_related("source_document").order_by("-year")
+    ranks = CollegeRank.objects.filter(college=college).order_by("-year", "ranking_name", "category")[:20]
+    major_metrics = CollegeMajorMetric.objects.filter(college=college).select_related("source_document").order_by("metric_type", "-score", "-vote_count", "major_name")[:30]
     return render(
         request,
         "admissions/college_detail.html",
@@ -438,6 +442,8 @@ def college_detail(request, college_id):
             "charters": charters,
             "candidates": candidates,
             "admission_usage": admission_usage,
+            "ranks": ranks,
+            "major_metrics": major_metrics,
         },
     )
 
