@@ -48,6 +48,9 @@
 - `/colleges/?ownership=private`：民办院校。
 - `/colleges/?ownership=sino_foreign`：中外合作办学院校。
 - `/colleges/?has_conflict=1`：只看字段冲突院校。
+- `/colleges/verification-issues/`：查看院校待核验/需复核原因、候选院校和招生计划使用。
+- `/colleges/verification-issues/?reason=字段冲突`：只看字段冲突。
+- `/colleges/verification-issues/?reason=证据源不足`：只看证据源不足。
 
 ## 招生计划专业质量
 

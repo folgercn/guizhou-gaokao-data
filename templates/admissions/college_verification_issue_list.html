@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+
+{% block title %}院校核验问题 - 贵州高考志愿资料库{% endblock %}
+
+{% block content %}
+<section class="page-title">
+  <h1>院校核验问题</h1>
+  <p>按证据源、字段冲突、招生计划使用和同名候选，优先处理会影响 2026 招生计划的院校。</p>
+</section>
+
+<section class="split">
+  <div>
+    <h2>原因汇总</h2>
+    <table>
+      <thead><tr><th>原因</th><th>数量</th></tr></thead>
+      <tbody>
+        {% for key, value in summary.by_reason.items %}
+          <tr><td>{{ key }}</td><td>{{ value }}</td></tr>
+        {% empty %}
+          <tr><td colspan="2">暂无问题。</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div>
+    <h2>证据源数量</h2>
+    <table>
+      <thead><tr><th>来源数</th><th>数量</th></tr></thead>
+      <tbody>
+        {% for key, value in summary.by_source_count.items %}
+          <tr><td>{{ key }}</td><td>{{ value }}</td></tr>
+        {% empty %}
+          <tr><td colspan="2">暂无问题。</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<form class="filters" method="get">
+  <label>
+    状态
+    <select name="status">
+      <option value="">全部</option>
+      {% for value, label in statuses %}
+        {% if value != "verified" and value != "rejected" %}
+          <option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>
+        {% endif %}
+      {% endfor %}
+    </select>
+  </label>
+  <label>
+    原因
+    <select name="reason">
+      <option value="">全部</option>
+      {% for item in reasons %}
+        <option value="{{ item }}" {% if reason == item %}selected{% endif %}>{{ item }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label class="inline-check">
+    <input type="checkbox" name="priority" value="1" {% if priority %}checked{% endif %}>
+    优先 2026 计划
+  </label>
+  <button type="submit">筛选</button>
+</form>
+
+<section>
+  <table>
+    <thead>
+      <tr>
+        <th>院校</th>
+        <th>状态</th>
+        <th>原因</th>
+        <th>证据</th>
+        <th>招生计划</th>
+        <th>候选/提示</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in page.object_list %}
+        <tr>
+          <td><a href="{% url 'college_detail' item.college.id %}">{{ item.college.name }}</a></td>
+          <td>{{ item.college.get_verification_status_display }}</td>
+          <td>{{ item.reason }}</td>
+          <td>
+            {{ item.source_count }} 个来源
+            <div class="muted">{{ item.details }}</div>
+          </td>
+          <td>{{ item.plan_usage|default:"-" }}</td>
+          <td>
+            {% for candidate in item.name_candidates %}
+              <div><a href="{% url 'college_detail' candidate.id %}">{{ candidate.name }}</a></div>
+            {% empty %}
+              <div class="muted">无候选</div>
+            {% endfor %}
+            {% for flag in item.name_flags %}
+              <div class="muted">{{ flag }}</div>
+            {% endfor %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6">暂无院校核验问题。</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% include "admissions/pagination.html" with page=page %}
+</section>
+{% endblock %}

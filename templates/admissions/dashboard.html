@@ -19,6 +19,7 @@
   <a class="stat-card" href="{% url 'college_list' %}?status=verified"><strong>{{ stats.college_verified }}</strong><span>院校已核验</span></a>
   <a class="stat-card" href="{% url 'college_list' %}?status=needs_review"><strong>{{ stats.college_needs_review }}</strong><span>院校需复核</span></a>
   <a class="stat-card" href="{% url 'college_list' %}?status=pending"><strong>{{ stats.college_pending }}</strong><span>院校待核验</span></a>
+  <a class="stat-card" href="{% url 'college_verification_issue_list' %}"><strong>{{ stats.college_needs_review|add:stats.college_pending }}</strong><span>院校核验问题</span></a>
   <a class="stat-card" href="{% url 'college_list' %}?status=rejected"><strong>{{ stats.college_rejected }}</strong><span>院校已废弃</span></a>
   <div><strong>{{ stats.admission_units }}</strong><span>专业组</span></div>
   <a class="stat-card" href="{% url 'rejected_admission_unit_list' %}"><strong>{{ stats.rejected_admission_units }}</strong><span>污染专业组</span></a>

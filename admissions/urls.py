@@ -3,6 +3,7 @@ from django.urls import path
 from . import views
 from .view_parts.admission_result import admission_result_list
 from .view_parts.charter_fact import charter_fact_list
+from .view_parts.college_verification import college_verification_issue_list
 from .view_parts.data_completeness import data_completeness
 from .view_parts.enrollment_plan import enrollment_plan_list
 from .view_parts.major_catalog import major_catalog_list
@@ -20,6 +21,7 @@ urlpatterns = [
     path("plan-majors/<int:major_id>/", views.plan_major_detail, name="plan_major_detail"),
     path("admission-units/rejected/", views.rejected_admission_unit_list, name="rejected_admission_unit_list"),
     path("colleges/", views.college_list, name="college_list"),
+    path("colleges/verification-issues/", college_verification_issue_list, name="college_verification_issue_list"),
     path("colleges/<int:college_id>/", views.college_detail, name="college_detail"),
     path("documents/", views.document_list, name="document_list"),
     path("documents/<int:document_id>/", views.document_detail, name="document_detail"),

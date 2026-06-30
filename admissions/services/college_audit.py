@@ -48,7 +48,7 @@ def audit_college_verification(limit=None):
 def college_verification_issues(limit=50, priority=False):
     issues = []
     for college in College.objects.prefetch_related("verification_evidence").order_by("verification_status", "name"):
-        if college.verification_status == VerificationStatus.REJECTED:
+        if college.verification_status in {VerificationStatus.VERIFIED, VerificationStatus.REJECTED}:
             continue
         conflicts = normalized_evidence_conflicts(college)
         if invalid_college_reason(college):
