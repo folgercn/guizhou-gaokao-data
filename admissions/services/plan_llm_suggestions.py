@@ -81,7 +81,7 @@ def _classify_suggestion(item, document_id=None, min_confidence=0.9):
         return {"skip_reason": "not_auto_apply", "updates": {}, "major": major}
     if float(item.get("confidence") or 0) < min_confidence:
         return {"skip_reason": "low_confidence", "updates": {}, "major": major}
-    updates, reason = _validated_updates(major, item.get("suggested_fields") or {})
+    updates, reason = _validated_updates(major, item.get("suggested_fields") or {}, item.get("evidence") or {})
     if reason:
         return {"skip_reason": reason, "updates": {}, "major": major}
     if action == "update":
@@ -99,7 +99,9 @@ def _classify_suggestion(item, document_id=None, min_confidence=0.9):
     return {"skip_reason": "", "updates": updates, "major": major}
 
 
-def _validated_updates(major, fields):
+def _validated_updates(major, fields, evidence):
+    if _has_evidence_sensitive_update(major, fields) and not _evidence_supports_major(major, fields, evidence):
+        return {}, "evidence_major_mismatch"
     updates = {}
     if fields.get("major_name") and fields["major_name"] != major.major_name:
         updates["major_name"] = fields["major_name"]
@@ -134,6 +136,34 @@ def _validated_updates(major, fields):
         if major.major_id != catalog.id:
             updates["major"] = catalog
     return updates, ""
+
+
+def _has_evidence_sensitive_update(major, fields):
+    if fields.get("major_name") and fields["major_name"] != major.major_name:
+        return True
+    for field in ("plan_count", "tuition", "study_years"):
+        if fields.get(field) not in (None, "") and fields.get(field) != getattr(major, field):
+            return True
+    return False
+
+
+def _evidence_supports_major(major, fields, evidence):
+    raw = _normalize_evidence_text(evidence.get("raw_line_text") or "")
+    if not raw:
+        return False
+    names = [major.major_name]
+    if fields.get("major_name"):
+        names.append(fields["major_name"])
+    return any(_name_token(name) and _name_token(name) in raw for name in names)
+
+
+def _normalize_evidence_text(value):
+    return (value or "").replace("（", "(").replace("）", ")").replace(" ", "").strip()
+
+
+def _name_token(value):
+    normalized = _normalize_evidence_text(value).split("(", 1)[0]
+    return normalized[: min(len(normalized), 4)]
 
 
 def _add_int_update(updates, field, old_value, new_value):
