@@ -11,11 +11,15 @@
 <form class="filters" method="get">
   <label>
     搜索
-    <input type="search" name="q" value="{{ query }}" placeholder="院校 / 专业 / 专业组">
+    <input type="search" name="q" value="{{ query }}" placeholder="院校 / 专业 / 招考类型">
   </label>
   <label>
     年份
-    <input type="number" name="year" value="{{ year }}">
+    <select name="year">
+      {% for item in available_years %}
+        <option value="{{ item }}" {% if year == item %}selected{% endif %}>{{ item }}</option>
+      {% endfor %}
+    </select>
   </label>
   <label>
     科类
@@ -64,6 +68,7 @@
         <th>院校</th>
         <th>专业组</th>
         <th>专业</th>
+        <th>招考类型 / 备注</th>
         <th>最低分</th>
         <th>最低位次</th>
         <th>计划/录取</th>
@@ -85,9 +90,10 @@
               -
             {% endif %}
           </td>
-          <td>{{ row.min_score|default:"-" }}</td>
-          <td>{{ row.min_rank|default:"-" }}</td>
-          <td>{{ row.plan_count|default:"-" }} / {{ row.admitted_count|default:"-" }}</td>
+          <td>{{ row.notes|default:"-" }}</td>
+          <td>{{ row.min_score|default_if_none:"-" }}</td>
+          <td>{{ row.min_rank|default_if_none:"-" }}</td>
+          <td>{{ row.plan_count|default_if_none:"-" }} / {{ row.admitted_count|default_if_none:"-" }}</td>
           <td>
             {% if row.source_document_id %}
               <a href="{% url 'document_detail' row.source_document_id %}">原文</a>
@@ -97,7 +103,7 @@
           </td>
         </tr>
       {% empty %}
-        <tr><td colspan="10">暂无录取结果。</td></tr>
+        <tr><td colspan="11">暂无录取结果。</td></tr>
       {% endfor %}
     </tbody>
   </table>

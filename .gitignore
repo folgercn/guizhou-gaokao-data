@@ -14,3 +14,8 @@ data/ocr/
 .DS_Store
 .pytest_cache/
 htmlcov/
+tmp/
+*成绩统计*
+付清辰*
+P0202*.pdf
+贵州省2026年高考投档情况汇总（物理+历史+分析）.xlsx

@@ -1,3 +1,5 @@
+import shutil
+import sqlite3
 import subprocess
 from io import BytesIO
 from pathlib import Path
@@ -8,12 +10,14 @@ from django.contrib.auth import get_user_model
 from django.conf import settings
 from django.test import TestCase
 
-from admissions.models import AdmissionBatch, AdmissionResult, AdmissionUnit, AdmissionUnitMajor, CharterCoverage, CharterFact, College, CollegeMajorMetric, CollegeRank, CollegeVerificationEvidence, CrawlRun, EnrollmentPlan, Major, MajorCategory, ScoreSegment, Source, SourceDocument
+from accounts.models import Family, StudentProfile
+from admissions.models import AdmissionBatch, AdmissionResult, AdmissionUnit, AdmissionUnitMajor, CharterCoverage, CharterFact, College, CollegeMajorMetric, CollegeRank, CollegeVerificationEvidence, CrawlRun, EnrollmentPlan, Major, MajorCategory, RiskNote, ScoreSegment, Source, SourceDocument, VolunteerChoice, VolunteerPlan
 from admissions.services import collect_source, seed_sources
 from admissions.services.admission_plan_text import extract_admission_plan_text
 from admissions.services.admission_plan_parser import ocr_tsv_column_lines, parse_admission_plan_document, parse_plan_lines, save_plan_rows
 from admissions.services.admission_integrity import cleaned_college_name_candidate, purge_rejected_plan_unit, purge_rejected_plan_units, rejected_college_admission_units, rejected_unit_repair_candidates, rejected_unit_source_context, repair_rejected_admission_unit_to_college, repair_rejected_admission_units, repair_rejected_admission_units_from_same_code, repair_rejected_admission_units_from_weak_candidates, same_code_candidate_colleges, weak_candidate_names_from_context, weak_candidate_names_from_major_examples, weak_candidates_from_context
-from admissions.services.admission_result_parser import parse_result_lines, save_admission_result_rows
+from admissions.services.admission_result_audit import audit_admission_results, reconcile_with_excel
+from admissions.services.admission_result_parser import ParsedAdmissionResult, _document_context, parse_bbox_xml, parse_result_lines, save_admission_result_rows
 from admissions.services.batch_normalizer import normalize_admission_batches, normalize_batch_name
 from admissions.services.college_audit import audit_college_verification, college_verification_issue_summary, college_verification_issues, normalized_evidence_conflicts
 from admissions.services.college_duplicates import audit_duplicate_colleges_by_normalized_name, merge_duplicate_colleges_by_normalized_name, normalize_college_name_key
@@ -36,6 +40,7 @@ from admissions.services.plan_major_cleaner import clean_plan_major_name, clean_
 from admissions.services.plan_major_review import audit_plan_major_review, bulk_update_plan_major_review, plan_major_review_info, update_plan_major_review
 from admissions.services.plan_quality_audit import audit_plan_major_quality
 from admissions.services.plan_quality_marker import classify_quality_status, mark_plan_major_quality
+from admissions.services.public_dataset_exporter import export_public_dataset, write_verification_report
 from admissions.services.score_segment_parser import extract_score_segment_rows, parse_score_segment_document
 from admissions.services.special_type_marker import classify_special_type, mark_special_plan_majors
 from admissions.services.undergraduate_major_catalog import parse_undergraduate_major_catalog_text, save_major_catalog_rows
@@ -2155,6 +2160,606 @@ class AdmissionResultParserTests(TestCase):
         self.assertEqual(rows[1].plan_count, 6)
         self.assertEqual(rows[1].admitted_count, 0)
         self.assertEqual(rows[2].major_name, "法学试验班(含双学士学位项目)")
+
+    def test_document_context_extracts_year_and_recollection_batch(self):
+        ctx = _document_context("贵州省2026年高考普通类本科批第2次征集志愿投档情况（首选科目物理）")
+        self.assertEqual(ctx, {"year": 2026, "track": "physics", "result_kind": "投档", "batch_name": "本科批第2次征集志愿"})
+
+    def test_parse_bbox_xml_handles_multiline_centroid_alphanumeric_code_and_column_order(self):
+        xml = """<?xml version="1.0" encoding="UTF-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml"><head/><body/><doc>
+<page width="841.89" height="595.28">
+  <word xMin="220" yMin="20" xMax="600" yMax="36">贵州省2026年高考普通类本科提前批A段录取情况</word>
+  <word xMin="360" yMin="40" xMax="475" yMax="54">（首选科目物理）</word>
+  <word xMin="20" yMin="68" xMax="42" yMax="79">序号</word>
+  <word xMin="55" yMin="68" xMax="85" yMax="79">类别</word>
+  <word xMin="103" yMin="61" xMax="125" yMax="72">院校</word>
+  <word xMin="103" yMin="74" xMax="125" yMax="85">代码</word>
+  <word xMin="155" yMin="68" xMax="200" yMax="79">院校名称</word>
+  <word xMin="230" yMin="61" xMax="252" yMax="72">专业</word>
+  <word xMin="230" yMin="74" xMax="252" yMax="85">代码</word>
+  <word xMin="360" yMin="68" xMax="420" yMax="79">专业名称</word>
+  <word xMin="595" yMin="68" xMax="645" yMax="79">招考类型</word>
+  <word xMin="670" yMin="61" xMax="695" yMax="72">录取</word>
+  <word xMin="670" yMin="74" xMax="695" yMax="85">志愿</word>
+  <word xMin="705" yMin="61" xMax="730" yMax="72">录取</word>
+  <word xMin="705" yMin="74" xMax="730" yMax="85">人数</word>
+  <word xMin="740" yMin="61" xMax="770" yMax="72">录取最</word>
+  <word xMin="740" yMin="74" xMax="770" yMax="85">低分</word>
+  <word xMin="780" yMin="61" xMax="816" yMax="72">录取</word>
+  <word xMin="780" yMin="74" xMax="816" yMax="85">最低位次</word>
+
+  <!-- Row 1: 1-line cell -->
+  <word xMin="26" yMin="90" xMax="36" yMax="101">1</word>
+  <word xMin="52" yMin="90" xMax="92" yMax="101">军队院校</word>
+  <word xMin="103" yMin="90" xMax="125" yMax="101">0717</word>
+  <word xMin="145" yMin="90" xMax="210" yMax="101">贵州财经大学</word>
+  <word xMin="233" yMin="90" xMax="250" yMax="101">5A0</word>
+  <word xMin="340" yMin="90" xMax="430" yMax="101">金融学</word>
+  <word xMin="600" yMin="90" xMax="640" yMax="101">军籍生</word>
+  <word xMin="678" yMin="90" xMax="688" yMax="101">1</word>
+  <word xMin="712" yMin="90" xMax="722" yMax="101">2</word>
+  <word xMin="745" yMin="90" xMax="765" yMax="101">610</word>
+  <word xMin="785" yMin="90" xMax="810" yMax="101">8500</word>
+
+  <!-- Row 2: 3-line wrapped major + 2-line college centered at y=(118,129) -->
+  <word xMin="26" yMin="118" xMax="36" yMax="129">2</word>
+  <word xMin="52" yMin="118" xMax="92" yMax="129">军队院校</word>
+  <word xMin="103" yMin="118" xMax="125" yMax="129">2761</word>
+  <word xMin="140" yMin="111" xMax="215" yMax="122">网络空间部队信息</word>
+  <word xMin="155" yMin="125" xMax="200" yMax="136">工程大学</word>
+  <word xMin="233" yMin="118" xMax="250" yMax="129">501</word>
+  <word xMin="290" yMin="104" xMax="490" yMax="115">电子信息工程(电子信息处理</word>
+  <word xMin="290" yMin="118" xMax="490" yMax="129">与分析初级指挥与技术军官)</word>
+  <word xMin="370" yMin="132" xMax="410" yMax="143">(招男生)</word>
+  <word xMin="600" yMin="118" xMax="640" yMax="129">军籍生</word>
+  <word xMin="673" yMin="118" xMax="693" yMax="129">征集</word>
+  <word xMin="712" yMin="118" xMax="722" yMax="129">0</word>
+
+  <word xMin="380" yMin="575" xMax="450" yMax="587">第1页，共1页</word>
+</page>
+</doc></html>""".encode("utf-8")
+
+        rows, stats = parse_bbox_xml(xml, {"year": 2026, "track": "physics", "result_kind": "录取", "batch_name": "本科提前批A段"})
+        self.assertEqual(stats["max_seq"], 2)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0].major_code, "5A0")
+        self.assertEqual(rows[0].major_name, "金融学")
+        self.assertEqual(rows[0].lowest_volunteer, 1)
+        self.assertEqual(rows[0].admitted_count, 2)
+        self.assertEqual(rows[1].college_name, "网络空间部队信息工程大学")
+        self.assertEqual(rows[1].major_name, "电子信息工程(电子信息处理与分析初级指挥与技术军官)(招男生)")
+        self.assertEqual(rows[1].lowest_volunteer, "征集")
+        self.assertEqual(rows[1].admitted_count, 0)
+        self.assertIsNone(rows[1].min_score)
+
+    def test_parse_bbox_xml_raises_on_missing_seq(self):
+        xml = """<?xml version="1.0" encoding="UTF-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml"><head/><body/><doc>
+<page width="595" height="841">
+  <word xMin="20" yMin="68" xMax="42" yMax="79">序号</word>
+  <word xMin="50" yMin="68" xMax="74" yMax="79">院校代码</word>
+  <word xMin="100" yMin="68" xMax="148" yMax="79">院校名称</word>
+  <word xMin="180" yMin="68" xMax="204" yMax="79">专业代码</word>
+  <word xMin="260" yMin="68" xMax="308" yMax="79">专业名称</word>
+  <word xMin="470" yMin="68" xMax="495" yMax="79">投档数</word>
+  <word xMin="510" yMin="68" xMax="540" yMax="79">投档最低分</word>
+  <word xMin="550" yMin="68" xMax="585" yMax="79">投档最低位次</word>
+  <word xMin="26" yMin="100" xMax="34" yMax="111">1</word>
+  <word xMin="50" yMin="100" xMax="74" yMax="111">0001</word>
+  <word xMin="95" yMin="100" xMax="155" yMax="111">测试大学</word>
+  <word xMin="184" yMin="100" xMax="202" yMax="111">501</word>
+  <word xMin="260" yMin="100" xMax="310" yMax="111">计算机</word>
+  <word xMin="480" yMin="100" xMax="486" yMax="111">1</word>
+  <word xMin="515" yMin="100" xMax="535" yMax="111">500</word>
+  <word xMin="555" yMin="100" xMax="580" yMax="111">30000</word>
+  <word xMin="26" yMin="120" xMax="34" yMax="131">3</word>
+  <word xMin="50" yMin="120" xMax="74" yMax="131">0001</word>
+  <word xMin="95" yMin="120" xMax="155" yMax="131">测试大学</word>
+  <word xMin="184" yMin="120" xMax="202" yMax="131">502</word>
+  <word xMin="260" yMin="120" xMax="310" yMax="131">软件工程</word>
+  <word xMin="480" yMin="120" xMax="486" yMax="131">1</word>
+  <word xMin="515" yMin="120" xMax="535" yMax="131">510</word>
+  <word xMin="555" yMin="120" xMax="580" yMax="131">25000</word>
+</page>
+</doc></html>""".encode("utf-8")
+
+        with self.assertRaisesRegex(ValueError, "缺号数=1"):
+            parse_bbox_xml(xml, {"year": 2026, "track": "physics", "result_kind": "投档", "batch_name": "本科批"})
+
+    def test_save_admission_result_rows_preserves_existing_plan_unit_major_source_and_records_year(self):
+        plan_source = Source.objects.create(title="计划", source_type=Source.SourceType.ADMISSION_PLAN, url="https://example.test/plan")
+        plan_doc = SourceDocument.objects.create(source=plan_source, title="2026计划", url="https://example.test/plan.pdf")
+        result_source = Source.objects.create(title="结果", source_type=Source.SourceType.ADMISSION_RESULT, url="https://example.test/res")
+        result_doc = SourceDocument.objects.create(source=result_source, title="贵州省2026年高考普通类本科批投档情况（首选科目物理）", url="https://example.test/res.pdf")
+
+        college = College.objects.create(name="阿坝师范学院")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="本科批")
+        unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0001", source_document=plan_doc)
+        unit_major = AdmissionUnitMajor.objects.create(unit=unit, major_code="501", major_name="数学与应用数学", tuition=4800, source_document=plan_doc)
+
+        rows = parse_result_lines(
+            ["1   0001   阿坝师范学院   501       数学与应用数学       一般统考生    1  523 45832"],
+            {"year": 2026, "batch_name": "本科批", "track": "physics", "result_kind": "投档"},
+        )
+        rows[0].seq = 1
+        rows[0].plan_count = None
+        rows[0].admitted_count = 1
+        save_result = save_admission_result_rows(rows, result_doc)
+
+        unit_major.refresh_from_db()
+        self.assertEqual(unit_major.source_document_id, plan_doc.id)
+        self.assertEqual(unit_major.tuition, 4800)
+        self.assertEqual(save_result["created"], 1)
+        self.assertTrue(AdmissionResult.objects.filter(year=2026, unit_major=unit_major, min_score=523, min_rank=45832).exists())
+
+    def test_audit_admission_results_and_excel_reconciliation(self):
+        source = Source.objects.create(title="2026结果", source_type=Source.SourceType.ADMISSION_RESULT, url="https://example.test/2026")
+        doc = SourceDocument.objects.create(
+            source=source,
+            title="贵州省2026年高考普通类本科批投档情况（首选科目物理）",
+            url="https://example.test/2026.pdf",
+            status=SourceDocument.Status.PARSED,
+            metadata={"admission_result_parse": {"status": "success", "parser": "pdftotext_bbox_v2", "parsed_rows": 1, "max_seq": 1, "missing_seqs": [], "skipped_rows": 0}},
+        )
+        college = College.objects.create(name="贵州大学")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="本科批")
+        unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0715")
+        major = AdmissionUnitMajor.objects.create(unit=unit, major_code="501", major_name="软件工程")
+        AdmissionResult.objects.create(
+            year=2026,
+            batch=batch,
+            college=college,
+            unit=unit,
+            unit_major=major,
+            admitted_count=5,
+            min_score=585,
+            min_rank=16284,
+            source_document=doc,
+            notes="投档；招考类型：一般统考生；序号：1",
+        )
+        ScoreSegment.objects.create(year=2026, province="贵州", track="physics", score=586, segment_count=300, cumulative_count=16004)
+        ScoreSegment.objects.create(year=2026, province="贵州", track="physics", score=585, segment_count=346, cumulative_count=16350)
+
+        xlsx_path = settings.BASE_DIR / "tmp" / "test_recon.xlsx"
+        xlsx_path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            with ZipFile(xlsx_path, "w") as zf:
+                zf.writestr(
+                    "xl/workbook.xml",
+                    '<?xml version="1.0" encoding="UTF-8"?>'
+                    '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+                    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+                    '<sheets><sheet name="物理类" sheetId="1" r:id="rId1"/></sheets></workbook>',
+                )
+                zf.writestr(
+                    "xl/_rels/workbook.xml.rels",
+                    '<?xml version="1.0" encoding="UTF-8"?>'
+                    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+                    "</Relationships>",
+                )
+                zf.writestr(
+                    "xl/worksheets/sheet1.xml",
+                    '<?xml version="1.0" encoding="UTF-8"?>'
+                    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'
+                    '<row r="1">'
+                    '<c r="A1" t="inlineStr"><is><t>批次</t></is></c>'
+                    '<c r="B1" t="inlineStr"><is><t>院校代码</t></is></c>'
+                    '<c r="C1" t="inlineStr"><is><t>院校名称</t></is></c>'
+                    '<c r="D1" t="inlineStr"><is><t>专业代码</t></is></c>'
+                    '<c r="E1" t="inlineStr"><is><t>专业名称</t></is></c>'
+                    '<c r="F1" t="inlineStr"><is><t>招考类型</t></is></c>'
+                    '<c r="G1" t="inlineStr"><is><t>投档数</t></is></c>'
+                    '<c r="H1" t="inlineStr"><is><t>投档最低分</t></is></c>'
+                    '<c r="I1" t="inlineStr"><is><t>投档最低位次</t></is></c>'
+                    "</row>"
+                    '<row r="2">'
+                    '<c r="A2" t="inlineStr"><is><t>本科批</t></is></c>'
+                    '<c r="B2" t="inlineStr"><is><t>0715</t></is></c>'
+                    '<c r="C2" t="inlineStr"><is><t>贵州大学</t></is></c>'
+                    '<c r="D2" t="inlineStr"><is><t>501</t></is></c>'
+                    '<c r="E2" t="inlineStr"><is><t>软件工程</t></is></c>'
+                    '<c r="F2" t="inlineStr"><is><t>一般统考生</t></is></c>'
+                    '<c r="G2"><v>5</v></c>'
+                    '<c r="H2"><v>585</v></c>'
+                    '<c r="I2"><v>16284</v></c>'
+                    "</row>"
+                    "</sheetData></worksheet>",
+                )
+
+            report = audit_admission_results(2026, excel_path=xlsx_path)
+            self.assertFalse(report.has_blocking_errors)
+            self.assertEqual(report.segment_checked_count, 1)
+            self.assertEqual(report.excel_reconciliation["exact_matches"], 1)
+            self.assertEqual(report.excel_reconciliation["value_mismatches"], [])
+            self.assertEqual(report.excel_reconciliation["count_mismatches"], [])
+        finally:
+            if xlsx_path.exists():
+                xlsx_path.unlink()
+
+    def test_score_segment_parser_extracts_year_from_document_title(self):
+        source = Source.objects.create(title="2025一分一段", source_type=Source.SourceType.SCORE_SEGMENT, url="https://example.test/seg2025")
+        doc = SourceDocument.objects.create(
+            source=source,
+            title="贵州省2025年高考普通类分数段统计表(首选科目物理)",
+            url="https://example.test/seg2025.pdf",
+            storage_path="raw/score_segment/mock2025.pdf",
+        )
+        sample_txt = (
+            "贵州省2025年高考普通类分数段统计表(首选科目物理)\n"
+            "分数 683及以上 682\n"
+            "本段人数 52 2\n"
+            "累计人数 52 54\n"
+            "累计比例% 0.025 0.026\n"
+        )
+        with patch("admissions.services.score_segment_parser.document_storage_path", return_value=Path(__file__)), \
+             patch("admissions.services.score_segment_parser.subprocess.check_output", return_value=sample_txt):
+            res = parse_score_segment_document(doc.id)
+
+        self.assertEqual(res["created"], 2)
+        self.assertTrue(ScoreSegment.objects.filter(year=2025, track="physics", score=683, cumulative_count=52).exists())
+
+    def test_export_public_dataset_and_load_site_db_roundtrip_without_user_pii(self):
+        user = get_user_model().objects.create_user(username="secret_admin", password="secret")
+        family = Family.objects.create(name="保密家庭", owner=user)
+        student = StudentProfile.objects.create(family=family, name="张同学", track="physics", estimated_score=585)
+        source = Source.objects.create(title="2026投档", source_type=Source.SourceType.ADMISSION_RESULT, url="https://example.test/ar2026")
+        doc = SourceDocument.objects.create(
+            source=source,
+            title="贵州省2026年高考普通类本科批投档情况（首选科目物理）",
+            url="https://example.test/ar2026.pdf",
+            metadata={"admission_result_parse": {"status": "success", "parser": "pdftotext_bbox_v2", "parsed_rows": 1, "max_seq": 1, "missing_seqs": [], "skipped_rows": 0}},
+        )
+        college = College.objects.create(name="贵州大学", code="10657", province="贵州", ownership=College.Ownership.INDEPENDENT, is_211=True)
+        Major.objects.create(education_level=Major.EducationLevel.VOCATIONAL_COLLEGE, code="510201", name="计算机应用技术", discipline="电子与信息大类")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="本科批")
+        unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0715")
+        um = AdmissionUnitMajor.objects.create(unit=unit, major_code="501", major_name="软件工程", tuition=5000, reviewed_by=user)
+        EnrollmentPlan.objects.create(year=2026, batch=batch, unit=unit, unit_major=um, plan_count=10, source_document=doc)
+        charter = CharterCoverage.objects.create(year=2026, school_name="贵州大学", school_id="1001", source=source, source_document=doc)
+        CharterFact.objects.create(charter=charter, college=college, source_document=doc, fact_type=CharterFact.FactType.BODY_LIMIT, keyword="色弱", snippet="色弱考生慎报")
+        CollegeMajorMetric.objects.create(college=college, source_document=doc, metric_type=CollegeMajorMetric.MetricType.SATISFACTION, major_name="软件工程", score=4.8, vote_count=120)
+        AdmissionResult.objects.create(
+            year=2026, batch=batch, college=college, unit=unit, unit_major=um,
+            admitted_count=3, min_score=585, min_rank=16284, source_document=doc,
+            notes="投档；招考类型：一般统考生；序号：1",
+        )
+        ScoreSegment.objects.create(year=2026, province="贵州", track="physics", score=585, segment_count=300, cumulative_count=16350)
+        vplan = VolunteerPlan.objects.create(family=family, student=student, title="测试个人方案XYZ", year=2026, track="physics")
+        vchoice = VolunteerChoice.objects.create(plan=vplan, order=1, unit=unit, strategy=VolunteerChoice.Strategy.STEADY)
+        RiskNote.objects.create(college=college, unit=unit, volunteer_choice=vchoice, category="调剂", title="个人风险备注", detail="隐私说明", verified_by=user)
+
+        out_dir = settings.BASE_DIR / "tmp" / "test_export_bundle"
+        shutil.rmtree(out_dir, ignore_errors=True)
+        try:
+            exported = export_public_dataset(output_dir=out_dir, include_site_db=True)
+            rel_paths = {item["rel_path"] for item in exported["files"]}
+            self.assertIn("excel/贵州省2026年高考普通类投档录取汇总.xlsx", rel_paths)
+            self.assertIn("sql/04_admission_results_2026.sql", rel_paths)
+            self.assertIn("sql/05_enrollment_plans_2026.sql", rel_paths)
+            self.assertIn("sql/optional/06_charter_facts_and_major_metrics.sql.gz", rel_paths)
+            self.assertIn("site_db/guizhou_gaokao_site_public.sql.gz", rel_paths)
+
+            # Verify enum labels in Excel are translated Chinese (no raw English enum codes)
+            from openpyxl import load_workbook
+            wb_col = load_workbook(out_dir / "excel" / "全国普通高校基础信息与专业目录.xlsx", read_only=True)
+            col_row = list(wb_col["全国普通高校"].iter_rows(values_only=True))[1]
+            major_row = list(wb_col["国家专业目录"].iter_rows(values_only=True))[1]
+            self.assertEqual(col_row[4], "独立学院")
+            self.assertEqual(major_row[0], "高职专科")
+
+            # Verify exported site DB snapshot stripped auth_user, accounts, volunteer_plan, risknote, reviewed_by_id
+            import gzip
+            sql_text = gzip.open(out_dir / "site_db" / "guizhou_gaokao_site_public.sql.gz", "rt", encoding="utf-8").read()
+            for forbidden in ("secret_admin", "auth_user", "张同学", "保密家庭", "测试个人方案XYZ", "个人风险备注", "admissions_volunteerplan", "admissions_risknote"):
+                self.assertNotIn(forbidden, sql_text)
+
+            # Verify standard SQL bundle including 05 and optional/06 executes cleanly
+            sql_db = sqlite3.connect(":memory:")
+            for fname in ("00_schema.sql", "01_colleges_and_majors.sql", "02_score_segments_2025_2026.sql", "04_admission_results_2026.sql", "05_enrollment_plans_2026.sql"):
+                sql_db.executescript((out_dir / "sql" / fname).read_text(encoding="utf-8"))
+            opt_sql = gzip.open(out_dir / "sql" / "optional" / "06_charter_facts_and_major_metrics.sql.gz", "rt", encoding="utf-8").read()
+            sql_db.executescript(opt_sql)
+            self.assertEqual(sql_db.execute("SELECT COUNT(*) FROM v_admission_results_2025_2026 WHERE min_rank_2026 = 16284").fetchone()[0], 1)
+            self.assertEqual(sql_db.execute("SELECT COUNT(*) FROM enrollment_plans_2026").fetchone()[0], 1)
+            self.assertEqual(sql_db.execute("SELECT COUNT(*) FROM charter_facts").fetchone()[0], 1)
+            self.assertEqual(sql_db.execute("SELECT COUNT(*) FROM college_major_metrics").fetchone()[0], 1)
+
+            # Verify write_verification_report outputs dynamic check results
+            rep_path = out_dir / "verification-report.md"
+            with patch("admissions.services.public_dataset_exporter.settings.BASE_DIR", out_dir):
+                write_verification_report(output_path=rep_path)
+            self.assertIn("1/1 通过", rep_path.read_text(encoding="utf-8"))
+
+            # Verify load_public_site_db rejects non-empty DB without --force, then restores cleanly with --force
+            from django.core.management import call_command
+            from django.core.management.base import CommandError
+            with self.assertRaises(CommandError):
+                call_command("load_public_site_db", path=str(out_dir / "site_db" / "guizhou_gaokao_site_public.sql.gz"))
+            call_command("load_public_site_db", path=str(out_dir / "site_db" / "guizhou_gaokao_site_public.sql.gz"), force=True)
+            um.refresh_from_db()
+            self.assertIsNone(um.reviewed_by_id)
+            self.assertEqual(AdmissionResult.objects.count(), 1)
+        finally:
+            shutil.rmtree(out_dir, ignore_errors=True)
+
+    def test_save_admission_result_rows_handles_duplicate_college_names_and_multi_exam_types_idempotently(self):
+        source = Source.objects.create(title="2026结果", source_type=Source.SourceType.ADMISSION_RESULT, url="https://example.test/dup")
+        doc = SourceDocument.objects.create(source=source, title="贵州省2026年高考普通类本科批投档情况（首选科目物理）", url="https://example.test/dup.pdf")
+        College.objects.create(name="贵州大学", code="")
+        c_with_code = College.objects.create(name="贵州大学", code="10657")
+        rows = [
+            ParsedAdmissionResult(
+                year=2026,
+                batch_name="本科批",
+                track="physics",
+                result_kind="投档",
+                college_code="0715",
+                college_name="贵州大学",
+                major_code="501",
+                major_name="计算机",
+                plan_count=None,
+                admitted_count=5,
+                min_score=580,
+                min_rank=18000,
+                exam_type="一般统考生",
+                seq=1,
+            ),
+            ParsedAdmissionResult(
+                year=2026,
+                batch_name="本科批",
+                track="physics",
+                result_kind="投档",
+                college_code="0715",
+                college_name="贵州大学",
+                major_code="501",
+                major_name="计算机",
+                plan_count=None,
+                admitted_count=2,
+                min_score=560,
+                min_rank=26000,
+                exam_type="国家专项计划",
+                seq=2,
+            ),
+        ]
+
+        first = save_admission_result_rows(rows, doc)
+        second = save_admission_result_rows(rows, doc)
+        self.assertEqual(first["created"], 2)
+        self.assertEqual(second["created"], 0)
+        self.assertEqual(second["updated"], 2)
+        self.assertEqual(AdmissionResult.objects.filter(source_document=doc, college=c_with_code).count(), 2)
+
+    def test_parse_bbox_xml_multipage_same_line_ymin_jitter_sparse_column_and_empty_raises(self):
+        # 1) Empty XML raises
+        empty_xml = b'<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><doc><page width="595" height="841"></page></doc></html>'
+        with self.assertRaisesRegex(ValueError, "未解析到任何有效数据行"):
+            parse_bbox_xml(empty_xml, {"year": 2026, "track": "physics", "result_kind": "投档", "batch_name": "本科批"})
+
+        # 2) Multipage + yMin jitter on same visual line + sparse wrapped category column
+        xml = """<?xml version="1.0" encoding="UTF-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml"><doc>
+<page width="841" height="595">
+  <word xMin="20" yMin="68" xMax="42" yMax="79">序号</word>
+  <word xMin="55" yMin="68" xMax="85" yMax="79">类别</word>
+  <word xMin="103" yMin="68" xMax="125" yMax="79">院校代码</word>
+  <word xMin="155" yMin="68" xMax="200" yMax="79">院校名称</word>
+  <word xMin="230" yMin="68" xMax="252" yMax="79">专业代码</word>
+  <word xMin="360" yMin="68" xMax="420" yMax="79">专业名称</word>
+  <word xMin="670" yMin="68" xMax="695" yMax="79">录取人数</word>
+  <word xMin="740" yMin="68" xMax="770" yMax="79">录取最低分</word>
+  <word xMin="780" yMin="68" xMax="816" yMax="79">录取最低位次</word>
+  <word xMin="26" yMin="90" xMax="36" yMax="101">1</word>
+  <word xMin="52" yMin="85" xMax="92" yMax="96">定向培养</word>
+  <word xMin="56" yMin="96" xMax="88" yMax="107">军士</word>
+  <word xMin="103" yMin="90" xMax="125" yMax="101">0026</word>
+  <word xMin="145" yMin="90" xMax="210" yMax="101">安徽交通学院</word>
+  <word xMin="233" yMin="90" xMax="250" yMax="101">501</word>
+  <word xMin="320" yMin="90.4" xMax="360" yMax="101.4">航海技术</word>
+  <word xMin="360" yMin="89.8" xMax="400" yMax="100.8">(招男生)</word>
+  <word xMin="678" yMin="90" xMax="688" yMax="101">5</word>
+  <word xMin="745" yMin="90" xMax="765" yMax="101">385</word>
+  <word xMin="785" yMin="90" xMax="810" yMax="101">159082</word>
+</page>
+<page width="841" height="595">
+  <word xMin="220" yMin="20" xMax="600" yMax="36">贵州省2026年高考普通类高职（专科）提前批录取情况</word>
+  <word xMin="26" yMin="90" xMax="36" yMax="101">2</word>
+  <word xMin="103" yMin="90" xMax="125" yMax="101">0817</word>
+  <word xMin="145" yMin="90" xMax="210" yMax="101">海南科技大学</word>
+  <word xMin="233" yMin="90" xMax="250" yMax="101">502</word>
+  <word xMin="330" yMin="90" xMax="390" yMax="101">轮机工程</word>
+  <word xMin="678" yMin="90" xMax="688" yMax="101">3</word>
+  <word xMin="745" yMin="90" xMax="765" yMax="101">400</word>
+  <word xMin="785" yMin="90" xMax="810" yMax="101">145000</word>
+</page>
+</doc></html>""".encode("utf-8")
+        rows, stats = parse_bbox_xml(xml, {"year": 2026, "track": "physics", "result_kind": "录取", "batch_name": "高职(专科)提前批"})
+        self.assertEqual(stats["max_seq"], 2)
+        self.assertEqual(rows[0].category, "定向培养军士")
+        self.assertEqual(rows[0].major_name, "航海技术(招男生)")
+        self.assertEqual(rows[1].college_name, "海南科技大学")
+        self.assertEqual(rows[1].category, "")
+
+    def test_audit_admission_results_detects_anomalies_and_excel_mismatches(self):
+        source = Source.objects.create(title="2026异常测试", source_type=Source.SourceType.ADMISSION_RESULT, url="https://example.test/anom")
+        doc = SourceDocument.objects.create(
+            source=source,
+            title="贵州省2026年高考普通类本科批投档情况（首选科目物理）",
+            url="https://example.test/anom.pdf",
+            status=SourceDocument.Status.PARSED,
+            metadata={"admission_result_parse": {"status": "success", "parser": "pdftotext_bbox_v2", "parsed_rows": 2, "max_seq": 2, "missing_seqs": [], "skipped_rows": 0}},
+        )
+        college = College.objects.create(name="测试工学院")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="本科批")
+        unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0901")
+        m1 = AdmissionUnitMajor.objects.create(unit=unit, major_code="501", major_name="专业A")
+        m2 = AdmissionUnitMajor.objects.create(unit=unit, major_code="502", major_name="专业B")
+        AdmissionResult.objects.create(
+            year=2026, batch=batch, college=college, unit=unit, unit_major=m1,
+            admitted_count=1, min_score=600, min_rank=9000, source_document=doc, notes="投档；招考类型：一般统考生",
+        )
+        AdmissionResult.objects.create(
+            year=2026, batch=batch, college=college, unit=unit, unit_major=m2,
+            admitted_count=0, min_score=590, min_rank=8000, source_document=doc, notes="投档；招考类型：一般统考生",
+        )
+        ScoreSegment.objects.create(year=2026, province="贵州", track="physics", score=600, segment_count=100, cumulative_count=5000)
+        ScoreSegment.objects.create(year=2026, province="贵州", track="physics", score=590, segment_count=100, cumulative_count=8500)
+
+        xlsx_path = settings.BASE_DIR / "tmp" / "test_recon_err.xlsx"
+        xlsx_path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            with ZipFile(xlsx_path, "w") as zf:
+                zf.writestr(
+                    "xl/workbook.xml",
+                    '<?xml version="1.0" encoding="UTF-8"?>'
+                    '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+                    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+                    '<sheets><sheet name="物理类" sheetId="1" r:id="rId1"/></sheets></workbook>',
+                )
+                zf.writestr(
+                    "xl/_rels/workbook.xml.rels",
+                    '<?xml version="1.0" encoding="UTF-8"?>'
+                    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+                    "</Relationships>",
+                )
+                zf.writestr(
+                    "xl/worksheets/sheet1.xml",
+                    '<?xml version="1.0" encoding="UTF-8"?>'
+                    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'
+                    '<row r="1"><c r="A1" t="inlineStr"><is><t>批次</t></is></c><c r="B1" t="inlineStr"><is><t>院校代码</t></is></c>'
+                    '<c r="C1" t="inlineStr"><is><t>院校名称</t></is></c><c r="D1" t="inlineStr"><is><t>专业代码</t></is></c>'
+                    '<c r="E1" t="inlineStr"><is><t>专业名称</t></is></c><c r="F1" t="inlineStr"><is><t>招考类型</t></is></c>'
+                    '<c r="G1" t="inlineStr"><is><t>投档数</t></is></c><c r="H1" t="inlineStr"><is><t>投档最低分</t></is></c>'
+                    '<c r="I1" t="inlineStr"><is><t>投档最低位次</t></is></c></row>'
+                    '<row r="2"><c r="A2" t="inlineStr"><is><t>本科批</t></is></c><c r="B2" t="inlineStr"><is><t>0901</t></is></c>'
+                    '<c r="C2" t="inlineStr"><is><t>测试工学院</t></is></c><c r="D2" t="inlineStr"><is><t>501</t></is></c>'
+                    '<c r="E2" t="inlineStr"><is><t>专业A</t></is></c><c r="F2" t="inlineStr"><is><t>一般统考生</t></is></c>'
+                    '<c r="G2"><v>1</v></c><c r="H2"><v>600</v></c><c r="I2"><v>4999</v></c></row>'
+                    '<row r="3"><c r="A3" t="inlineStr"><is><t>本科批</t></is></c><c r="B3" t="inlineStr"><is><t>0902</t></is></c>'
+                    '<c r="C3" t="inlineStr"><is><t>缺失学校</t></is></c><c r="D3" t="inlineStr"><is><t>501</t></is></c>'
+                    '<c r="E3" t="inlineStr"><is><t>专业C</t></is></c><c r="F3" t="inlineStr"><is><t>一般统考生</t></is></c>'
+                    '<c r="G3"><v>1</v></c><c r="H3"><v>580</v></c><c r="I3"><v>10000</v></c></row>'
+                    "</sheetData></worksheet>",
+                )
+
+            report = audit_admission_results(2026, excel_path=xlsx_path)
+            self.assertTrue(report.has_blocking_errors)
+            self.assertEqual([i.category for i in report.field_issues], ["zero_admitted_has_score"])
+            self.assertEqual([i.category for i in report.monotonicity_issues], ["rank_inversion"])
+            self.assertEqual([i.category for i in report.segment_issues], ["rank_out_of_segment"])
+            self.assertEqual(len(report.excel_reconciliation["value_mismatches"]), 1)
+            self.assertEqual(len(report.excel_reconciliation["only_in_excel"]), 1)
+        finally:
+            if xlsx_path.exists():
+                xlsx_path.unlink()
+
+    def test_score_segment_parser_extracts_year_from_document_title(self):
+        source = Source.objects.create(title="2025一分一段", source_type=Source.SourceType.SCORE_SEGMENT, url="https://example.test/seg2025")
+        doc = SourceDocument.objects.create(
+            source=source,
+            title="贵州省2025年高考普通类分数段统计表(首选科目物理)",
+            url="https://example.test/seg2025.pdf",
+            storage_path="raw/score_segment/mock2025.pdf",
+        )
+        sample_txt = (
+            "贵州省2025年高考普通类分数段统计表(首选科目物理)\n"
+            "分数 683及以上 682\n"
+            "本段人数 52 2\n"
+            "累计人数 52 54\n"
+            "累计比例% 0.025 0.026\n"
+        )
+        with patch("admissions.services.score_segment_parser.document_storage_path", return_value=Path(__file__)), \
+             patch("admissions.services.score_segment_parser.subprocess.check_output", return_value=sample_txt):
+            res = parse_score_segment_document(doc.id)
+
+        self.assertEqual(res["created"], 2)
+        self.assertTrue(ScoreSegment.objects.filter(year=2025, track="physics", score=683, cumulative_count=52).exists())
+
+    def test_export_public_dataset_and_load_site_db_roundtrip_without_user_pii(self):
+        user = get_user_model().objects.create_user(username="secret_admin", password="secret")
+        family = Family.objects.create(name="保密家庭", owner=user)
+        student = StudentProfile.objects.create(family=family, name="张同学", track="physics", estimated_score=585)
+        source = Source.objects.create(title="2026投档", source_type=Source.SourceType.ADMISSION_RESULT, url="https://example.test/ar2026")
+        doc = SourceDocument.objects.create(
+            source=source,
+            title="贵州省2026年高考普通类本科批投档情况（首选科目物理）",
+            url="https://example.test/ar2026.pdf",
+            metadata={"admission_result_parse": {"status": "success", "parser": "pdftotext_bbox_v2", "parsed_rows": 1, "max_seq": 1, "missing_seqs": [], "skipped_rows": 0}},
+        )
+        college = College.objects.create(name="贵州大学", code="10657", province="贵州", ownership=College.Ownership.INDEPENDENT, is_211=True)
+        Major.objects.create(education_level=Major.EducationLevel.VOCATIONAL_COLLEGE, code="510201", name="计算机应用技术", discipline="电子与信息大类")
+        batch = AdmissionBatch.objects.create(year=2026, province="贵州", category="普通类", track="physics", batch_name="本科批")
+        unit = AdmissionUnit.objects.create(batch=batch, college=college, group_code="0715")
+        um = AdmissionUnitMajor.objects.create(unit=unit, major_code="501", major_name="软件工程", tuition=5000, reviewed_by=user)
+        EnrollmentPlan.objects.create(year=2026, batch=batch, unit=unit, unit_major=um, plan_count=10, source_document=doc)
+        charter = CharterCoverage.objects.create(year=2026, school_name="贵州大学", school_id="1001", source=source, source_document=doc)
+        CharterFact.objects.create(charter=charter, college=college, source_document=doc, fact_type=CharterFact.FactType.BODY_LIMIT, keyword="色弱", snippet="色弱考生慎报")
+        CollegeMajorMetric.objects.create(college=college, source_document=doc, metric_type=CollegeMajorMetric.MetricType.SATISFACTION, major_name="软件工程", score=4.8, vote_count=120)
+        AdmissionResult.objects.create(
+            year=2026, batch=batch, college=college, unit=unit, unit_major=um,
+            admitted_count=3, min_score=585, min_rank=16284, source_document=doc,
+            notes="投档；招考类型：一般统考生；序号：1",
+        )
+        ScoreSegment.objects.create(year=2026, province="贵州", track="physics", score=585, segment_count=300, cumulative_count=16350)
+        vplan = VolunteerPlan.objects.create(family=family, student=student, title="测试个人方案XYZ", year=2026, track="physics")
+        vchoice = VolunteerChoice.objects.create(plan=vplan, order=1, unit=unit, strategy=VolunteerChoice.Strategy.STEADY)
+        RiskNote.objects.create(college=college, unit=unit, volunteer_choice=vchoice, category="调剂", title="个人风险备注", detail="隐私说明", verified_by=user)
+
+        out_dir = settings.BASE_DIR / "tmp" / "test_export_bundle"
+        shutil.rmtree(out_dir, ignore_errors=True)
+        try:
+            exported = export_public_dataset(output_dir=out_dir, include_site_db=True)
+            rel_paths = {item["rel_path"] for item in exported["files"]}
+            self.assertIn("excel/贵州省2026年高考普通类投档录取汇总.xlsx", rel_paths)
+            self.assertIn("sql/04_admission_results_2026.sql", rel_paths)
+            self.assertIn("sql/05_enrollment_plans_2026.sql", rel_paths)
+            self.assertIn("sql/optional/06_charter_facts_and_major_metrics.sql.gz", rel_paths)
+            self.assertIn("site_db/guizhou_gaokao_site_public.sql.gz", rel_paths)
+
+            # Verify enum labels in Excel are translated Chinese (no raw English enum codes)
+            from openpyxl import load_workbook
+            wb_col = load_workbook(out_dir / "excel" / "全国普通高校基础信息与专业目录.xlsx", read_only=True)
+            col_row = list(wb_col["全国普通高校"].iter_rows(values_only=True))[1]
+            major_row = list(wb_col["国家专业目录"].iter_rows(values_only=True))[1]
+            self.assertEqual(col_row[4], "独立学院")
+            self.assertEqual(major_row[0], "高职专科")
+
+            # Verify exported site DB snapshot stripped auth_user, accounts, volunteer_plan, risknote, reviewed_by_id
+            import gzip
+            sql_text = gzip.open(out_dir / "site_db" / "guizhou_gaokao_site_public.sql.gz", "rt", encoding="utf-8").read()
+            for forbidden in ("secret_admin", "auth_user", "张同学", "保密家庭", "测试个人方案XYZ", "个人风险备注", "admissions_volunteerplan", "admissions_risknote"):
+                self.assertNotIn(forbidden, sql_text)
+
+            # Verify standard SQL bundle including 05 and optional/06 executes cleanly
+            sql_db = sqlite3.connect(":memory:")
+            for fname in ("00_schema.sql", "01_colleges_and_majors.sql", "02_score_segments_2025_2026.sql", "04_admission_results_2026.sql", "05_enrollment_plans_2026.sql"):
+                sql_db.executescript((out_dir / "sql" / fname).read_text(encoding="utf-8"))
+            opt_sql = gzip.open(out_dir / "sql" / "optional" / "06_charter_facts_and_major_metrics.sql.gz", "rt", encoding="utf-8").read()
+            sql_db.executescript(opt_sql)
+            self.assertEqual(sql_db.execute("SELECT COUNT(*) FROM v_admission_results_2025_2026 WHERE min_rank_2026 = 16284").fetchone()[0], 1)
+            self.assertEqual(sql_db.execute("SELECT COUNT(*) FROM enrollment_plans_2026").fetchone()[0], 1)
+            self.assertEqual(sql_db.execute("SELECT COUNT(*) FROM charter_facts").fetchone()[0], 1)
+            self.assertEqual(sql_db.execute("SELECT COUNT(*) FROM college_major_metrics").fetchone()[0], 1)
+
+            # Verify write_verification_report outputs dynamic check results
+            rep_path = out_dir / "verification-report.md"
+            with patch("admissions.services.public_dataset_exporter.settings.BASE_DIR", out_dir):
+                write_verification_report(output_path=rep_path)
+            self.assertIn("1/1 通过", rep_path.read_text(encoding="utf-8"))
+
+            # Verify load_public_site_db rejects non-empty DB without --force, then restores cleanly with --force
+            from django.core.management import call_command
+            from django.core.management.base import CommandError
+            with self.assertRaises(CommandError):
+                call_command("load_public_site_db", path=str(out_dir / "site_db" / "guizhou_gaokao_site_public.sql.gz"))
+            call_command("load_public_site_db", path=str(out_dir / "site_db" / "guizhou_gaokao_site_public.sql.gz"), force=True)
+            um.refresh_from_db()
+            self.assertIsNone(um.reviewed_by_id)
+            self.assertEqual(AdmissionResult.objects.count(), 1)
+        finally:
+            shutil.rmtree(out_dir, ignore_errors=True)
 
 
 class DataQualityTests(TestCase):

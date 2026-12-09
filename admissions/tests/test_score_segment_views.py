@@ -38,3 +38,19 @@ class ScoreSegmentViewTests(TestCase):
         self.assertContains(response, "score_min=620")
         self.assertContains(response, "score_max=700")
         self.assertNotContains(response, "<td>普通类-首选历史</td>", html=True)
+
+    def test_score_segment_list_defaults_latest_year_and_keeps_zero_filter(self):
+        user = get_user_model().objects.create_user(username="score-reader-2025", password="secret")
+        self.client.force_login(user)
+        ScoreSegment.objects.create(year=2025, province="贵州", track="physics", score=683, segment_count=52, cumulative_count=52, cumulative_ratio=None)
+        ScoreSegment.objects.create(year=2026, province="贵州", track="physics", score=0, segment_count=10, cumulative_count=220000, cumulative_ratio=100.0)
+
+        resp_default = self.client.get(reverse("score_segment_list"), {"score_min": "0"})
+        self.assertEqual(resp_default.status_code, 200)
+        self.assertContains(resp_default, 'value="2026" selected')
+        self.assertContains(resp_default, 'value="0"')
+
+        resp_2025 = self.client.get(reverse("score_segment_list"), {"year": "2025"})
+        self.assertEqual(resp_2025.status_code, 200)
+        self.assertContains(resp_2025, "683")
+        self.assertContains(resp_2025, "<td>-</td>", html=True)

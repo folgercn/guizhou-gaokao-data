@@ -7,7 +7,13 @@ from admissions.models import ExamTrack, ScoreSegment
 
 @login_required
 def score_segment_list(request):
-    year = int(request.GET.get("year") or 2026)
+    available_years = list(
+        ScoreSegment.objects.values_list("year", flat=True).distinct().order_by("-year")
+    )
+    default_year = available_years[0] if available_years else 2026
+    year = _to_int(request.GET.get("year")) or default_year
+    if year not in available_years:
+        available_years = sorted({*available_years, year}, reverse=True)
     track = request.GET.get("track", "").strip()
     score_min = _to_int(request.GET.get("score_min"))
     score_max = _to_int(request.GET.get("score_max"))
@@ -25,9 +31,10 @@ def score_segment_list(request):
         {
             "page": page,
             "year": year,
+            "available_years": available_years,
             "track": track,
-            "score_min": score_min or "",
-            "score_max": score_max or "",
+            "score_min": "" if score_min is None else score_min,
+            "score_max": "" if score_max is None else score_max,
             "tracks": ExamTrack.choices,
             "page_query": _page_query(request),
         },

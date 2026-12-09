@@ -11,7 +11,11 @@
 <form class="filters" method="get">
   <label>
     年份
-    <input type="number" name="year" value="{{ year }}">
+    <select name="year">
+      {% for item in available_years %}
+        <option value="{{ item }}" {% if year == item %}selected{% endif %}>{{ item }}</option>
+      {% endfor %}
+    </select>
   </label>
   <label>
     科类
@@ -54,7 +58,7 @@
           <td>{{ row.score }}</td>
           <td>{{ row.segment_count }}</td>
           <td>{{ row.cumulative_count }}</td>
-          <td>{{ row.cumulative_ratio|default:"-" }}</td>
+          <td>{{ row.cumulative_ratio|default_if_none:"-" }}</td>
           <td>
             {% if row.source_document_id %}
               <a href="{% url 'document_detail' row.source_document_id %}">原文</a>

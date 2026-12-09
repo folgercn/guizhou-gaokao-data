@@ -1,0 +1,85 @@
+# 网站本地架设与运维手册（IT 专业人员专享）
+
+本手册指导技术人员在本地或内网服务器 **30 秒一键恢复整套 Django 5.2 高考志愿资料库网站**（包含全部 18 个查询/审计页面，以及 `44.27 万` 条脱敏后的完整公共业务数据：2025/2026 投档录取、一分一段、招生计划、全国高校核验证据、7,290 条院校排名、2,953 份章程覆盖、8.21 万条章程结构化避坑条款及 6.73 万条专业满意度指标）。
+
+---
+
+## 一、环境要求
+
+- Python `>= 3.12`
+- 如需重新解析官方原始 PDF（仅增量爬取时需要）：系统需安装 `poppler`（提供 `pdftotext` 工具，macOS: `brew install poppler`，Ubuntu/Debian: `sudo apt-get install poppler-utils`）。
+- 仅运行网站和恢复公开数据库快照：**纯 Python 环境即可，无需额外系统工具**。
+
+---
+
+## 二、30 秒本地架设网站（含全量脱敏业务数据）
+
+```bash
+# 1. 克隆仓库
+git clone https://github.com/folgercn/2026-.git
+cd 2026-
+
+# 2. 创建虚拟环境并安装依赖
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+
+# 3. 初始化空数据库结构
+.venv/bin/python manage.py migrate
+
+# 4. 一键导入公开脱敏全量网站数据（来自 datasets/site_db/guizhou_gaokao_site_public.sql.gz）
+#    注：该快照已彻底剔除用户账号、家庭空间、学生档案等隐私表，并自动校验外键完整性
+.venv/bin/python manage.py load_public_site_db
+
+# 5. 创建你自己的本地登录管理员账号（因快照不含原管理员密码）
+.venv/bin/python manage.py createsuperuser
+
+# 6. 启动网站
+.venv/bin/python manage.py runserver 127.0.0.1:8000
+```
+
+启动后在浏览器打开 `http://127.0.0.1:8000/`，用第 5 步创建的账号登录即可使用全部页面。
+
+> 如果本地数据库已有旧数据、希望强制用公开快照覆盖还原，执行：
+> ```bash
+> .venv/bin/python manage.py load_public_site_db --force
+> ```
+
+---
+
+## 三、网站核心页面路由一览
+
+| 页面分类 | 路由路径 | 核心功能说明 |
+| --- | --- | --- |
+| **投档录取查询** | `/admission-results/` | 支持按 **2026 / 2025 年份**、物理/历史科类、批次/征集轮次、**位次区间**、分数区间、学校/专业及招考类型检索 |
+| **一分一段查询** | `/score-segments/` | 支持 **2026 / 2025 年份**、物理/历史及分数区间检索累计位次 |
+| **招生计划查询** | `/enrollment-plans/` | 按物理/历史、院校专业组、高学费、中外合作、调剂风险筛选 2026 计划 |
+| **院校库与详情** | `/colleges/`、`/colleges/<id>/` | 查 985/211/双一流、公办民办、多源核验证据、排名、专业满意度、关联章程 |
+| **专业目录** | `/majors/` | 查询国家本科/专科专业目录与专业类目录 |
+| **招生章程与避坑事实** | `/charters/`、`/charter-facts/` | 跨学校按关键词检索 8.21 万条章程体检、语种、单科、调剂、转专业条款 |
+| **数据完整性与待办** | `/completeness/`、`/data-todo/` | 按院校科类追踪缺章程、缺录取、计划质量问题 |
+| **数据治理与源管理** | `/sources/`、`/documents/`、`/plan-majors/`、`/ppocr-plan/`、`/colleges/verification-issues/`、`/admission-units/rejected/`、`/logs/` | 官方数据源配置、原始文档溯源、计划质量审核、PP-OCR 校对与采集日志 |
+| **后台管理** | `/admin/` | Django Admin 原生管理后台（含家庭空间与学生档案录入入口） |
+
+---
+
+## 四、开发者常用维护命令（增量更新、复核与重新导出）
+
+```bash
+# 1. 解析并入库指定年份官方投档/录取 PDF
+.venv/bin/python manage.py parse_admission_results --year 2026 --force
+
+# 2. 对指定年份投档结果执行 4 道自动复核（支持传入第三方 Excel 交叉对账）
+.venv/bin/python manage.py audit_admission_results --year 2026
+
+# 3. 解析并入库一分一段 PDF
+.venv/bin/python manage.py parse_score_segments --force
+
+# 4. 全局数据质量与待办审计
+.venv/bin/python manage.py audit_data_quality
+.venv/bin/python manage.py audit_data_todo
+
+# 5. 重新导出全套公开数据集（datasets/excel/ + datasets/sql/ + datasets/site_db/ + MANIFEST + 核验报告）
+.venv/bin/python manage.py export_public_dataset
+```
+
+更多数据源清洗与后台巡检命令请参考 [docs/operations.md](operations.md) 与 [docs/data-design.md](data-design.md)。

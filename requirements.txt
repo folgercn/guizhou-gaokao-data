@@ -5,3 +5,4 @@ pypdf>=6.14
 python-dotenv>=1.2
 scrapy>=2.13,<2.14
 trafilatura>=2.0,<2.1
+openpyxl>=3.1

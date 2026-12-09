@@ -9,7 +9,13 @@ from admissions.models import AdmissionResult, ExamTrack
 @login_required
 def admission_result_list(request):
     query = request.GET.get("q", "").strip()
-    year = int(request.GET.get("year") or 2025)
+    available_years = list(
+        AdmissionResult.objects.values_list("year", flat=True).distinct().order_by("-year")
+    )
+    default_year = available_years[0] if available_years else 2025
+    year = _to_int(request.GET.get("year")) or default_year
+    if year not in available_years:
+        available_years = sorted({*available_years, year}, reverse=True)
     track = request.GET.get("track", "").strip()
     batch_name = request.GET.get("batch", "").strip()
     rank_min = _to_int(request.GET.get("rank_min"))
@@ -39,6 +45,7 @@ def admission_result_list(request):
             | Q(unit__group_code__icontains=query)
             | Q(unit_major__major_code__icontains=query)
             | Q(unit_major__major_name__icontains=query)
+            | Q(notes__icontains=query)
         )
     page = Paginator(rows, 50).get_page(request.GET.get("page"))
     return render(
@@ -48,12 +55,13 @@ def admission_result_list(request):
             "page": page,
             "query": query,
             "year": year,
+            "available_years": available_years,
             "track": track,
             "batch_name": batch_name,
-            "rank_min": rank_min or "",
-            "rank_max": rank_max or "",
-            "score_min": score_min or "",
-            "score_max": score_max or "",
+            "rank_min": "" if rank_min is None else rank_min,
+            "rank_max": "" if rank_max is None else rank_max,
+            "score_min": "" if score_min is None else score_min,
+            "score_max": "" if score_max is None else score_max,
             "tracks": ExamTrack.choices,
             "batch_names": _batch_names(year, track),
             "page_query": _page_query(request),
