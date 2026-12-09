@@ -16,8 +16,8 @@
 
 ```bash
 # 1. 克隆仓库
-git clone https://github.com/folgercn/2026-.git
-cd 2026-
+git clone https://github.com/folgercn/guizhou-gaokao-data.git
+cd guizhou-gaokao-data
 
 # 2. 创建虚拟环境并安装依赖
 python3 -m venv .venv
