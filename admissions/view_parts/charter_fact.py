@@ -1,4 +1,3 @@
-from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.shortcuts import render
@@ -6,7 +5,6 @@ from django.shortcuts import render
 from admissions.models import CharterFact
 
 
-@login_required
 def charter_fact_list(request):
     query = request.GET.get("q", "").strip()
     fact_type = request.GET.get("fact_type", "").strip()

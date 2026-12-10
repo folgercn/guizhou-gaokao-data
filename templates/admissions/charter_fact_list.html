@@ -1,12 +1,20 @@
 {% extends "base.html" %}
 
-{% block title %}章程事实 - 贵州高考志愿资料库{% endblock %}
+{% block title %}招生章程避坑 · 贵州高考志愿通{% endblock %}
 
 {% block content %}
 <section class="page-title">
-  <h1>章程事实</h1>
-  <p>跨院校检索招生章程中的调剂、体检、语种、单科、学费、校区、转专业和中外合作等片段。</p>
+  <h1>招生章程避坑查询（章程事实）</h1>
+  <p>快速排查各校官方招生章程中的体检（色盲/色弱/视力）、外语语种、单科线、调剂退档、转专业、学费与校区限制。</p>
 </section>
+
+<div class="quick-chips" style="margin-top:0; margin-bottom:14px; padding-top:0; border-top:0;">
+  <span>分类速筛：</span>
+  <a class="chip {% if not fact_type %}active{% endif %}" href="?{% if query %}q={{ query|urlencode }}{% endif %}">全部类别</a>
+  {% for value, label in fact_types %}
+    <a class="chip {% if fact_type == value %}active{% endif %}" href="?fact_type={{ value }}{% if query %}&q={{ query|urlencode }}{% endif %}">{{ label }}</a>
+  {% endfor %}
+</div>
 
 <form class="filters" method="get">
   <label>
@@ -14,7 +22,7 @@
     <input type="search" name="q" value="{{ query }}" placeholder="院校 / 关键词 / 原文片段">
   </label>
   <label>
-    类型
+    类别
     <select name="fact_type">
       <option value="">全部</option>
       {% for value, label in fact_types %}
@@ -22,50 +30,59 @@
       {% endfor %}
     </select>
   </label>
-  <label>
-    复核
-    <select name="review">
-      <option value="">全部</option>
-      <option value="pending" {% if review == "pending" %}selected{% endif %}>待复核</option>
-      <option value="confirmed" {% if review == "confirmed" %}selected{% endif %}>已确认</option>
-    </select>
-  </label>
+  {% if request.user.is_authenticated %}
+    <label>
+      复核
+      <select name="review">
+        <option value="">全部</option>
+        <option value="pending" {% if review == "pending" %}selected{% endif %}>待复核</option>
+        <option value="confirmed" {% if review == "confirmed" %}selected{% endif %}>已确认</option>
+      </select>
+    </label>
+  {% endif %}
   <button type="submit">筛选</button>
 </form>
 
 <section>
-  <table>
-    <thead>
-      <tr>
-        <th>院校</th>
-        <th>类型</th>
-        <th>关键词</th>
-        <th>原文片段</th>
-        <th>复核</th>
-        <th>来源</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for fact in page.object_list %}
+  <p class="muted">共 {{ page.paginator.count }} 条章程条款。</p>
+  <div class="table-wrap">
+    <table>
+      <thead>
         <tr>
-          <td><a href="{% url 'college_detail' fact.college_id %}">{{ fact.college.name }}</a></td>
-          <td>{{ fact.get_fact_type_display }}</td>
-          <td>{{ fact.keyword }}</td>
-          <td>{{ fact.snippet }}</td>
-          <td>{% if fact.needs_review %}待复核{% else %}已确认{% endif %}</td>
-          <td>
-            {% if fact.source_document_id %}
-              <a href="{% url 'document_detail' fact.source_document_id %}">原文</a>
-            {% else %}
-              -
-            {% endif %}
-          </td>
+          <th>院校</th>
+          <th>类别</th>
+          <th>关键词</th>
+          <th>章程原文片段</th>
+          {% if request.user.is_authenticated %}
+            <th>复核</th>
+            <th>来源</th>
+          {% endif %}
         </tr>
-      {% empty %}
-        <tr><td colspan="6">暂无章程事实。</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        {% for fact in page.object_list %}
+          <tr>
+            <td><a href="{% url 'college_detail' fact.college_id %}"><strong>{{ fact.college.name }}</strong></a></td>
+            <td>{{ fact.get_fact_type_display }}</td>
+            <td><span class="badge badge-neutral">{{ fact.keyword }}</span></td>
+            <td>{{ fact.snippet }}</td>
+            {% if request.user.is_authenticated %}
+              <td>{% if fact.needs_review %}待复核{% else %}已确认{% endif %}</td>
+              <td>
+                {% if fact.source_document_id %}
+                  <a href="{% url 'document_detail' fact.source_document_id %}">原文</a>
+                {% else %}
+                  -
+                {% endif %}
+              </td>
+            {% endif %}
+          </tr>
+        {% empty %}
+          <tr><td colspan="{% if request.user.is_authenticated %}6{% else %}4{% endif %}">暂无章程条款。</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
   {% include "admissions/pagination.html" with page=page %}
 </section>
 {% endblock %}

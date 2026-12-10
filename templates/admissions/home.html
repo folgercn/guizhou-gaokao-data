@@ -1,0 +1,269 @@
+{% extends "base.html" %}
+
+{% block title %}按分查校 · 贵州高考志愿通{% endblock %}
+
+{% block content %}
+<section class="hero-banner">
+  <h1>贵州高考普通类 · 按分查校与志愿参考</h1>
+  <p>输入分数或全省位次，自动匹配 2026 年冲 / 稳 / 保院校与专业，并同步对照 2025 年投档位次。</p>
+</section>
+
+<section class="search-card">
+  <form method="get" action="{% url 'home' %}">
+    <div class="track-pills">
+      <label class="track-pill">
+        <input type="radio" name="track" value="physics" {% if track == 'physics' %}checked{% endif %}>
+        <span>物理类</span>
+      </label>
+      <label class="track-pill">
+        <input type="radio" name="track" value="history" {% if track == 'history' %}checked{% endif %}>
+        <span>历史类</span>
+      </label>
+    </div>
+
+    <div class="search-grid">
+      <div class="field-group">
+        <label for="id_score">高考分数</label>
+        <input id="id_score" type="number" name="score" min="0" max="750" value="{{ score }}" placeholder="例如 580">
+      </div>
+      <div class="field-group">
+        <label for="id_rank">或直接填全省位次</label>
+        <input id="id_rank" type="number" name="rank" min="1" value="{{ rank }}" placeholder="例如 18000">
+      </div>
+      <div class="field-group">
+        <label for="id_batch">录取批次</label>
+        <select id="id_batch" name="batch">
+          <option value="all" {% if batch_name == 'all' %}selected{% endif %}>全部批次</option>
+          {% for item in batch_names %}
+            <option value="{{ item }}" {% if batch_name == item %}selected{% endif %}>{{ item }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field-group">
+        <label for="id_enroll_type">招考类型</label>
+        <select id="id_enroll_type" name="enroll_type">
+          {% for value, label in enroll_type_choices %}
+            <option value="{{ value }}" {% if enroll_type == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field-group">
+        <label for="id_ownership">办学性质</label>
+        <select id="id_ownership" name="ownership">
+          <option value="">不限公办民办</option>
+          <option value="public" {% if ownership == 'public' %}selected{% endif %}>仅看公办</option>
+          <option value="private" {% if ownership == 'private' %}selected{% endif %}>仅看民办</option>
+        </select>
+      </div>
+      <div class="field-group">
+        <label for="id_tag">院校层次</label>
+        <select id="id_tag" name="tag">
+          <option value="">不限层次</option>
+          <option value="985" {% if tag == '985' %}selected{% endif %}>985 高校</option>
+          <option value="211" {% if tag == '211' %}selected{% endif %}>211 高校</option>
+          <option value="dfc" {% if tag == 'dfc' %}selected{% endif %}>双一流高校</option>
+        </select>
+      </div>
+      <div class="field-group">
+        <label for="id_province">目标省份</label>
+        <select id="id_province" name="province">
+          <option value="">全国不限</option>
+          {% for p in provinces %}
+            <option value="{{ p }}" {% if province == p %}selected{% endif %}>{{ p }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field-group">
+        <label for="id_q">院校 / 专业关键词</label>
+        <input id="id_q" type="search" name="q" value="{{ query }}" placeholder="如 计算机 / 贵州大学">
+      </div>
+      <div class="field-group">
+        <button class="search-submit" type="submit">立即查可报院校</button>
+      </div>
+    </div>
+
+    <div class="quick-chips">
+      <span>快捷试查：</span>
+      <a class="chip" href="{% url 'home' %}?track=physics&score=580&batch=本科批">物理 580 分 · 本科批</a>
+      <a class="chip" href="{% url 'home' %}?track=physics&score=500&batch=本科批&ownership=public">物理 500 分 · 公办本科</a>
+      <a class="chip" href="{% url 'home' %}?track=history&score=540&batch=本科批">历史 540 分 · 本科批</a>
+      <a class="chip" href="{% url 'home' %}?track=physics&score=420&batch=高职（专科）批">物理 420 分 · 专科批</a>
+    </div>
+  </form>
+</section>
+
+{% if has_query %}
+  {% if resolution.resolved_rank %}
+    <section class="resolution-banner">
+      <div class="resolution-main">
+        {% if resolution.mode == 'score' %}
+          {{ resolution.seg_year }} 年{% if track == 'physics' %}物理类{% else %}历史类{% endif %}
+          <strong>{{ resolution.matched_score }} 分</strong>
+          {% if not resolution.exact %}<span class="muted">（按最接近分数段换算）</span>{% endif %}
+          对应全省累计位次约 <strong>{{ resolution.resolved_rank }} 名</strong>
+          <span class="muted">（同分区间 {{ resolution.rank_range_start }}–{{ resolution.rank_range_end }}，同分 {{ resolution.same_score_count }} 人）</span>
+        {% else %}
+          {{ resolution.seg_year }} 年{% if track == 'physics' %}物理类{% else %}历史类{% endif %}
+          全省位次 <strong>{{ resolution.resolved_rank }} 名</strong>
+          {% if resolution.approx_score %}
+            <span class="muted">（约对应 {{ resolution.approx_score }} 分）</span>
+          {% endif %}
+        {% endif %}
+      </div>
+      <div>
+        <a class="chip" href="{% url 'score_segment_list' %}?year={{ resolution.seg_year }}&track={{ track }}{% if resolution.matched_score %}&score_min={{ resolution.matched_score|add:'-10' }}&score_max={{ resolution.matched_score|add:'10' }}{% elif resolution.approx_score %}&score_min={{ resolution.approx_score|add:'-10' }}&score_max={{ resolution.approx_score|add:'10' }}{% endif %}">查看同分段一分一段表 →</a>
+      </div>
+    </section>
+
+    <section class="tier-tabs">
+      <a class="tier-tab tier-all {% if tier == 'all' %}active{% endif %}" href="?tier=all{{ tier_query }}">
+        <strong>{{ counts.all }}</strong>
+        <span>全部匹配专业组/专业</span>
+      </a>
+      <a class="tier-tab tier-chong {% if tier == 'chong' %}active{% endif %}" href="?tier=chong{{ tier_query }}">
+        <strong>{{ counts.chong }}</strong>
+        <span>冲一冲（{% if tier_ranges.chong.1 >= tier_ranges.chong.0 %}{{ tier_ranges.chong.0 }}–{{ tier_ranges.chong.1 }} 名{% else %}暂无{% endif %}）</span>
+      </a>
+      <a class="tier-tab tier-wen {% if tier == 'wen' %}active{% endif %}" href="?tier=wen{{ tier_query }}">
+        <strong>{{ counts.wen }}</strong>
+        <span>稳一稳（{{ tier_ranges.wen.0 }}–{{ tier_ranges.wen.1 }} 名）</span>
+      </a>
+      <a class="tier-tab tier-bao {% if tier == 'bao' %}active{% endif %}" href="?tier=bao{{ tier_query }}">
+        <strong>{{ counts.bao }}</strong>
+        <span>保一保（{{ tier_ranges.bao.0 }}–{{ tier_ranges.bao.1 }} 名）</span>
+      </a>
+    </section>
+
+    <section>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>档位</th>
+              <th>院校信息</th>
+              <th>专业 / 批次 / 招考类型</th>
+              <th>{{ latest_year }} 最低分 / 位次</th>
+              <th>{{ prev_year }} 参照（同比）</th>
+              <th>计划 / 投档</th>
+              <th>避坑提示</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in page.object_list %}
+              <tr>
+                <td><span class="badge badge-{{ row.tier_code }}">{{ row.tier_label }}</span></td>
+                <td>
+                  <a href="{% url 'college_detail' row.college_id %}"><strong>{{ row.college.name }}</strong></a>
+                  <div class="badge-row">
+                    {% if row.college.is_985 %}<span class="badge badge-985">985</span>{% endif %}
+                    {% if row.college.is_211 %}<span class="badge badge-211">211</span>{% endif %}
+                    {% if row.college.is_double_first_class %}<span class="badge badge-dfc">双一流</span>{% endif %}
+                    {% if row.college.ownership == 'public' %}
+                      <span class="badge badge-public">公办</span>
+                    {% elif row.college.ownership == 'private' %}
+                      <span class="badge badge-private">民办</span>
+                    {% elif row.college.ownership == 'sino_foreign' %}
+                      <span class="badge badge-sino">中外合作</span>
+                    {% endif %}
+                    {% if row.college.province %}
+                      <span class="badge badge-neutral">{{ row.college.province }}{% if row.college.city %}·{{ row.college.city }}{% endif %}</span>
+                    {% endif %}
+                  </div>
+                </td>
+                <td>
+                  {% if row.unit_major %}
+                    <strong>{{ row.unit_major.major_name }}</strong>
+                    <div class="muted">代码 {{ row.unit_major.major_code }}{% if row.unit %} · 专业组 {{ row.unit.group_code }}{% endif %}</div>
+                  {% else %}
+                    <strong>专业组 {{ row.unit.group_code|default:"-" }}</strong>
+                  {% endif %}
+                  <div class="muted">
+                    {{ row.batch.batch_name }}
+                    {% if row.enroll_type_label %} · {{ row.enroll_type_label }}{% endif %}
+                  </div>
+                </td>
+                <td>
+                  <div class="score-strong">{{ row.min_score|default_if_none:"-" }} 分</div>
+                  <div class="muted">第 {{ row.min_rank|default_if_none:"-" }} 名</div>
+                </td>
+                <td>
+                  {% if row.prev_rank %}
+                    <div>{{ row.prev_score|default_if_none:"-" }} 分 / 第 {{ row.prev_rank }} 名</div>
+                    {% if row.rank_diff is not None %}
+                      {% if row.rank_diff < 0 %}
+                        <span class="diff-up">涨 {{ row.rank_diff|stringformat:"d"|cut:"-" }} 位</span>
+                      {% elif row.rank_diff > 0 %}
+                        <span class="diff-down">降 {{ row.rank_diff }} 位</span>
+                      {% else %}
+                        <span class="muted">持平</span>
+                      {% endif %}
+                    {% endif %}
+                  {% else %}
+                    <span class="muted">暂无上年同专业对照</span>
+                  {% endif %}
+                </td>
+                <td>{{ row.plan_count|default_if_none:"-" }} / {{ row.admitted_count|default_if_none:"-" }}</td>
+                <td>
+                  <a href="{% url 'charter_fact_list' %}?q={{ row.college.name|urlencode }}">查章程避坑</a>
+                </td>
+              </tr>
+            {% empty %}
+              <tr>
+                <td colspan="7">
+                  当前筛选条件下暂无匹配结果。可尝试切换「全部批次」、放宽「办学性质 / 省份 / 招考类型」，或前往 <a href="{% url 'admission_result_list' %}">历年投档</a> 自由筛选。
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% include "admissions/pagination.html" with page=page %}
+    </section>
+  {% else %}
+    <section class="notice">
+      未找到对应年份的一分一段数据，请直接输入“全省位次”或前往 <a href="{% url 'admission_result_list' %}">历年投档</a> 查询。
+    </section>
+  {% endif %}
+{% else %}
+  <section class="feature-grid">
+    <a class="feature-card" href="{% url 'admission_result_list' %}">
+      <h3>历年投档分数线</h3>
+      <p>支持按 2025 / 2026 年份、位次区间、学校、专业和公办/民办自由组合筛选。</p>
+      <div class="feature-stat">已收录 {{ summary_stats.total_results }} 条官方投档记录 →</div>
+    </a>
+    <a class="feature-card" href="{% url 'score_segment_list' %}">
+      <h3>一分一段查位次</h3>
+      <p>查询贵州普通类物理/历史官方分数段分布、同分人数和全省累计位次。</p>
+      <div class="feature-stat">已收录 {{ summary_stats.total_segments }} 条分数段数据 →</div>
+    </a>
+    <a class="feature-card" href="{% url 'college_list' %}">
+      <h3>找大学 · 查排名与口碑</h3>
+      <p>按省份、公办民办、985/211/双一流筛选高校，看历年投档线、排名与专业满意度。</p>
+      <div class="feature-stat">覆盖全国 {{ summary_stats.total_colleges }} 所高校 →</div>
+    </a>
+    <a class="feature-card" href="{% url 'charter_fact_list' %}">
+      <h3>招生章程避坑提示</h3>
+      <p>一键排查各校色盲色弱体检、外语语种、单科成绩、转专业与退档规则。</p>
+      <div class="feature-stat">已提炼 {{ summary_stats.total_facts }} 条关键章程条款 →</div>
+    </a>
+  </section>
+
+  <section class="guide-card">
+    <h2>家长 3 步选志愿参考</h2>
+    <div class="guide-steps">
+      <div class="guide-step">
+        <strong>第 1 步：用位次代替绝对分数</strong>
+        <p>每年试题难度不同，先在上方输入分数换算成全省累计位次，用位次对照往年录取更准确。</p>
+      </div>
+      <div class="guide-step">
+        <strong>第 2 步：按「冲 / 稳 / 保」梯队筛学校</strong>
+        <p>先看“稳一稳”与“保一保”兜底，再选“冲一冲”好学校，同时对比 2025 与 2026 两年位次波动。</p>
+      </div>
+      <div class="guide-step">
+        <strong>第 3 步：进详情查章程避坑条款</strong>
+        <p>正式填报前务必点击“查章程避坑”，核对体检（色弱/视力）、语种、单科分数及高学费/中外合作说明。</p>
+      </div>
+    </div>
+  </section>
+{% endif %}
+{% endblock %}

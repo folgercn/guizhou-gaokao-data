@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 
-{% block title %}招生计划 - 贵州高考志愿资料库{% endblock %}
+{% block title %}招生计划 · 贵州高考志愿通{% endblock %}
 
 {% block content %}
 <section class="page-title">
-  <h1>招生计划</h1>
-  <p>按院校专业组查看贵州投放计划，重点核对计划数、组内专业、学费、校区、选科和调剂风险。</p>
+  <h1>招生计划查询</h1>
+  <p>按院校、专业、学费、校区、选科和合作办学/调剂情况查询 2026 贵州招生计划（含物理类全量 2.1 万条）。</p>
 </section>
 
 <form class="filters" method="get">
@@ -36,57 +36,8 @@
     </select>
   </label>
   <label>
-    专业组
-    <input type="search" name="group_code" value="{{ group_code }}" placeholder="如 0183">
-  </label>
-  <label>
-    专业代码
-    <input type="search" name="major_code" value="{{ major_code }}" placeholder="如 501">
-  </label>
-  <label>
-    质量
-    <select name="quality_status">
-      <option value="">全部</option>
-      {% for value, label in quality_statuses %}
-        <option value="{{ value }}" {% if quality_status == value %}selected{% endif %}>{{ label }}</option>
-      {% endfor %}
-    </select>
-  </label>
-  <label>
-    复核
-    <select name="review_status">
-      <option value="">全部</option>
-      {% for value, label in review_statuses %}
-        <option value="{{ value }}" {% if review_status == value %}selected{% endif %}>{{ label }}</option>
-      {% endfor %}
-    </select>
-  </label>
-  <label>
-    特殊类型
-    <select name="special_type">
-      <option value="">全部</option>
-      {% for value, label in special_types %}
-        {% if value %}
-          <option value="{{ value }}" {% if special_type == value %}selected{% endif %}>{{ label }}</option>
-        {% endif %}
-      {% endfor %}
-    </select>
-  </label>
-  <label>
-    计划从
-    <input type="number" name="plan_min" value="{{ plan_min }}">
-  </label>
-  <label>
-    计划到
-    <input type="number" name="plan_max" value="{{ plan_max }}">
-  </label>
-  <label>
-    学费从
-    <input type="number" name="tuition_min" value="{{ tuition_min }}">
-  </label>
-  <label>
-    学费到
-    <input type="number" name="tuition_max" value="{{ tuition_max }}">
+    学费上限
+    <input type="number" name="tuition_max" value="{{ tuition_max }}" placeholder="如 10000">
   </label>
   <label>
     合作办学
@@ -105,76 +56,144 @@
     </select>
   </label>
   <button type="submit">筛选</button>
+
+  <details class="filters-advanced">
+    <summary>更多高级筛选（专业组代码 / 计划数 / 特殊类型）</summary>
+    <div class="filters-advanced-grid">
+      <label>
+        专业组
+        <input type="search" name="group_code" value="{{ group_code }}" placeholder="如 0183">
+      </label>
+      <label>
+        专业代码
+        <input type="search" name="major_code" value="{{ major_code }}" placeholder="如 501">
+      </label>
+      <label>
+        特殊类型
+        <select name="special_type">
+          <option value="">全部</option>
+          {% for value, label in special_types %}
+            {% if value %}
+              <option value="{{ value }}" {% if special_type == value %}selected{% endif %}>{{ label }}</option>
+            {% endif %}
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        计划从
+        <input type="number" name="plan_min" value="{{ plan_min }}">
+      </label>
+      <label>
+        计划到
+        <input type="number" name="plan_max" value="{{ plan_max }}">
+      </label>
+      <label>
+        学费从
+        <input type="number" name="tuition_min" value="{{ tuition_min }}">
+      </label>
+      {% if request.user.is_authenticated %}
+        <label>
+          质量
+          <select name="quality_status">
+            <option value="">全部</option>
+            {% for value, label in quality_statuses %}
+              <option value="{{ value }}" {% if quality_status == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>
+          复核
+          <select name="review_status">
+            <option value="">全部</option>
+            {% for value, label in review_statuses %}
+              <option value="{{ value }}" {% if review_status == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      {% endif %}
+    </div>
+  </details>
 </form>
 
 <section>
-  <p class="muted">共 {{ page.paginator.count }} 条。</p>
-  <table>
-    <thead>
-      <tr>
-        <th>年份</th>
-        <th>科类</th>
-        <th>批次</th>
-        <th>院校</th>
-        <th>专业组</th>
-        <th>专业</th>
-        <th>计划</th>
-        <th>学费</th>
-        <th>学制</th>
-        <th>校区</th>
-        <th>选科</th>
-        <th>质量</th>
-        <th>特殊</th>
-        <th>调剂/合作</th>
-        <th>来源</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for row in page.object_list %}
+  <p class="muted">共 {{ page.paginator.count }} 条招生计划。</p>
+  <div class="table-wrap">
+    <table>
+      <thead>
         <tr>
-          <td>{{ row.year }}</td>
-          <td>{{ row.batch.get_track_display }}</td>
-          <td>{{ row.batch.batch_name }}</td>
-          <td><a href="{% url 'college_detail' row.unit.college_id %}">{{ row.unit.college.name }}</a></td>
-          <td class="mono">{{ row.unit.group_code }}</td>
-          <td>
-            {% if row.unit_major %}
-              <a href="{% url 'plan_major_detail' row.unit_major_id %}">{{ row.unit_major.major_code }} {{ row.unit_major.major_name }}</a>
-            {% else %}
-              -
-            {% endif %}
-          </td>
-          <td>{{ row.plan_count }}</td>
-          <td>{{ row.unit_major.tuition|default:"-" }}</td>
-          <td>{{ row.unit_major.study_years|default:"-" }}</td>
-          <td>{{ row.unit_major.campus|default:"-" }}</td>
-          <td>{{ row.unit_major.subject_requirement|default:row.unit.subject_requirement|default:"-" }}</td>
-          <td>
-            {% if row.unit_major %}
-              {{ row.unit_major.get_quality_status_display }} / {{ row.unit_major.get_review_status_display }}
-            {% else %}
-              -
-            {% endif %}
-          </td>
-          <td>{{ row.unit_major.get_special_type_display|default:"-" }}</td>
-          <td>
-            {% if row.unit.has_adjustment %}调剂{% else %}不调剂{% endif %}
-            {% if row.unit.is_sino_foreign or row.unit_major.is_sino_foreign %} / 合作办学{% endif %}
-            {% if row.unit_major.risk_level != "unknown" %} / {{ row.unit_major.get_risk_level_display }}风险{% endif %}
-          </td>
-          <td>
-            {% if row.source_document_id %}
-              <a href="{% url 'document_detail' row.source_document_id %}">原文</a>
-            {% else %}
-              -
-            {% endif %}
-          </td>
+          <th>年份</th>
+          <th>科类 / 批次</th>
+          <th>院校</th>
+          <th>专业组</th>
+          <th>专业</th>
+          <th>计划</th>
+          <th>学费</th>
+          <th>学制</th>
+          <th>校区</th>
+          <th>选科</th>
+          <th>特殊</th>
+          <th>调剂 / 合作</th>
+          {% if request.user.is_authenticated %}
+            <th>质量</th>
+            <th>来源</th>
+          {% endif %}
         </tr>
-      {% empty %}
-        <tr><td colspan="15">暂无招生计划。</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        {% for row in page.object_list %}
+          <tr>
+            <td>{{ row.year }}</td>
+            <td>
+              <div>{{ row.batch.get_track_display }}</div>
+              <div class="muted">{{ row.batch.batch_name }}</div>
+            </td>
+            <td><a href="{% url 'college_detail' row.unit.college_id %}"><strong>{{ row.unit.college.name }}</strong></a></td>
+            <td class="mono">{{ row.unit.group_code }}</td>
+            <td>
+              {% if row.unit_major %}
+                {% if request.user.is_authenticated %}
+                  <a href="{% url 'plan_major_detail' row.unit_major_id %}">{{ row.unit_major.major_code }} {{ row.unit_major.major_name }}</a>
+                {% else %}
+                  {{ row.unit_major.major_code }} {{ row.unit_major.major_name }}
+                {% endif %}
+              {% else %}
+                -
+              {% endif %}
+            </td>
+            <td class="score-strong">{{ row.plan_count }}</td>
+            <td>{{ row.unit_major.tuition|default:"-" }}</td>
+            <td>{{ row.unit_major.study_years|default:"-" }}</td>
+            <td>{{ row.unit_major.campus|default:"-" }}</td>
+            <td>{{ row.unit_major.subject_requirement|default:row.unit.subject_requirement|default:"-" }}</td>
+            <td>{{ row.unit_major.get_special_type_display|default:"-" }}</td>
+            <td>
+              {% if row.unit.has_adjustment %}调剂{% else %}不调剂{% endif %}
+              {% if row.unit.is_sino_foreign or row.unit_major.is_sino_foreign %} / 合作办学{% endif %}
+              {% if row.unit_major.risk_level != "unknown" %} / {{ row.unit_major.get_risk_level_display }}风险{% endif %}
+            </td>
+            {% if request.user.is_authenticated %}
+              <td>
+                {% if row.unit_major %}
+                  {{ row.unit_major.get_quality_status_display }} / {{ row.unit_major.get_review_status_display }}
+                {% else %}
+                  -
+                {% endif %}
+              </td>
+              <td>
+                {% if row.source_document_id %}
+                  <a href="{% url 'document_detail' row.source_document_id %}">原文</a>
+                {% else %}
+                  -
+                {% endif %}
+              </td>
+            {% endif %}
+          </tr>
+        {% empty %}
+          <tr><td colspan="{% if request.user.is_authenticated %}14{% else %}12{% endif %}">暂无招生计划。</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
   {% include "admissions/pagination.html" with page=page %}
 </section>
 {% endblock %}

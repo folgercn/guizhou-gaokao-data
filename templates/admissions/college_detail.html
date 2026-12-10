@@ -1,95 +1,110 @@
 {% extends "base.html" %}
 
-{% block title %}{{ college.name }} - 院校核验{% endblock %}
+{% block title %}{{ college.name }} · 院校详情 - 贵州高考志愿通{% endblock %}
 
 {% block content %}
-<section class="page-title">
-  <h1>{{ college.name }}</h1>
-  <p>{{ college.province }} {{ college.city }} · {{ college.get_ownership_display }} · {{ college.get_verification_status_display }}</p>
+<section class="card-panel">
+  <div class="page-title" style="margin-bottom: 10px;">
+    <h1>{{ college.name }}</h1>
+    <p>
+      {{ college.province|default:"-" }} {{ college.city }} · {{ college.get_ownership_display }}
+      {% if college.education_level %} · {{ college.education_level }}{% endif %}
+    </p>
+  </div>
+  <div class="badge-row">
+    {% if college.is_985 %}<span class="badge badge-985">985</span>{% endif %}
+    {% if college.is_211 %}<span class="badge badge-211">211</span>{% endif %}
+    {% if college.is_double_first_class %}<span class="badge badge-dfc">双一流</span>{% endif %}
+    {% if college.ownership == 'public' %}<span class="badge badge-public">公办</span>
+    {% elif college.ownership == 'private' %}<span class="badge badge-private">民办</span>{% endif %}
+    {% if college.authority %}<span class="badge badge-neutral">主管：{{ college.authority }}</span>{% endif %}
+  </div>
+  <div class="quick-chips">
+    {% if college.official_site %}
+      <a class="chip" href="{{ college.official_site }}" target="_blank" rel="noreferrer">学校官网 ↗</a>
+    {% endif %}
+    {% if college.admission_site %}
+      <a class="chip" href="{{ college.admission_site }}" target="_blank" rel="noreferrer">本科招生网 ↗</a>
+    {% endif %}
+    <a class="chip" href="{% url 'admission_result_list' %}?q={{ college.name|urlencode }}">查全部历年投档线</a>
+    <a class="chip" href="{% url 'charter_fact_list' %}?q={{ college.name|urlencode }}">查招生章程避坑条款</a>
+    <a class="chip" href="{% url 'enrollment_plan_list' %}?q={{ college.name|urlencode }}">查 2026 招生计划</a>
+  </div>
 </section>
 
-{% if conflicts %}
 <section>
-  <h2>冲突提示</h2>
-  {% for conflict in conflicts %}
-    <p class="notice">{{ conflict.field }} 存在多个核验值：{{ conflict.values|join:" / " }}</p>
-  {% endfor %}
-</section>
-{% endif %}
-
-{% if admission_usage or candidates %}
-<section class="detail-grid">
-  <div>
-    <h2>招生计划使用</h2>
-    <table>
-      <thead><tr><th>年份</th><th>首选科目</th><th>专业组数</th></tr></thead>
-      <tbody>
-        {% for row in admission_usage %}
-          <tr><td>{{ row.batch__year }}</td><td>{{ row.batch__track }}</td><td>{{ row.total }}</td></tr>
-        {% empty %}
-          <tr><td colspan="3">暂无招生计划引用。</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+    <h2 style="margin:0;">在贵州历年投档录取线（共 {{ result_total }} 条）</h2>
+    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+      <a class="chip {% if not result_track %}active{% endif %}" href="?">全部科类</a>
+      <a class="chip {% if result_track == 'physics' %}active{% endif %}" href="?track=physics">物理类</a>
+      <a class="chip {% if result_track == 'history' %}active{% endif %}" href="?track=history">历史类</a>
+    </div>
   </div>
-  <div>
-    <h2>同名候选</h2>
+  <div class="table-wrap">
     <table>
-      <thead><tr><th>候选院校</th><th>核验状态</th></tr></thead>
+      <thead>
+        <tr>
+          <th>年份</th>
+          <th>科类 / 批次</th>
+          <th>专业组 / 专业</th>
+          <th>最低分</th>
+          <th>最低位次</th>
+          <th>计划 / 投档</th>
+          <th>招考类型 / 备注</th>
+        </tr>
+      </thead>
       <tbody>
-        {% for candidate in candidates %}
-          <tr>
-            <td><a href="{% url 'college_detail' candidate.id %}">{{ candidate.name }}</a></td>
-            <td>{{ candidate.get_verification_status_display }}</td>
-          </tr>
-        {% empty %}
-          <tr><td colspan="2">暂无同名候选。</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</section>
-{% endif %}
-
-<section class="detail-grid">
-  <div>
-    <h2>基础资料</h2>
-    <dl class="meta-list">
-      <dt>院校代码</dt><dd>{{ college.code|default:"-" }}</dd>
-      <dt>省份城市</dt><dd>{{ college.province|default:"-" }} {{ college.city }}</dd>
-      <dt>主管部门</dt><dd>{{ college.authority|default:"-" }}</dd>
-      <dt>办学性质</dt><dd>{{ college.get_ownership_display }}</dd>
-      <dt>办学层次</dt><dd>{{ college.education_level|default:"-" }}</dd>
-      <dt>层次标签</dt>
-      <dd>
-        {% if college.is_985 %}985 {% endif %}
-        {% if college.is_211 %}211 {% endif %}
-        {% if college.is_double_first_class %}双一流{% endif %}
-        {% if not college.is_985 and not college.is_211 and not college.is_double_first_class %}-{% endif %}
-      </dd>
-      <dt>学校官网</dt><dd>{% if college.official_site %}<a href="{{ college.official_site }}" target="_blank" rel="noreferrer">{{ college.official_site }}</a>{% else %}-{% endif %}</dd>
-      <dt>招生网</dt><dd>{% if college.admission_site %}<a href="{{ college.admission_site }}" target="_blank" rel="noreferrer">{{ college.admission_site }}</a>{% else %}-{% endif %}</dd>
-    </dl>
-  </div>
-  <div>
-    <h2>关联章程</h2>
-    <table>
-      <thead><tr><th>年份</th><th>状态</th><th>原文</th></tr></thead>
-      <tbody>
-        {% for row in charters %}
+        {% for row in admission_results %}
           <tr>
             <td>{{ row.year }}</td>
-            <td>{{ row.get_status_display }}</td>
+            <td>{{ row.batch.get_track_display }} · {{ row.batch.batch_name }}</td>
             <td>
-              {% if row.source_document %}
-                <a href="{% url 'document_detail' row.source_document.id %}">查看</a>
+              {% if row.unit_major %}
+                {{ row.unit_major.major_code }} {{ row.unit_major.major_name }}
+                {% if row.unit %}<div class="muted">专业组 {{ row.unit.group_code }}</div>{% endif %}
               {% else %}
-                -
+                专业组 {{ row.unit.group_code|default:"-" }}
               {% endif %}
             </td>
+            <td class="score-strong">{{ row.min_score|default_if_none:"-" }}</td>
+            <td class="score-strong">{{ row.min_rank|default_if_none:"-" }}</td>
+            <td>{{ row.plan_count|default_if_none:"-" }} / {{ row.admitted_count|default_if_none:"-" }}</td>
+            <td class="muted">{{ row.notes|default:"-" }}</td>
           </tr>
         {% empty %}
-          <tr><td colspan="3">暂无关联章程。</td></tr>
+          <tr><td colspan="7">该校暂无贵州普通类投档记录。</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section>
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+    <h2 style="margin:0;">招生章程避坑要点（共 {{ charter_fact_total }} 条）</h2>
+    {% if charter_fact_total > 30 %}
+      <a href="{% url 'charter_fact_list' %}?q={{ college.name|urlencode }}">查看全部 {{ charter_fact_total }} 条 →</a>
+    {% endif %}
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>类别</th>
+          <th>关键词</th>
+          <th>章程原文片段</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for fact in charter_facts %}
+          <tr>
+            <td><span class="badge badge-neutral">{{ fact.get_fact_type_display }}</span></td>
+            <td><strong>{{ fact.keyword }}</strong></td>
+            <td>{{ fact.snippet }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="3">暂无已提取的章程避坑条款。</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -99,142 +114,224 @@
 <section class="detail-grid">
   <div>
     <h2>院校排名</h2>
-    <table>
-      <thead><tr><th>年份</th><th>榜单</th><th>排名</th><th>分类</th></tr></thead>
-      <tbody>
-        {% for row in ranks %}
-          <tr>
-            <td>{{ row.year }}</td>
-            <td>
-              {% if row.source_url %}
-                <a href="{{ row.source_url }}" target="_blank" rel="noreferrer">{{ row.ranking_name }}</a>
-              {% else %}
-                {{ row.ranking_name }}
-              {% endif %}
-            </td>
-            <td>{{ row.rank_text }}</td>
-            <td>{{ row.category|default:"-" }}</td>
-          </tr>
-        {% empty %}
-          <tr><td colspan="4">暂无排名数据。</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>年份</th><th>榜单</th><th>排名</th><th>分类</th></tr></thead>
+        <tbody>
+          {% for row in ranks %}
+            <tr>
+              <td>{{ row.year }}</td>
+              <td>
+                {% if row.source_url %}
+                  <a href="{{ row.source_url }}" target="_blank" rel="noreferrer">{{ row.ranking_name }}</a>
+                {% else %}
+                  {{ row.ranking_name }}
+                {% endif %}
+              </td>
+              <td class="score-strong">{{ row.rank_text }}</td>
+              <td>{{ row.category|default:"-" }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="4">暂无排名数据。</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </div>
   <div>
-    <h2>专业评价指标</h2>
-    <table>
-      <thead><tr><th>专业</th><th>指标</th><th>评分</th><th>人数</th><th>来源</th></tr></thead>
-      <tbody>
-        {% for row in major_metrics %}
-          <tr>
-            <td>{{ row.major_name }}</td>
-            <td>{{ row.get_metric_type_display }}</td>
-            <td>{{ row.score }}</td>
-            <td>{{ row.vote_count }}</td>
-            <td>
-              {% if row.source_document_id %}
-                <a href="{% url 'document_detail' row.source_document_id %}">原文</a>
-              {% elif row.source_url %}
-                <a href="{{ row.source_url }}" target="_blank" rel="noreferrer">来源</a>
-              {% else %}
-                -
-              {% endif %}
-            </td>
-          </tr>
-        {% empty %}
-          <tr><td colspan="5">暂无专业评价指标。</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+    <h2>专业评价指标（阳光高考）</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>专业</th><th>指标</th><th>评分</th><th>推荐人数</th></tr></thead>
+        <tbody>
+          {% for row in major_metrics %}
+            <tr>
+              <td>{{ row.major_name }}</td>
+              <td>{{ row.get_metric_type_display }}</td>
+              <td class="score-strong">{{ row.score }}</td>
+              <td>{{ row.vote_count }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="4">暂无专业评价指标。</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </div>
 </section>
 
-<section>
-  <h2>证据字段覆盖</h2>
-  <p class="muted">重点核验：院校名称、主管部门、办学性质、办学层次、985/211/双一流、官网和招生网。</p>
-  <table>
-    <thead><tr><th>字段</th><th>状态</th></tr></thead>
-    <tbody>
-      {% for item in evidence_coverage %}
-        <tr>
-          <td>{{ item.field_label }}</td>
-          <td>{% if item.covered %}已有证据{% else %}缺证据{% endif %}</td>
-        </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+<section class="card-panel">
+  <h2 style="margin-top:0;">基础资料</h2>
+  <dl class="meta-list">
+    <dt>院校代码</dt><dd>{{ college.code|default:"-" }}</dd>
+    <dt>省份城市</dt><dd>{{ college.province|default:"-" }} {{ college.city }}</dd>
+    <dt>主管部门</dt><dd>{{ college.authority|default:"-" }}</dd>
+    <dt>办学性质</dt><dd>{{ college.get_ownership_display }}</dd>
+    <dt>办学层次</dt><dd>{{ college.education_level|default:"-" }}</dd>
+    <dt>学校官网</dt><dd>{% if college.official_site %}<a href="{{ college.official_site }}" target="_blank" rel="noreferrer">{{ college.official_site }}</a>{% else %}-{% endif %}</dd>
+    <dt>招生网</dt><dd>{% if college.admission_site %}<a href="{{ college.admission_site }}" target="_blank" rel="noreferrer">{{ college.admission_site }}</a>{% else %}-{% endif %}</dd>
+  </dl>
 </section>
 
-<section>
-  <h2>证据来源对照</h2>
-  <form class="filters" method="get">
-    <select name="evidence_field">
-      <option value="">全部字段</option>
-      {% for value, label in evidence_fields %}
-        <option value="{{ value }}"{% if evidence_field == value %} selected{% endif %}>{{ label }}</option>
-      {% endfor %}
-    </select>
-    <button type="submit">查看</button>
-  </form>
-  <table>
-    <thead><tr><th>字段</th><th>取值</th><th>来源</th><th>状态</th></tr></thead>
-    <tbody>
-      {% for group in evidence_groups %}
-        {% for value in group.values %}
-          <tr>
-            <td>{{ group.field_label }}</td>
-            <td>{{ value.value }}</td>
-            <td>
-              {% for item in value.items %}
-                <div>
-                  {{ item.get_source_kind_display }}
-                  {% if item.source_document %}
-                    · <a href="{% url 'document_detail' item.source_document.id %}">来源文档</a>
-                  {% elif item.source_url %}
-                    · <a href="{{ item.source_url }}" target="_blank" rel="noreferrer">来源链接</a>
-                  {% endif %}
-                  <span class="muted">{{ item.source_title|default:"" }}</span>
-                </div>
-              {% endfor %}
-            </td>
-            <td>{% if group.has_conflict %}冲突{% else %}一致{% endif %}</td>
-          </tr>
-        {% empty %}
-          <tr><td>{{ group.field_label }}</td><td colspan="3">暂无取值。</td></tr>
+{% if request.user.is_authenticated %}
+  {% if conflicts %}
+  <section>
+    <h2>冲突提示</h2>
+    {% for conflict in conflicts %}
+      <p class="notice">{{ conflict.field }} 存在多个核验值：{{ conflict.values|join:" / " }}</p>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  {% if admission_usage or candidates %}
+  <section class="detail-grid">
+    <div>
+      <h2>招生计划使用</h2>
+      <table>
+        <thead><tr><th>年份</th><th>首选科目</th><th>专业组数</th></tr></thead>
+        <tbody>
+          {% for row in admission_usage %}
+            <tr><td>{{ row.batch__year }}</td><td>{{ row.batch__track }}</td><td>{{ row.total }}</td></tr>
+          {% empty %}
+            <tr><td colspan="3">暂无招生计划引用。</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <h2>同名候选</h2>
+      <table>
+        <thead><tr><th>候选院校</th><th>核验状态</th></tr></thead>
+        <tbody>
+          {% for candidate in candidates %}
+            <tr>
+              <td><a href="{% url 'college_detail' candidate.id %}">{{ candidate.name }}</a></td>
+              <td>{{ candidate.get_verification_status_display }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="2">暂无同名候选。</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="detail-grid">
+    <div>
+      <h2>关联章程</h2>
+      <table>
+        <thead><tr><th>年份</th><th>状态</th><th>原文</th></tr></thead>
+        <tbody>
+          {% for row in charters %}
+            <tr>
+              <td>{{ row.year }}</td>
+              <td>{{ row.get_status_display }}</td>
+              <td>
+                {% if row.source_document %}
+                  <a href="{% url 'document_detail' row.source_document.id %}">查看</a>
+                {% else %}
+                  -
+                {% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="3">暂无关联章程。</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <h2>证据字段覆盖</h2>
+      <p class="muted">重点核验：院校名称、主管部门、办学性质、办学层次、985/211/双一流、官网和招生网。</p>
+      <table>
+        <thead><tr><th>字段</th><th>状态</th></tr></thead>
+        <tbody>
+          {% for item in evidence_coverage %}
+            <tr>
+              <td>{{ item.field_label }}</td>
+              <td>{% if item.covered %}已有证据{% else %}缺证据{% endif %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>证据来源对照</h2>
+    <form class="filters" method="get">
+      <select name="evidence_field">
+        <option value="">全部字段</option>
+        {% for value, label in evidence_fields %}
+          <option value="{{ value }}"{% if evidence_field == value %} selected{% endif %}>{{ label }}</option>
         {% endfor %}
-      {% empty %}
-        <tr><td colspan="4">暂无核验证据。</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</section>
+      </select>
+      <button type="submit">查看</button>
+    </form>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>字段</th><th>取值</th><th>来源</th><th>状态</th></tr></thead>
+        <tbody>
+          {% for group in evidence_groups %}
+            {% for value in group.values %}
+              <tr>
+                <td>{{ group.field_label }}</td>
+                <td>{{ value.value }}</td>
+                <td>
+                  {% for item in value.items %}
+                    <div>
+                      {{ item.get_source_kind_display }}
+                      {% if item.source_document %}
+                        · <a href="{% url 'document_detail' item.source_document.id %}">来源文档</a>
+                      {% elif item.source_url %}
+                        · <a href="{{ item.source_url }}" target="_blank" rel="noreferrer">来源链接</a>
+                      {% endif %}
+                      <span class="muted">{{ item.source_title|default:"" }}</span>
+                    </div>
+                  {% endfor %}
+                </td>
+                <td>{% if group.has_conflict %}冲突{% else %}一致{% endif %}</td>
+              </tr>
+            {% empty %}
+              <tr><td>{{ group.field_label }}</td><td colspan="3">暂无取值。</td></tr>
+            {% endfor %}
+          {% empty %}
+            <tr><td colspan="4">暂无核验证据。</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
 
-<section>
-  <h2>原始核验证据</h2>
-  <table>
-    <thead><tr><th>字段</th><th>核验值</th><th>来源</th><th>链接/文档</th><th>确认</th></tr></thead>
-    <tbody>
-      {% for item in evidence %}
-        <tr>
-          <td>{{ item.get_field_name_display }}</td>
-          <td>{{ item.field_value|default:"-" }}</td>
-          <td>{{ item.get_source_kind_display }}<div class="muted">{{ item.source_title|default:"-" }}</div></td>
-          <td>
-            {% if item.source_document %}
-              <a href="{% url 'document_detail' item.source_document.id %}">来源文档</a>
-            {% elif item.source_url %}
-              <a href="{{ item.source_url }}" target="_blank" rel="noreferrer">来源链接</a>
-            {% else %}
-              -
-            {% endif %}
-          </td>
-          <td>{% if item.is_manual_confirmed %}人工确认{% else %}待确认{% endif %}</td>
-        </tr>
-      {% empty %}
-        <tr><td colspan="5">暂无核验证据。</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</section>
+  <section>
+    <h2>原始核验证据</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>字段</th><th>核验值</th><th>来源</th><th>链接/文档</th><th>确认</th></tr></thead>
+        <tbody>
+          {% for item in evidence %}
+            <tr>
+              <td>{{ item.get_field_name_display }}</td>
+              <td>{{ item.field_value|default:"-" }}</td>
+              <td>{{ item.get_source_kind_display }}<div class="muted">{{ item.source_title|default:"-" }}</div></td>
+              <td>
+                {% if item.source_document %}
+                  <a href="{% url 'document_detail' item.source_document.id %}">来源文档</a>
+                {% elif item.source_url %}
+                  <a href="{{ item.source_url }}" target="_blank" rel="noreferrer">来源链接</a>
+                {% else %}
+                  -
+                {% endif %}
+              </td>
+              <td>{% if item.is_manual_confirmed %}人工确认{% else %}待确认{% endif %}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5">暂无核验证据。</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endif %}
 {% endblock %}

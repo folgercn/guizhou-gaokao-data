@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 
-{% block title %}一分一段 - 贵州高考志愿资料库{% endblock %}
+{% block title %}一分一段表 · 贵州高考志愿通{% endblock %}
 
 {% block content %}
 <section class="page-title">
-  <h1>一分一段</h1>
-  <p>贵州普通类首选物理/历史分数段统计，用累计人数近似位次区间。</p>
+  <h1>一分一段表</h1>
+  <p>贵州普通类物理/历史官方分数段统计，可用累计人数查询全省位次并一键匹配可报院校。</p>
 </section>
 
 <form class="filters" method="get">
@@ -38,40 +38,48 @@
 </form>
 
 <section>
-  <table>
-    <thead>
-      <tr>
-        <th>年份</th>
-        <th>科类</th>
-        <th>分数</th>
-        <th>本段人数</th>
-        <th>累计人数</th>
-        <th>累计比例</th>
-        <th>来源</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for row in page.object_list %}
+  <div class="table-wrap">
+    <table>
+      <thead>
         <tr>
-          <td>{{ row.year }}</td>
-          <td>{{ row.get_track_display }}</td>
-          <td>{{ row.score }}</td>
-          <td>{{ row.segment_count }}</td>
-          <td>{{ row.cumulative_count }}</td>
-          <td>{{ row.cumulative_ratio|default_if_none:"-" }}</td>
-          <td>
-            {% if row.source_document_id %}
-              <a href="{% url 'document_detail' row.source_document_id %}">原文</a>
-            {% else %}
-              -
-            {% endif %}
-          </td>
+          <th>年份</th>
+          <th>科类</th>
+          <th>分数</th>
+          <th>本段人数</th>
+          <th>累计人数（全省位次）</th>
+          <th>累计比例</th>
+          <th>匹配院校</th>
+          {% if request.user.is_authenticated %}<th>来源</th>{% endif %}
         </tr>
-      {% empty %}
-        <tr><td colspan="7">暂无分数段数据。</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        {% for row in page.object_list %}
+          <tr>
+            <td>{{ row.year }}</td>
+            <td>{{ row.get_track_display }}</td>
+            <td class="score-strong">{{ row.score }}</td>
+            <td>{{ row.segment_count }}</td>
+            <td class="score-strong">{{ row.cumulative_count }}</td>
+            <td>{{ row.cumulative_ratio|default_if_none:"-" }}</td>
+            <td>
+              <a href="{% url 'home' %}?track={{ row.track }}&rank={{ row.cumulative_count }}">查同位次学校 →</a>
+            </td>
+            {% if request.user.is_authenticated %}
+              <td>
+                {% if row.source_document_id %}
+                  <a href="{% url 'document_detail' row.source_document_id %}">原文</a>
+                {% else %}
+                  -
+                {% endif %}
+              </td>
+            {% endif %}
+          </tr>
+        {% empty %}
+          <tr><td colspan="{% if request.user.is_authenticated %}8{% else %}7{% endif %}">暂无分数段数据。</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
   {% include "admissions/pagination.html" with page=page %}
 </section>
 {% endblock %}

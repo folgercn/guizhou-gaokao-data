@@ -10,9 +10,11 @@ from .view_parts.enrollment_plan import enrollment_plan_list
 from .view_parts.major_catalog import major_catalog_list
 from .view_parts.ppocr_review import ppocr_plan_page_image, ppocr_plan_review
 from .view_parts.score_segment import score_segment_list
+from .view_parts.student_home import student_home
 
 urlpatterns = [
-    path("", views.dashboard, name="dashboard"),
+    path("", student_home, name="home"),
+    path("ops/", views.dashboard, name="dashboard"),
     path("data-todo/", data_todo, name="data_todo"),
     path("completeness/", data_completeness, name="data_completeness"),
     path("enrollment-plans/", enrollment_plan_list, name="enrollment_plan_list"),

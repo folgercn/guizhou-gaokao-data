@@ -378,11 +378,11 @@ def source_list(request):
     )
 
 
-@login_required
 def college_list(request):
     query = request.GET.get("q", "").strip()
     province = request.GET.get("province", "").strip()
     ownership = request.GET.get("ownership", "").strip()
+    tag = request.GET.get("tag", "").strip()
     status = request.GET.get("status", "").strip()
     has_conflict = request.GET.get("has_conflict", "").strip()
     evidence = request.GET.get("evidence", "").strip()
@@ -397,6 +397,12 @@ def college_list(request):
         colleges = colleges.filter(province=province)
     if ownership:
         colleges = colleges.filter(ownership=ownership)
+    if tag == "985":
+        colleges = colleges.filter(is_985=True)
+    elif tag == "211":
+        colleges = colleges.filter(is_211=True)
+    elif tag == "dfc":
+        colleges = colleges.filter(is_double_first_class=True)
     if status:
         colleges = colleges.filter(verification_status=status)
     if evidence == "none":
@@ -411,8 +417,9 @@ def college_list(request):
         colleges = colleges.filter(id__in=college_conflict_ids())
     provinces = College.objects.exclude(province="").values_list("province", flat=True).distinct().order_by("province")
     page = Paginator(colleges, 50).get_page(request.GET.get("page"))
-    for college in page.object_list:
-        college.name_candidates = college_name_candidates(college) if college.verification_status != VerificationStatus.VERIFIED else []
+    if request.user.is_authenticated:
+        for college in page.object_list:
+            college.name_candidates = college_name_candidates(college) if college.verification_status != VerificationStatus.VERIFIED else []
     return render(
         request,
         "admissions/college_list.html",
@@ -421,6 +428,7 @@ def college_list(request):
             "query": query,
             "province": province,
             "ownership": ownership,
+            "tag": tag,
             "status": status,
             "has_conflict": has_conflict,
             "evidence": evidence,
@@ -434,38 +442,56 @@ def college_list(request):
     )
 
 
-@login_required
 def college_detail(request, college_id):
     college = get_object_or_404(College.objects.select_related("source_document"), id=college_id)
-    evidence_field = request.GET.get("evidence_field", "").strip()
-    evidence = college.verification_evidence.select_related("source_document").order_by("field_name", "source_kind")
-    if evidence_field:
-        evidence = evidence.filter(field_name=evidence_field)
-    evidence = list(evidence)
-    conflicts = normalized_evidence_conflicts(college)
-    candidates = college_name_candidates(college) if college.verification_status != VerificationStatus.VERIFIED else []
-    admission_usage = list(college.admission_units.values("batch__year", "batch__track").annotate(total=Count("id")).order_by("batch__year", "batch__track"))
-    charters = CharterCoverage.objects.filter(school_name=college.name).select_related("source_document").order_by("-year")
+    result_track = request.GET.get("track", "").strip()
+    results_qs = (
+        AdmissionResult.objects.filter(college=college)
+        .select_related("batch", "unit", "unit_major")
+        .order_by("-year", "batch__track", "batch__batch_name", "min_rank")
+    )
+    if result_track in {ExamTrack.PHYSICS, ExamTrack.HISTORY}:
+        results_qs = results_qs.filter(batch__track=result_track)
+    result_total = results_qs.count()
+    admission_results = list(results_qs[:60])
+
+    charter_facts_qs = CharterFact.objects.filter(college=college).order_by("fact_type", "id")
+    charter_fact_total = charter_facts_qs.count()
+    charter_facts = list(charter_facts_qs[:30])
+
     ranks = CollegeRank.objects.filter(college=college).order_by("-year", "ranking_name", "category")[:20]
     major_metrics = CollegeMajorMetric.objects.filter(college=college).select_related("source_document").order_by("metric_type", "-score", "-vote_count", "major_name")[:30]
-    return render(
-        request,
-        "admissions/college_detail.html",
-        {
-            "college": college,
-            "evidence": evidence,
-            "evidence_groups": grouped_college_evidence(evidence),
-            "evidence_coverage": college_evidence_field_coverage(college),
-            "evidence_field": evidence_field,
-            "evidence_fields": CollegeVerificationEvidence.FieldName.choices,
-            "conflicts": conflicts,
-            "charters": charters,
-            "candidates": candidates,
-            "admission_usage": admission_usage,
-            "ranks": ranks,
-            "major_metrics": major_metrics,
-        },
-    )
+
+    context = {
+        "college": college,
+        "result_track": result_track,
+        "admission_results": admission_results,
+        "result_total": result_total,
+        "charter_facts": charter_facts,
+        "charter_fact_total": charter_fact_total,
+        "ranks": ranks,
+        "major_metrics": major_metrics,
+    }
+    if request.user.is_authenticated:
+        evidence_field = request.GET.get("evidence_field", "").strip()
+        evidence = college.verification_evidence.select_related("source_document").order_by("field_name", "source_kind")
+        if evidence_field:
+            evidence = evidence.filter(field_name=evidence_field)
+        evidence = list(evidence)
+        context.update(
+            {
+                "evidence": evidence,
+                "evidence_groups": grouped_college_evidence(evidence),
+                "evidence_coverage": college_evidence_field_coverage(college),
+                "evidence_field": evidence_field,
+                "evidence_fields": CollegeVerificationEvidence.FieldName.choices,
+                "conflicts": normalized_evidence_conflicts(college),
+                "candidates": college_name_candidates(college) if college.verification_status != VerificationStatus.VERIFIED else [],
+                "admission_usage": list(college.admission_units.values("batch__year", "batch__track").annotate(total=Count("id")).order_by("batch__year", "batch__track")),
+                "charters": CharterCoverage.objects.filter(school_name=college.name).select_related("source_document").order_by("-year"),
+            }
+        )
+    return render(request, "admissions/college_detail.html", context)
 
 @login_required
 def charter_list(request):

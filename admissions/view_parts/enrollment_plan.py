@@ -1,4 +1,3 @@
-from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.shortcuts import render
@@ -6,7 +5,6 @@ from django.shortcuts import render
 from admissions.models import AdmissionUnitMajor, EnrollmentPlan, ExamTrack
 
 
-@login_required
 def enrollment_plan_list(request):
     query = request.GET.get("q", "").strip()
     year = int(request.GET.get("year") or 2026)

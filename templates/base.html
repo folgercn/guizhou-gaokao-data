@@ -4,41 +4,76 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}贵州高考志愿资料库{% endblock %}</title>
+  <title>{% block title %}贵州高考志愿通 · 普通类志愿查询平台{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="{% url 'dashboard' %}">贵州高考志愿资料库</a>
-    <nav>
-      <a href="{% url 'dashboard' %}">概览</a>
-      <a href="{% url 'data_todo' %}">数据待办</a>
-      <a href="{% url 'data_completeness' %}">数据缺口</a>
-      <a href="{% url 'source_list' %}">数据源</a>
-      <a href="{% url 'enrollment_plan_list' %}">招生计划</a>
-      <a href="{% url 'major_catalog_list' %}">专业目录</a>
-      <a href="{% url 'admission_result_list' %}">录取结果</a>
-      <a href="{% url 'score_segment_list' %}">一分一段</a>
-      <a href="{% url 'plan_major_list' %}">计划质量</a>
-      <a href="{% url 'ppocr_plan_review' %}">OCR复核</a>
-      <a href="{% url 'rejected_admission_unit_list' %}">污染单元</a>
-      <a href="{% url 'college_list' %}">院校</a>
-      <a href="{% url 'college_verification_issue_list' %}">院校核验</a>
-      <a href="{% url 'document_list' %}">原始文档</a>
-      <a href="{% url 'charter_list' %}">招生章程</a>
-      <a href="{% url 'charter_fact_list' %}">章程事实</a>
-      <a href="{% url 'crawl_logs' %}">采集日志</a>
-      <a href="{% url 'admin:index' %}">后台维护</a>
-      {% if request.user.is_authenticated %}
-        <form class="logout-form" method="post" action="{% url 'logout' %}">
-          {% csrf_token %}
-          <button type="submit">退出</button>
-        </form>
-      {% endif %}
-    </nav>
+    <div class="topbar-inner">
+      <a class="brand" href="{% url 'home' %}">
+        <span class="brand-mark">黔</span>
+        <span>贵州高考志愿通</span>
+      </a>
+      <nav class="main-nav" aria-label="主导航">
+        {% with current=request.resolver_match.url_name %}
+          <a href="{% url 'home' %}" class="{% if current == 'home' %}active{% endif %}">按分查校</a>
+          <a href="{% url 'admission_result_list' %}" class="{% if current == 'admission_result_list' %}active{% endif %}">历年投档</a>
+          <a href="{% url 'score_segment_list' %}" class="{% if current == 'score_segment_list' %}active{% endif %}">一分一段</a>
+          <a href="{% url 'college_list' %}" class="{% if current == 'college_list' or current == 'college_detail' %}active{% endif %}">找大学</a>
+          <a href="{% url 'charter_fact_list' %}" class="{% if current == 'charter_fact_list' %}active{% endif %}">章程避坑</a>
+          <a href="{% url 'enrollment_plan_list' %}" class="{% if current == 'enrollment_plan_list' %}active{% endif %}">招生计划</a>
+        {% endwith %}
+      </nav>
+      <div class="nav-right">
+        {% if request.user.is_authenticated %}
+          <a class="ops-pill" href="{% url 'dashboard' %}">数据维护</a>
+          <form class="logout-form" method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button class="btn-ghost" type="submit">退出</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
   </header>
+
+  {% if request.user.is_authenticated %}
+    {% with current=request.resolver_match.url_name %}
+      {% if current == 'dashboard' or current == 'data_todo' or current == 'data_completeness' or current == 'source_list' or current == 'plan_major_list' or current == 'plan_major_detail' or current == 'ppocr_plan_review' or current == 'rejected_admission_unit_list' or current == 'college_verification_issue_list' or current == 'document_list' or current == 'document_detail' or current == 'charter_list' or current == 'crawl_logs' %}
+        <div class="ops-subnav">
+          <div class="ops-subnav-inner">
+            <span class="ops-label">运维后台</span>
+            <a href="{% url 'dashboard' %}" class="{% if current == 'dashboard' %}active{% endif %}">概览</a>
+            <a href="{% url 'data_todo' %}" class="{% if current == 'data_todo' %}active{% endif %}">数据待办</a>
+            <a href="{% url 'data_completeness' %}" class="{% if current == 'data_completeness' %}active{% endif %}">数据缺口</a>
+            <a href="{% url 'source_list' %}" class="{% if current == 'source_list' %}active{% endif %}">数据源</a>
+            <a href="{% url 'plan_major_list' %}" class="{% if current == 'plan_major_list' or current == 'plan_major_detail' %}active{% endif %}">计划质量</a>
+            <a href="{% url 'ppocr_plan_review' %}" class="{% if current == 'ppocr_plan_review' %}active{% endif %}">OCR复核</a>
+            <a href="{% url 'rejected_admission_unit_list' %}" class="{% if current == 'rejected_admission_unit_list' %}active{% endif %}">污染单元</a>
+            <a href="{% url 'college_verification_issue_list' %}" class="{% if current == 'college_verification_issue_list' %}active{% endif %}">院校核验</a>
+            <a href="{% url 'document_list' %}" class="{% if current == 'document_list' or current == 'document_detail' %}active{% endif %}">原始文档</a>
+            <a href="{% url 'charter_list' %}" class="{% if current == 'charter_list' %}active{% endif %}">招生章程</a>
+            <a href="{% url 'crawl_logs' %}" class="{% if current == 'crawl_logs' %}active{% endif %}">采集日志</a>
+            <a href="{% url 'admin:index' %}">后台维护</a>
+          </div>
+        </div>
+      {% endif %}
+    {% endwith %}
+  {% endif %}
+
   <main class="container">
     {% block content %}{% endblock %}
   </main>
+
+  <footer class="site-footer">
+    <div class="site-footer-inner">
+      <div>
+        <strong>贵州高考志愿通</strong> · 数据整理自贵州省招生考试院、教育部全国高校名单及阳光高考公开资料，仅供志愿填报辅助参考，正式填报请以官方当年发布为准。
+      </div>
+      <div class="footer-links">
+        <a href="{% url 'major_catalog_list' %}">国家专业目录</a>
+        <a href="{% url 'dashboard' %}">管理入口</a>
+      </div>
+    </div>
+  </footer>
 </body>
 </html>

@@ -1,90 +1,155 @@
 {% extends "base.html" %}
 
-{% block title %}院校 - 贵州高考志愿资料库{% endblock %}
+{% block title %}找大学 · 贵州高考志愿通{% endblock %}
 
 {% block content %}
 <section class="page-title">
-  <h1>院校</h1>
-  <p>查看院校基础资料、985/211/双一流标识、主管部门和来源状态。</p>
+  <h1>找大学 · 全国高校资料库</h1>
+  <p>按省份、公办民办、985 / 211 / 双一流筛选院校，点击学校查看历年贵州投档线、章程避坑与专业评价。</p>
 </section>
 
 <form class="filters" method="get">
-  <input name="q" value="{{ query }}" placeholder="搜索院校、主管部门、简介">
-  <select name="province">
-    <option value="">全部省份</option>
-    {% for item in provinces %}
-      <option value="{{ item }}"{% if province == item %} selected{% endif %}>{{ item }}</option>
-    {% endfor %}
-  </select>
-  <select name="ownership">
-    <option value="">全部办学性质</option>
-    {% for value, label in ownerships %}
-      <option value="{{ value }}"{% if ownership == value %} selected{% endif %}>{{ label }}</option>
-    {% endfor %}
-  </select>
-  <select name="status">
-    <option value="">全部核验状态</option>
-    {% for value, label in statuses %}
-      <option value="{{ value }}"{% if status == value %} selected{% endif %}>{{ label }}</option>
-    {% endfor %}
-  </select>
-  <select name="evidence">
-    <option value="">全部证据来源</option>
-    <option value="none"{% if evidence == "none" %} selected{% endif %}>无来源</option>
-    <option value="single"{% if evidence == "single" %} selected{% endif %}>单来源</option>
-    <option value="multiple"{% if evidence == "multiple" %} selected{% endif %}>多来源</option>
-  </select>
-  <select name="evidence_field">
-    <option value="">全部证据字段</option>
-    {% for value, label in evidence_fields %}
-      <option value="{{ value }}"{% if evidence_field == value %} selected{% endif %}>{{ label }}</option>
-    {% endfor %}
-  </select>
-  <label class="inline-check">
-    <input type="checkbox" name="has_conflict" value="1"{% if has_conflict %} checked{% endif %}>
-    只看冲突
+  <label>
+    搜索
+    <input name="q" value="{{ query }}" placeholder="搜索院校名称、城市或主管部门">
   </label>
+  <label>
+    省份
+    <select name="province">
+      <option value="">全部省份</option>
+      {% for item in provinces %}
+        <option value="{{ item }}"{% if province == item %} selected{% endif %}>{{ item }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>
+    办学性质
+    <select name="ownership">
+      <option value="">全部办学性质</option>
+      {% for value, label in ownerships %}
+        <option value="{{ value }}"{% if ownership == value %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>
+    院校层次
+    <select name="tag">
+      <option value="">全部层次</option>
+      <option value="985"{% if tag == "985" %} selected{% endif %}>985 高校</option>
+      <option value="211"{% if tag == "211" %} selected{% endif %}>211 高校</option>
+      <option value="dfc"{% if tag == "dfc" %} selected{% endif %}>双一流高校</option>
+    </select>
+  </label>
+  {% if request.user.is_authenticated %}
+    <label>
+      核验状态
+      <select name="status">
+        <option value="">全部核验状态</option>
+        {% for value, label in statuses %}
+          <option value="{{ value }}"{% if status == value %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>
+      证据来源
+      <select name="evidence">
+        <option value="">全部证据来源</option>
+        <option value="none"{% if evidence == "none" %} selected{% endif %}>无来源</option>
+        <option value="single"{% if evidence == "single" %} selected{% endif %}>单来源</option>
+        <option value="multiple"{% if evidence == "multiple" %} selected{% endif %}>多来源</option>
+      </select>
+    </label>
+    <label>
+      证据字段
+      <select name="evidence_field">
+        <option value="">全部证据字段</option>
+        {% for value, label in evidence_fields %}
+          <option value="{{ value }}"{% if evidence_field == value %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="inline-check">
+      <input type="checkbox" name="has_conflict" value="1"{% if has_conflict %} checked{% endif %}>
+      只看冲突
+    </label>
+  {% endif %}
   <button type="submit">搜索</button>
 </form>
 
-<table>
-  <thead><tr><th>院校</th><th>地区</th><th>办学性质</th><th>层次标签</th><th>主管部门</th><th>核验</th><th>来源</th></tr></thead>
-  <tbody>
-    {% for college in page.object_list %}
-      <tr>
-        <td>
-          <a href="{% url 'college_detail' college.id %}"><strong>{{ college.name }}</strong></a>
-          <div class="muted">{{ college.code|default:"-" }}</div>
-        </td>
-        <td>{{ college.province }} {{ college.city }}</td>
-        <td>{{ college.get_ownership_display }}</td>
-        <td>
-          {% if college.is_985 %}985 {% endif %}
-          {% if college.is_211 %}211 {% endif %}
-          {% if college.is_double_first_class %}双一流{% endif %}
-          {% if not college.is_985 and not college.is_211 and not college.is_double_first_class %}-{% endif %}
-        </td>
-        <td>{{ college.authority|default:"-" }}</td>
-        <td>
-          {{ college.get_verification_status_display }}
-          <div class="muted">{{ college.source_count }} 个来源 / {{ college.evidence_count }} 条证据</div>
-          {% for candidate in college.name_candidates %}
-            <div class="muted">候选：<a href="{% url 'college_detail' candidate.id %}">{{ candidate.name }}</a></div>
-          {% endfor %}
-        </td>
-        <td>
-          {% if college.source_document %}
-            <a href="{% url 'document_detail' college.source_document.id %}">查看来源</a>
+<section>
+  <p class="muted">共 {{ page.paginator.count }} 所院校。</p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>院校名称</th>
+          <th>地区</th>
+          <th>办学性质</th>
+          <th>层次标签</th>
+          <th>主管部门</th>
+          {% if request.user.is_authenticated %}
+            <th>核验</th>
+            <th>来源</th>
           {% else %}
-            {{ college.get_verification_status_display }}
+            <th>快捷查看</th>
           {% endif %}
-        </td>
-      </tr>
-    {% empty %}
-      <tr><td colspan="7">没有匹配院校。</td></tr>
-    {% endfor %}
-  </tbody>
-</table>
-
-{% include "admissions/pagination.html" with page=page %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for college in page.object_list %}
+          <tr>
+            <td>
+              <a href="{% url 'college_detail' college.id %}"><strong>{{ college.name }}</strong></a>
+              {% if college.code %}<div class="muted mono">{{ college.code }}</div>{% endif %}
+            </td>
+            <td>{{ college.province|default:"-" }} {{ college.city }}</td>
+            <td>
+              {% if college.ownership == 'public' %}
+                <span class="badge badge-public">公办</span>
+              {% elif college.ownership == 'private' %}
+                <span class="badge badge-private">民办</span>
+              {% else %}
+                {{ college.get_ownership_display }}
+              {% endif %}
+            </td>
+            <td>
+              <div class="badge-row">
+                {% if college.is_985 %}<span class="badge badge-985">985</span>{% endif %}
+                {% if college.is_211 %}<span class="badge badge-211">211</span>{% endif %}
+                {% if college.is_double_first_class %}<span class="badge badge-dfc">双一流</span>{% endif %}
+                {% if not college.is_985 and not college.is_211 and not college.is_double_first_class %}-{% endif %}
+              </div>
+            </td>
+            <td>{{ college.authority|default:"-" }}</td>
+            {% if request.user.is_authenticated %}
+              <td>
+                {{ college.get_verification_status_display }}
+                <div class="muted">{{ college.source_count }} 个来源 / {{ college.evidence_count }} 条证据</div>
+                {% for candidate in college.name_candidates %}
+                  <div class="muted">候选：<a href="{% url 'college_detail' candidate.id %}">{{ candidate.name }}</a></div>
+                {% endfor %}
+              </td>
+              <td>
+                {% if college.source_document %}
+                  <a href="{% url 'document_detail' college.source_document.id %}">查看来源</a>
+                {% else %}
+                  {{ college.get_verification_status_display }}
+                {% endif %}
+              </td>
+            {% else %}
+              <td>
+                <a href="{% url 'admission_result_list' %}?q={{ college.name|urlencode }}">投档线</a>
+                ·
+                <a href="{% url 'charter_fact_list' %}?q={{ college.name|urlencode }}">避坑条款</a>
+              </td>
+            {% endif %}
+          </tr>
+        {% empty %}
+          <tr><td colspan="7">没有匹配院校。</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "admissions/pagination.html" with page=page %}
+</section>
 {% endblock %}

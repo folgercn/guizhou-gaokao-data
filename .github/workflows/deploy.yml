@@ -62,4 +62,5 @@ jobs:
 
       - name: Verify production HTTPS endpoint
         run: |
+          curl -fsSI https://gaokao.d-gz.com/
           curl -fsSI https://gaokao.d-gz.com/accounts/login/
