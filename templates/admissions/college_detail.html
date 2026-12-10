@@ -57,9 +57,9 @@
       <tbody>
         {% for row in admission_results %}
           <tr>
-            <td>{{ row.year }}</td>
-            <td>{{ row.batch.get_track_display }} · {{ row.batch.batch_name }}</td>
-            <td>
+            <td class="nowrap">{{ row.year }}</td>
+            <td class="col-batch nowrap">{{ row.batch.get_track_display }} · {{ row.batch.batch_name }}</td>
+            <td class="col-major">
               {% if row.unit_major %}
                 {{ row.unit_major.major_code }} {{ row.unit_major.major_name }}
                 {% if row.unit %}<div class="muted">专业组 {{ row.unit.group_code }}</div>{% endif %}
@@ -67,9 +67,9 @@
                 专业组 {{ row.unit.group_code|default:"-" }}
               {% endif %}
             </td>
-            <td class="score-strong">{{ row.min_score|default_if_none:"-" }}</td>
-            <td class="score-strong">{{ row.min_rank|default_if_none:"-" }}</td>
-            <td>{{ row.plan_count|default_if_none:"-" }} / {{ row.admitted_count|default_if_none:"-" }}</td>
+            <td class="score-strong nowrap">{{ row.min_score|default_if_none:"-" }}</td>
+            <td class="score-strong nowrap">{{ row.min_rank|default_if_none:"-" }}</td>
+            <td class="nowrap">{{ row.plan_count|default_if_none:"-" }} / {{ row.admitted_count|default_if_none:"-" }}</td>
             <td class="muted">{{ row.notes|default:"-" }}</td>
           </tr>
         {% empty %}
@@ -120,7 +120,7 @@
         <tbody>
           {% for row in ranks %}
             <tr>
-              <td>{{ row.year }}</td>
+              <td class="nowrap">{{ row.year }}</td>
               <td>
                 {% if row.source_url %}
                   <a href="{{ row.source_url }}" target="_blank" rel="noreferrer">{{ row.ranking_name }}</a>
@@ -128,7 +128,7 @@
                   {{ row.ranking_name }}
                 {% endif %}
               </td>
-              <td class="score-strong">{{ row.rank_text }}</td>
+              <td class="score-strong nowrap">{{ row.rank_text }}</td>
               <td>{{ row.category|default:"-" }}</td>
             </tr>
           {% empty %}
@@ -146,10 +146,10 @@
         <tbody>
           {% for row in major_metrics %}
             <tr>
-              <td>{{ row.major_name }}</td>
-              <td>{{ row.get_metric_type_display }}</td>
-              <td class="score-strong">{{ row.score }}</td>
-              <td>{{ row.vote_count }}</td>
+              <td class="col-major">{{ row.major_name }}</td>
+              <td class="nowrap">{{ row.get_metric_type_display }}</td>
+              <td class="score-strong nowrap">{{ row.score }}</td>
+              <td class="nowrap">{{ row.vote_count }}</td>
             </tr>
           {% empty %}
             <tr><td colspan="4">暂无专业评价指标。</td></tr>

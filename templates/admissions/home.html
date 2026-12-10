@@ -151,8 +151,8 @@
           <tbody>
             {% for row in page.object_list %}
               <tr>
-                <td><span class="badge badge-{{ row.tier_code }}">{{ row.tier_label }}</span></td>
-                <td>
+                <td class="nowrap"><span class="badge badge-{{ row.tier_code }}">{{ row.tier_label }}</span></td>
+                <td class="col-college">
                   <a href="{% url 'college_detail' row.college_id %}"><strong>{{ row.college.name }}</strong></a>
                   <div class="badge-row">
                     {% if row.college.is_985 %}<span class="badge badge-985">985</span>{% endif %}
@@ -170,7 +170,7 @@
                     {% endif %}
                   </div>
                 </td>
-                <td>
+                <td class="col-major">
                   {% if row.unit_major %}
                     <strong>{{ row.unit_major.major_name }}</strong>
                     <div class="muted">代码 {{ row.unit_major.major_code }}{% if row.unit %} · 专业组 {{ row.unit.group_code }}{% endif %}</div>
@@ -182,11 +182,11 @@
                     {% if row.enroll_type_label %} · {{ row.enroll_type_label }}{% endif %}
                   </div>
                 </td>
-                <td>
+                <td class="nowrap">
                   <div class="score-strong">{{ row.min_score|default_if_none:"-" }} 分</div>
                   <div class="muted">第 {{ row.min_rank|default_if_none:"-" }} 名</div>
                 </td>
-                <td>
+                <td class="nowrap">
                   {% if row.prev_rank %}
                     <div>{{ row.prev_score|default_if_none:"-" }} 分 / 第 {{ row.prev_rank }} 名</div>
                     {% if row.rank_diff is not None %}
@@ -202,8 +202,8 @@
                     <span class="muted">暂无上年同专业对照</span>
                   {% endif %}
                 </td>
-                <td>{{ row.plan_count|default_if_none:"-" }} / {{ row.admitted_count|default_if_none:"-" }}</td>
-                <td>
+                <td class="nowrap">{{ row.plan_count|default_if_none:"-" }} / {{ row.admitted_count|default_if_none:"-" }}</td>
+                <td class="nowrap">
                   <a href="{% url 'charter_fact_list' %}?q={{ row.college.name|urlencode }}">查章程避坑</a>
                 </td>
               </tr>

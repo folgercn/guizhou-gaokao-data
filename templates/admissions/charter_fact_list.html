@@ -17,7 +17,7 @@
 </div>
 
 <form class="filters" method="get">
-  <label>
+  <label class="filter-wide">
     搜索
     <input type="search" name="q" value="{{ query }}" placeholder="院校 / 关键词 / 原文片段">
   </label>
@@ -62,13 +62,13 @@
       <tbody>
         {% for fact in page.object_list %}
           <tr>
-            <td><a href="{% url 'college_detail' fact.college_id %}"><strong>{{ fact.college.name }}</strong></a></td>
-            <td>{{ fact.get_fact_type_display }}</td>
-            <td><span class="badge badge-neutral">{{ fact.keyword }}</span></td>
+            <td class="col-college nowrap"><a href="{% url 'college_detail' fact.college_id %}"><strong>{{ fact.college.name }}</strong></a></td>
+            <td class="nowrap">{{ fact.get_fact_type_display }}</td>
+            <td class="nowrap"><span class="badge badge-neutral">{{ fact.keyword }}</span></td>
             <td>{{ fact.snippet }}</td>
             {% if request.user.is_authenticated %}
-              <td>{% if fact.needs_review %}待复核{% else %}已确认{% endif %}</td>
-              <td>
+              <td class="nowrap">{% if fact.needs_review %}待复核{% else %}已确认{% endif %}</td>
+              <td class="nowrap">
                 {% if fact.source_document_id %}
                   <a href="{% url 'document_detail' fact.source_document_id %}">原文</a>
                 {% else %}

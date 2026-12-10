@@ -9,7 +9,7 @@
 </section>
 
 <form class="filters" method="get">
-  <label>
+  <label class="filter-wide">
     搜索
     <input type="search" name="q" value="{{ query }}" placeholder="院校 / 专业 / 专业组">
   </label>
@@ -142,14 +142,14 @@
       <tbody>
         {% for row in page.object_list %}
           <tr>
-            <td>{{ row.year }}</td>
-            <td>
+            <td class="nowrap">{{ row.year }}</td>
+            <td class="col-batch">
               <div>{{ row.batch.get_track_display }}</div>
-              <div class="muted">{{ row.batch.batch_name }}</div>
+              <div class="muted">{{ row.display_batch_name }}</div>
             </td>
-            <td><a href="{% url 'college_detail' row.unit.college_id %}"><strong>{{ row.unit.college.name }}</strong></a></td>
-            <td class="mono">{{ row.unit.group_code }}</td>
-            <td>
+            <td class="col-college"><a href="{% url 'college_detail' row.unit.college_id %}"><strong>{{ row.unit.college.name }}</strong></a></td>
+            <td class="mono nowrap">{{ row.unit.group_code }}</td>
+            <td class="col-major">
               {% if row.unit_major %}
                 {% if request.user.is_authenticated %}
                   <a href="{% url 'plan_major_detail' row.unit_major_id %}">{{ row.unit_major.major_code }} {{ row.unit_major.major_name }}</a>
@@ -160,26 +160,26 @@
                 -
               {% endif %}
             </td>
-            <td class="score-strong">{{ row.plan_count }}</td>
-            <td>{{ row.unit_major.tuition|default:"-" }}</td>
-            <td>{{ row.unit_major.study_years|default:"-" }}</td>
-            <td>{{ row.unit_major.campus|default:"-" }}</td>
+            <td class="score-strong nowrap">{{ row.plan_count }}</td>
+            <td class="nowrap">{{ row.unit_major.tuition|default:"-" }}</td>
+            <td class="nowrap">{{ row.unit_major.study_years|default:"-" }}</td>
+            <td class="nowrap">{{ row.unit_major.campus|default:"-" }}</td>
             <td>{{ row.unit_major.subject_requirement|default:row.unit.subject_requirement|default:"-" }}</td>
-            <td>{{ row.unit_major.get_special_type_display|default:"-" }}</td>
+            <td class="nowrap">{{ row.unit_major.get_special_type_display|default:"-" }}</td>
             <td>
               {% if row.unit.has_adjustment %}调剂{% else %}不调剂{% endif %}
               {% if row.unit.is_sino_foreign or row.unit_major.is_sino_foreign %} / 合作办学{% endif %}
               {% if row.unit_major.risk_level != "unknown" %} / {{ row.unit_major.get_risk_level_display }}风险{% endif %}
             </td>
             {% if request.user.is_authenticated %}
-              <td>
+              <td class="nowrap">
                 {% if row.unit_major %}
                   {{ row.unit_major.get_quality_status_display }} / {{ row.unit_major.get_review_status_display }}
                 {% else %}
                   -
                 {% endif %}
               </td>
-              <td>
+              <td class="nowrap">
                 {% if row.source_document_id %}
                   <a href="{% url 'document_detail' row.source_document_id %}">原文</a>
                 {% else %}

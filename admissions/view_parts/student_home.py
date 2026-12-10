@@ -4,7 +4,7 @@ from django.core.paginator import Paginator
 from django.db.models import Q
 from django.shortcuts import render
 
-from admissions.models import AdmissionResult, CharterFact, College, ExamTrack, ScoreSegment
+from admissions.models import AdmissionResult, CharterFact, College, ExamTrack, ScoreSegment, VerificationStatus
 
 ENROLL_TYPE_CHOICES = [
     ("general", "仅看一般统考生", "招考类型：一般统考生"),
@@ -72,7 +72,8 @@ def student_home(request):
     query = request.GET.get("q", "").strip()
 
     provinces = list(
-        College.objects.exclude(province="")
+        College.objects.exclude(verification_status=VerificationStatus.REJECTED)
+        .exclude(province="")
         .values_list("province", flat=True)
         .distinct()
         .order_by("province")
@@ -161,7 +162,9 @@ def student_home(request):
         if has_query
         else {
             "total_results": AdmissionResult.objects.count(),
-            "total_colleges": College.objects.count(),
+            "total_colleges": College.objects.exclude(verification_status=VerificationStatus.REJECTED)
+            .exclude(name="")
+            .count(),
             "total_segments": ScoreSegment.objects.count(),
             "total_facts": CharterFact.objects.count(),
         },

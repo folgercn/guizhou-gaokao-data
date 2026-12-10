@@ -9,7 +9,7 @@
 </section>
 
 <form class="filters" method="get">
-  <label>
+  <label class="filter-wide">
     搜索
     <input name="q" value="{{ query }}" placeholder="搜索院校名称、城市或主管部门">
   </label>
@@ -98,12 +98,12 @@
       <tbody>
         {% for college in page.object_list %}
           <tr>
-            <td>
+            <td class="col-college">
               <a href="{% url 'college_detail' college.id %}"><strong>{{ college.name }}</strong></a>
               {% if college.code %}<div class="muted mono">{{ college.code }}</div>{% endif %}
             </td>
-            <td>{{ college.province|default:"-" }} {{ college.city }}</td>
-            <td>
+            <td class="nowrap">{{ college.province|default:"-" }} {{ college.city }}</td>
+            <td class="nowrap">
               {% if college.ownership == 'public' %}
                 <span class="badge badge-public">公办</span>
               {% elif college.ownership == 'private' %}
@@ -129,7 +129,7 @@
                   <div class="muted">候选：<a href="{% url 'college_detail' candidate.id %}">{{ candidate.name }}</a></div>
                 {% endfor %}
               </td>
-              <td>
+              <td class="nowrap">
                 {% if college.source_document %}
                   <a href="{% url 'document_detail' college.source_document.id %}">查看来源</a>
                 {% else %}
@@ -137,7 +137,7 @@
                 {% endif %}
               </td>
             {% else %}
-              <td>
+              <td class="nowrap">
                 <a href="{% url 'admission_result_list' %}?q={{ college.name|urlencode }}">投档线</a>
                 ·
                 <a href="{% url 'charter_fact_list' %}?q={{ college.name|urlencode }}">避坑条款</a>

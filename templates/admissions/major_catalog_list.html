@@ -9,7 +9,7 @@
 </section>
 
 <form class="filters" method="get">
-  <label>
+  <label class="filter-wide">
     搜索
     <input type="search" name="q" value="{{ query }}" placeholder="代码 / 专业 / 门类">
   </label>
@@ -51,14 +51,14 @@
       <tbody>
         {% for row in page.object_list %}
           <tr>
-            <td class="mono">{{ row.code }}</td>
-            <td><strong>{{ row.name }}</strong></td>
-            <td>{{ row.get_education_level_display|default:"-" }}</td>
+            <td class="mono nowrap">{{ row.code }}</td>
+            <td class="col-major"><strong>{{ row.name }}</strong></td>
+            <td class="nowrap">{{ row.get_education_level_display|default:"-" }}</td>
             <td>{{ row.discipline|default:"-" }}</td>
             <td>{% if kind == "major" %}{{ row.category|default:"-" }}{% else %}{{ row.notes|default:"-" }}{% endif %}</td>
             {% if kind == "major" %}
-              <td>{{ row.degree_type|default:"-" }}</td>
-              <td>{{ row.study_years|default:"-" }}</td>
+              <td class="nowrap">{{ row.degree_type|default:"-" }}</td>
+              <td class="nowrap">{{ row.study_years|default:"-" }}</td>
             {% endif %}
           </tr>
         {% empty %}

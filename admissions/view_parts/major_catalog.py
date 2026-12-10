@@ -1,5 +1,5 @@
 from django.core.paginator import Paginator
-from django.db.models import Q
+from django.db.models import Case, IntegerField, Q, Value, When
 from django.shortcuts import render
 
 from admissions.models import Major, MajorCategory
@@ -30,9 +30,17 @@ def major_catalog_list(request):
 
 
 def _base_rows(kind):
+    level_order = Case(
+        When(education_level=Major.EducationLevel.UNDERGRADUATE, then=Value(0)),
+        When(education_level=Major.EducationLevel.VOCATIONAL_UNDERGRADUATE, then=Value(1)),
+        When(education_level=Major.EducationLevel.VOCATIONAL_COLLEGE, then=Value(2)),
+        When(education_level=Major.EducationLevel.SECONDARY_VOCATIONAL, then=Value(3)),
+        default=Value(4),
+        output_field=IntegerField(),
+    )
     if kind == "category":
-        return MajorCategory.objects.order_by("education_level", "code")
-    return Major.objects.order_by("education_level", "code")
+        return MajorCategory.objects.order_by(level_order, "code")
+    return Major.objects.order_by(level_order, "code")
 
 
 def _page_query(request):

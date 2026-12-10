@@ -9,7 +9,7 @@
 </section>
 
 <form class="filters" method="get">
-  <label>
+  <label class="filter-wide">
     搜索
     <input type="search" name="q" value="{{ query }}" placeholder="院校 / 专业 / 招考类型">
   </label>
@@ -106,19 +106,19 @@
           <th>招考类型 / 备注</th>
           <th>最低分</th>
           <th>最低位次</th>
-          <th>计划 / 录取</th>
+          <th style="min-width:95px;">计划 / 录取</th>
           {% if request.user.is_authenticated %}<th>来源</th>{% endif %}
         </tr>
       </thead>
       <tbody>
         {% for row in page.object_list %}
           <tr>
-            <td>{{ row.year }}</td>
-            <td>
+            <td class="nowrap">{{ row.year }}</td>
+            <td class="col-batch">
               <div>{{ row.batch.get_track_display }}</div>
               <div class="muted">{{ row.batch.batch_name }}</div>
             </td>
-            <td>
+            <td class="col-college">
               <a href="{% url 'college_detail' row.college_id %}"><strong>{{ row.college.name }}</strong></a>
               <div class="badge-row">
                 {% if row.college.is_985 %}<span class="badge badge-985">985</span>{% endif %}
@@ -129,8 +129,8 @@
                 {% if row.college.province %}<span class="badge badge-neutral">{{ row.college.province }}</span>{% endif %}
               </div>
             </td>
-            <td class="mono">{{ row.unit.group_code|default:"-" }}</td>
-            <td>
+            <td class="mono nowrap">{{ row.unit.group_code|default:"-" }}</td>
+            <td class="col-major">
               {% if row.unit_major %}
                 {{ row.unit_major.major_code }} {{ row.unit_major.major_name }}
               {% else %}
@@ -138,11 +138,11 @@
               {% endif %}
             </td>
             <td>{{ row.notes|default:"-" }}</td>
-            <td class="score-strong">{{ row.min_score|default_if_none:"-" }}</td>
-            <td class="score-strong">{{ row.min_rank|default_if_none:"-" }}</td>
+            <td class="score-strong nowrap">{{ row.min_score|default_if_none:"-" }}</td>
+            <td class="score-strong nowrap">{{ row.min_rank|default_if_none:"-" }}</td>
             <td>{{ row.plan_count|default_if_none:"-" }} / {{ row.admitted_count|default_if_none:"-" }}</td>
             {% if request.user.is_authenticated %}
-              <td>
+              <td class="nowrap">
                 {% if row.source_document_id %}
                   <a href="{% url 'document_detail' row.source_document_id %}">原文</a>
                 {% else %}

@@ -2,7 +2,29 @@ from django.core.paginator import Paginator
 from django.db.models import Q
 from django.shortcuts import render
 
-from admissions.models import AdmissionUnitMajor, EnrollmentPlan, ExamTrack
+from admissions.models import AdmissionUnitMajor, EnrollmentPlan, ExamTrack, VerificationStatus
+
+CANONICAL_BATCH_ORDER = [
+    "本科批",
+    "普通类",
+    "高职（专科）批",
+    "本科提前批A段",
+    "本科提前批B段",
+    "本科提前批C段",
+    "高职（专科）提前批",
+]
+CANONICAL_BATCH_PRIORITY = {name: idx for idx, name in enumerate(CANONICAL_BATCH_ORDER)}
+CANONICAL_BATCH_MARKERS = [
+    ("本科提前批A段", "本科提前批A段"),
+    ("本科提前批B段", "本科提前批B段"),
+    ("本科提前批C段", "本科提前批C段"),
+    ("高职（专科）提前批", "高职（专科）提前批"),
+    ("高职(专科)提前批", "高职（专科）提前批"),
+    ("高职（专科）批", "高职（专科）批"),
+    ("高职(专科)批", "高职（专科）批"),
+    ("本科批", "本科批"),
+    ("普通类", "普通类"),
+]
 
 
 def enrollment_plan_list(request):
@@ -21,15 +43,33 @@ def enrollment_plan_list(request):
     tuition_max = _to_int(request.GET.get("tuition_max"))
     sino_foreign = request.GET.get("sino_foreign", "").strip()
     adjustment = request.GET.get("adjustment", "").strip()
+
     rows = (
         EnrollmentPlan.objects.filter(year=year)
+        .exclude(unit__college__verification_status=VerificationStatus.REJECTED)
         .select_related("batch", "unit__college", "unit_major", "source_document")
-        .order_by("batch__track", "batch__batch_name", "unit__college__name", "unit__group_code", "unit_major__major_code")
+        .order_by(
+            "-unit__college__is_985",
+            "-unit__college__is_211",
+            "-unit__college__is_double_first_class",
+            "batch__track",
+            "unit__college__name",
+            "unit__group_code",
+            "unit_major__major_code",
+        )
     )
+    if not request.user.is_authenticated and not quality_status:
+        rows = rows.exclude(unit_major__quality_status=AdmissionUnitMajor.QualityStatus.OCR_SUSPECT)
     if track:
         rows = rows.filter(batch__track=track)
     if batch_name:
-        rows = rows.filter(batch__batch_name=batch_name)
+        if batch_name == "高职（专科）批":
+            rows = rows.filter(
+                Q(batch__batch_name__contains="高职（专科）批")
+                | Q(batch__batch_name__contains="高职(专科)批")
+            )
+        else:
+            rows = rows.filter(Q(batch__batch_name=batch_name) | Q(batch__batch_name__contains=batch_name))
     if group_code:
         rows = rows.filter(unit__group_code__icontains=group_code)
     if major_code:
@@ -64,6 +104,9 @@ def enrollment_plan_list(request):
             | Q(unit_major__major_name__icontains=query)
         )
     page = Paginator(rows, 50).get_page(request.GET.get("page"))
+    for row in page.object_list:
+        row.display_batch_name = _clean_batch_name(row.batch.batch_name)
+
     return render(
         request,
         "admissions/enrollment_plan_list.html",
@@ -94,11 +137,21 @@ def enrollment_plan_list(request):
     )
 
 
+def _clean_batch_name(name):
+    text = (name or "").strip()
+    for marker, canonical in CANONICAL_BATCH_MARKERS:
+        if marker in text:
+            return canonical
+    return text or "-"
+
+
 def _batch_names(year, track):
     rows = EnrollmentPlan.objects.filter(year=year)
     if track:
         rows = rows.filter(batch__track=track)
-    return rows.values_list("batch__batch_name", flat=True).distinct().order_by("batch__batch_name")
+    raw_names = rows.values_list("batch__batch_name", flat=True).distinct()
+    cleaned = {_clean_batch_name(name) for name in raw_names}
+    return sorted(cleaned, key=lambda n: (CANONICAL_BATCH_PRIORITY.get(n, 99), n))
 
 
 def _to_int(value):

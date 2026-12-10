@@ -1,8 +1,8 @@
 from django.core.paginator import Paginator
-from django.db.models import Q
+from django.db.models import F, Q
 from django.shortcuts import render
 
-from admissions.models import AdmissionResult, College, ExamTrack
+from admissions.models import AdmissionResult, College, ExamTrack, VerificationStatus
 
 ENROLL_TYPE_FILTERS = [
     ("", "全部招考类型", ""),
@@ -37,8 +37,9 @@ def admission_result_list(request):
 
     rows = (
         AdmissionResult.objects.filter(year=year)
+        .exclude(college__verification_status=VerificationStatus.REJECTED)
         .select_related("batch", "college", "unit", "unit_major", "source_document")
-        .order_by("batch__track", "batch__batch_name", "min_rank", "college__name")
+        .order_by("batch__track", "batch__batch_name", F("min_rank").asc(nulls_last=True), "college__name")
     )
     if track:
         rows = rows.filter(batch__track=track)
@@ -75,7 +76,13 @@ def admission_result_list(request):
             | Q(unit_major__major_name__icontains=query)
             | Q(notes__icontains=query)
         )
-    provinces = College.objects.exclude(province="").values_list("province", flat=True).distinct().order_by("province")
+    provinces = (
+        College.objects.exclude(verification_status=VerificationStatus.REJECTED)
+        .exclude(province="")
+        .values_list("province", flat=True)
+        .distinct()
+        .order_by("province")
+    )
     page = Paginator(rows, 50).get_page(request.GET.get("page"))
     return render(
         request,

@@ -1,6 +1,6 @@
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from django.db.models import Count, Q
+from django.db.models import Count, F, Q
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 
@@ -390,7 +390,10 @@ def college_list(request):
     colleges = College.objects.annotate(
         evidence_count=Count("verification_evidence", distinct=True),
         source_count=Count("verification_evidence__source_kind", distinct=True),
-    ).order_by("name")
+    )
+    if not (request.user.is_authenticated and status == VerificationStatus.REJECTED):
+        colleges = colleges.exclude(verification_status=VerificationStatus.REJECTED).exclude(name="")
+    colleges = colleges.order_by("-is_985", "-is_211", "-is_double_first_class", "name")
     if query:
         colleges = colleges.filter(Q(name__icontains=query) | Q(authority__icontains=query) | Q(intro__icontains=query))
     if province:
@@ -415,7 +418,13 @@ def college_list(request):
         colleges = colleges.filter(verification_evidence__field_name=evidence_field).distinct()
     if has_conflict:
         colleges = colleges.filter(id__in=college_conflict_ids())
-    provinces = College.objects.exclude(province="").values_list("province", flat=True).distinct().order_by("province")
+    provinces = (
+        College.objects.exclude(verification_status=VerificationStatus.REJECTED)
+        .exclude(province="")
+        .values_list("province", flat=True)
+        .distinct()
+        .order_by("province")
+    )
     page = Paginator(colleges, 50).get_page(request.GET.get("page"))
     if request.user.is_authenticated:
         for college in page.object_list:
@@ -448,7 +457,7 @@ def college_detail(request, college_id):
     results_qs = (
         AdmissionResult.objects.filter(college=college)
         .select_related("batch", "unit", "unit_major")
-        .order_by("-year", "batch__track", "batch__batch_name", "min_rank")
+        .order_by("-year", "batch__track", "batch__batch_name", F("min_rank").asc(nulls_last=True))
     )
     if result_track in {ExamTrack.PHYSICS, ExamTrack.HISTORY}:
         results_qs = results_qs.filter(batch__track=result_track)

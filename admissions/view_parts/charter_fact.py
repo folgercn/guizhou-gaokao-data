@@ -2,7 +2,7 @@ from django.core.paginator import Paginator
 from django.db.models import Q
 from django.shortcuts import render
 
-from admissions.models import CharterFact
+from admissions.models import CharterFact, VerificationStatus
 
 
 def charter_fact_list(request):
@@ -10,8 +10,17 @@ def charter_fact_list(request):
     fact_type = request.GET.get("fact_type", "").strip()
     review = request.GET.get("review", "").strip()
     rows = (
-        CharterFact.objects.select_related("college", "charter", "source_document")
-        .order_by("college__name", "fact_type", "keyword", "id")
+        CharterFact.objects.exclude(college__verification_status=VerificationStatus.REJECTED)
+        .select_related("college", "charter", "source_document")
+        .order_by(
+            "-college__is_985",
+            "-college__is_211",
+            "-college__is_double_first_class",
+            "college__name",
+            "fact_type",
+            "keyword",
+            "id",
+        )
     )
     if fact_type:
         rows = rows.filter(fact_type=fact_type)

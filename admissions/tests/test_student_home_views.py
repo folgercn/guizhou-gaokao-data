@@ -14,6 +14,7 @@ from admissions.models import (
     ScoreSegment,
     Source,
     SourceDocument,
+    VerificationStatus,
 )
 
 
@@ -228,3 +229,80 @@ class StudentPortalViewTests(TestCase):
         self.assertContains(response, "15000 名")
         self.assertContains(response, "约对应 580 分")
         self.assertContains(response, "贵州测试大学")
+
+    def test_public_pages_exclude_rejected_colleges_and_clean_noisy_batches_and_ordering(self):
+        # 1. Rejected / blank colleges excluded from /colleges/ and /
+        College.objects.create(name="", verification_status=VerificationStatus.REJECTED)
+        College.objects.create(name="0元/年；办学地点：滨海校区]", verification_status=VerificationStatus.REJECTED)
+
+        colleges_resp = self.client.get(reverse("college_list"))
+        self.assertEqual(colleges_resp.status_code, 200)
+        self.assertNotContains(colleges_resp, "0元/年；办学地点：滨海校区]")
+        # Flagship (211/双一流) comes before regular private college
+        html = colleges_resp.content.decode("utf-8")
+        self.assertLess(html.index("贵州测试大学"), html.index("民办测试学院"))
+
+        # 2. AdmissionResult orders NULL min_rank AFTER real ranked rows
+        AdmissionResult.objects.create(
+            year=2026,
+            batch=self.batch_2026,
+            college=self.private_college,
+            unit=self.unit_private_2026,
+            unit_major=self.major_private_2026,
+            min_score=None,
+            min_rank=None,
+            plan_count=2,
+            admitted_count=0,
+            notes="无投档",
+        )
+        ar_resp = self.client.get(reverse("admission_result_list"), {"year": "2026"})
+        self.assertEqual(ar_resp.status_code, 200)
+        ar_html = ar_resp.content.decode("utf-8")
+        self.assertLess(ar_html.index("15200"), ar_html.index("无投档"))
+
+        # 3. EnrollmentPlan normalizes dirty OCR batch_name and hides ocr_suspect rows from anonymous users
+        dirty_batch = AdmissionBatch.objects.create(
+            year=2026,
+            province="贵州",
+            category="普通类",
+            track="history",
+            batch_name="[师范类；包含思想政治教育、马克本科提前批A段",
+        )
+        dirty_unit = AdmissionUnit.objects.create(
+            batch=dirty_batch, college=self.public_college, group_code="0777"
+        )
+        ok_major = AdmissionUnitMajor.objects.create(
+            unit=dirty_unit,
+            major_code="101",
+            major_name="汉语言文学",
+            quality_status=AdmissionUnitMajor.QualityStatus.OK,
+        )
+        suspect_major = AdmissionUnitMajor.objects.create(
+            unit=dirty_unit,
+            major_code="102",
+            major_name="坏OCR噪声专业",
+            quality_status=AdmissionUnitMajor.QualityStatus.OCR_SUSPECT,
+        )
+        EnrollmentPlan.objects.create(
+            year=2026, batch=dirty_batch, unit=dirty_unit, unit_major=ok_major, plan_count=3
+        )
+        EnrollmentPlan.objects.create(
+            year=2026, batch=dirty_batch, unit=dirty_unit, unit_major=suspect_major, plan_count=1
+        )
+        ep_resp = self.client.get(reverse("enrollment_plan_list"), {"year": "2026"})
+        self.assertEqual(ep_resp.status_code, 200)
+        self.assertNotContains(ep_resp, "[师范类；包含思想政治教育、马克本科提前批A段")
+        self.assertContains(ep_resp, "本科提前批A段")
+        self.assertNotContains(ep_resp, "坏OCR噪声专业")
+
+        # 4. Major catalog puts undergraduate before secondary_vocational
+        Major.objects.create(
+            code="100101",
+            name="中职测试专业",
+            education_level=Major.EducationLevel.SECONDARY_VOCATIONAL,
+            discipline="农林牧渔",
+        )
+        majors_resp = self.client.get(reverse("major_catalog_list"))
+        self.assertEqual(majors_resp.status_code, 200)
+        m_html = majors_resp.content.decode("utf-8")
+        self.assertLess(m_html.index("计算机科学与技术"), m_html.index("中职测试专业"))
