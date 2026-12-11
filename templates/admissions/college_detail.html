@@ -148,7 +148,7 @@
 <section class="detail-grid">
   <div>
     <h2>院校排名</h2>
-    <div class="table-wrap table-mobile-compact">
+    <div class="table-wrap desktop-table">
       <table>
         <thead><tr><th>年份</th><th>榜单</th><th>排名</th><th>分类</th></tr></thead>
         <tbody>
@@ -171,10 +171,30 @@
         </tbody>
       </table>
     </div>
+    <div class="mobile-card-list">
+      {% for row in ranks %}
+        <article class="m-card">
+          <div class="m-card-head">
+            {% if row.source_url %}
+              <a class="m-card-title" href="{{ row.source_url }}" target="_blank" rel="noreferrer">{{ row.ranking_name }}</a>
+            {% else %}
+              <strong class="m-card-title">{{ row.ranking_name }}</strong>
+            {% endif %}
+            <span class="badge badge-neutral">{{ row.year }}</span>
+          </div>
+          <div class="m-card-metrics m-card-metrics-2">
+            <div class="m-metric"><span>排名</span><strong>{{ row.rank_text }}</strong></div>
+            <div class="m-metric"><span>分类</span><strong>{{ row.category|default:"-" }}</strong></div>
+          </div>
+        </article>
+      {% empty %}
+        <div class="notice">暂无排名数据。</div>
+      {% endfor %}
+    </div>
   </div>
   <div>
     <h2>专业评价指标（阳光高考）</h2>
-    <div class="table-wrap table-mobile-compact">
+    <div class="table-wrap desktop-table">
       <table>
         <thead><tr><th>专业</th><th>指标</th><th>评分</th><th>推荐人数</th></tr></thead>
         <tbody>
@@ -190,6 +210,22 @@
           {% endfor %}
         </tbody>
       </table>
+    </div>
+    <div class="mobile-card-list">
+      {% for row in major_metrics %}
+        <article class="m-card">
+          <div class="m-card-head">
+            <strong class="m-card-title">{{ row.major_name }}</strong>
+            <span class="badge badge-wen">{{ row.get_metric_type_display }}</span>
+          </div>
+          <div class="m-card-metrics m-card-metrics-2">
+            <div class="m-metric"><span>评分</span><strong>{{ row.score }}</strong></div>
+            <div class="m-metric"><span>推荐人数</span><strong>{{ row.vote_count }}</strong></div>
+          </div>
+        </article>
+      {% empty %}
+        <div class="notice">暂无专业评价指标。</div>
+      {% endfor %}
     </div>
   </div>
 </section>

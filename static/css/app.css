@@ -344,9 +344,11 @@ button:hover,
 .field-group input,
 .field-group select {
   width: 100%;
+  min-width: 0;
+  height: 40px;
   border: 1px solid var(--border-strong);
   border-radius: 8px;
-  padding: 9px 11px;
+  padding: 0 11px;
   font-size: 14px;
   background: #ffffff;
   color: var(--text);
@@ -846,12 +848,14 @@ tbody tr:hover {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 
-.detail-grid > div {
+.detail-grid > div,
+.split > div {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 18px;
   box-shadow: var(--shadow-sm);
+  min-width: 0;
 }
 
 .detail-grid h2 {
@@ -1274,13 +1278,14 @@ summary {
   }
 
   /* Prevent iOS Safari input auto-zoom */
-  input,
+  input:not([type="checkbox"]):not([type="radio"]),
   select,
   .field-group input,
   .field-group select,
-  .filters input,
+  .filters input:not([type="checkbox"]),
   .filters select {
     font-size: 16px !important;
+    height: 44px;
   }
 
   button,
