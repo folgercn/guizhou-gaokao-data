@@ -1288,6 +1288,12 @@ summary {
     height: 44px;
   }
 
+  select {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   button,
   .primary,
   .search-submit,

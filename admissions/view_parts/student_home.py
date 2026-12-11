@@ -7,11 +7,11 @@ from django.shortcuts import render
 from admissions.models import AdmissionResult, CharterFact, College, ExamTrack, ScoreSegment, VerificationStatus
 
 ENROLL_TYPE_CHOICES = [
-    ("general", "仅看一般统考生", "招考类型：一般统考生"),
-    ("all", "全部招考类型", ""),
-    ("national_special", "国家专项计划", "招考类型：国家专项计划"),
-    ("local_special", "地方专项计划", "招考类型：地方专项计划"),
-    ("sino_foreign", "中外合作办学", "招考类型：中外合作办学"),
+    ("general", "一般统考生", "招考类型：一般统考生"),
+    ("all", "全部类型", ""),
+    ("national_special", "国家专项", "招考类型：国家专项计划"),
+    ("local_special", "地方专项", "招考类型：地方专项计划"),
+    ("sino_foreign", "中外合作", "招考类型：中外合作办学"),
     ("preparatory", "预科", "招考类型：预科"),
 ]
 ENROLL_TYPE_MAP = {code: marker for code, _label, marker in ENROLL_TYPE_CHOICES}
