@@ -3,9 +3,11 @@
 <html lang="zh-hans">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1d4ed8">
+  <meta name="format-detection" content="telephone=no">
   <title>{% block title %}贵州高考志愿通 · 普通类志愿查询平台{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=20261211b">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=20261211m">
 </head>
 <body>
   <header class="topbar">
@@ -75,5 +77,30 @@
       </div>
     </div>
   </footer>
+
+  <nav class="mobile-tabbar" aria-label="底部导航">
+    {% with current=request.resolver_match.url_name %}
+      <a href="{% url 'home' %}" class="{% if current == 'home' %}active{% endif %}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3a7.5 7.5 0 1 0 4.65 13.38l4.23 4.24 1.42-1.42-4.24-4.23A7.5 7.5 0 0 0 10.5 3Zm0 2a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11Z"/></svg>
+        <span>查校</span>
+      </a>
+      <a href="{% url 'admission_result_list' %}" class="{% if current == 'admission_result_list' %}active{% endif %}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v2H4V5Zm0 6h16v2H4v-2Zm0 6h10v2H4v-2Z"/></svg>
+        <span>投档</span>
+      </a>
+      <a href="{% url 'score_segment_list' %}" class="{% if current == 'score_segment_list' %}active{% endif %}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16v2H4v-2Zm2-3h3V9H6v7Zm5 0h3V4h-3v12Zm5 0h3v-5h-3v5Z"/></svg>
+        <span>分段</span>
+      </a>
+      <a href="{% url 'college_list' %}" class="{% if current == 'college_list' or current == 'college_detail' %}active{% endif %}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 8v2h20V8L12 3Zm-8 9v7H2v2h20v-2h-2v-7h-2v7h-3v-7h-2v7h-2v-7H9v7H6v-7H4Z"/></svg>
+        <span>大学</span>
+      </a>
+      <a href="{% url 'charter_fact_list' %}" class="{% if current == 'charter_fact_list' %}active{% endif %}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 2 19h20L12 2Zm1 14h-2v-2h2v2Zm0-4h-2V8h2v4Z"/></svg>
+        <span>避坑</span>
+      </a>
+    {% endwith %}
+  </nav>
 </body>
 </html>

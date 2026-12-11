@@ -24,11 +24,11 @@
     <div class="search-grid">
       <div class="field-group">
         <label for="id_score">高考分数</label>
-        <input id="id_score" type="number" name="score" min="0" max="750" value="{{ score }}" placeholder="例如 580">
+        <input id="id_score" type="number" inputmode="numeric" name="score" min="0" max="750" value="{{ score }}" placeholder="例如 580">
       </div>
       <div class="field-group">
         <label for="id_rank">或直接填全省位次</label>
-        <input id="id_rank" type="number" name="rank" min="1" value="{{ rank }}" placeholder="例如 18000">
+        <input id="id_rank" type="number" inputmode="numeric" name="rank" min="1" value="{{ rank }}" placeholder="例如 18000">
       </div>
       <div class="field-group">
         <label for="id_batch">录取批次</label>
@@ -73,11 +73,11 @@
           {% endfor %}
         </select>
       </div>
-      <div class="field-group">
+      <div class="field-group field-full">
         <label for="id_q">院校 / 专业关键词</label>
         <input id="id_q" type="search" name="q" value="{{ query }}" placeholder="如 计算机 / 贵州大学">
       </div>
-      <div class="field-group">
+      <div class="field-group field-full">
         <button class="search-submit" type="submit">立即查可报院校</button>
       </div>
     </div>
@@ -135,7 +135,7 @@
     </section>
 
     <section>
-      <div class="table-wrap">
+      <div class="table-wrap desktop-table">
         <table>
           <thead>
             <tr>
@@ -217,6 +217,77 @@
           </tbody>
         </table>
       </div>
+
+      <div class="mobile-card-list">
+        {% for row in page.object_list %}
+          <article class="m-card">
+            <div class="m-card-head">
+              <div class="m-card-head-left">
+                <span class="badge badge-{{ row.tier_code }}">{{ row.tier_label }}</span>
+                <a class="m-card-title" href="{% url 'college_detail' row.college_id %}">{{ row.college.name }}</a>
+              </div>
+              {% if row.college.province %}
+                <span class="badge badge-neutral">{{ row.college.province }}</span>
+              {% endif %}
+            </div>
+            <div class="badge-row">
+              {% if row.college.is_985 %}<span class="badge badge-985">985</span>{% endif %}
+              {% if row.college.is_211 %}<span class="badge badge-211">211</span>{% endif %}
+              {% if row.college.is_double_first_class %}<span class="badge badge-dfc">双一流</span>{% endif %}
+              {% if row.college.ownership == 'public' %}
+                <span class="badge badge-public">公办</span>
+              {% elif row.college.ownership == 'private' %}
+                <span class="badge badge-private">民办</span>
+              {% elif row.college.ownership == 'sino_foreign' %}
+                <span class="badge badge-sino">中外合作</span>
+              {% endif %}
+            </div>
+            <div>
+              {% if row.unit_major %}
+                <strong>{{ row.unit_major.major_name }}</strong>
+                <div class="m-card-sub">代码 {{ row.unit_major.major_code }}{% if row.unit %} · 专业组 {{ row.unit.group_code }}{% endif %}</div>
+              {% else %}
+                <strong>专业组 {{ row.unit.group_code|default:"-" }}</strong>
+              {% endif %}
+              <div class="m-card-sub">{{ row.batch.batch_name }}{% if row.enroll_type_label %} · {{ row.enroll_type_label }}{% endif %}</div>
+            </div>
+            <div class="m-card-metrics">
+              <div class="m-metric">
+                <span>{{ latest_year }} 最低分</span>
+                <strong>{{ row.min_score|default_if_none:"-" }} 分</strong>
+              </div>
+              <div class="m-metric">
+                <span>{{ latest_year }} 位次</span>
+                <strong>第 {{ row.min_rank|default_if_none:"-" }} 名</strong>
+              </div>
+              <div class="m-metric">
+                <span>{{ prev_year }} 对照</span>
+                {% if row.prev_rank %}
+                  <strong>{{ row.prev_score|default_if_none:"-" }}分/{{ row.prev_rank }}位</strong>
+                  {% if row.rank_diff is not None %}
+                    {% if row.rank_diff < 0 %}
+                      <span class="diff-up">涨 {{ row.rank_diff|stringformat:"d"|cut:"-" }} 位</span>
+                    {% elif row.rank_diff > 0 %}
+                      <span class="diff-down">降 {{ row.rank_diff }} 位</span>
+                    {% endif %}
+                  {% endif %}
+                {% else %}
+                  <strong>-</strong>
+                {% endif %}
+              </div>
+            </div>
+            <div class="m-card-foot">
+              <span>计划/投档：{{ row.plan_count|default_if_none:"-" }} / {{ row.admitted_count|default_if_none:"-" }}</span>
+              <a href="{% url 'charter_fact_list' %}?q={{ row.college.name|urlencode }}">查章程避坑 →</a>
+            </div>
+          </article>
+        {% empty %}
+          <div class="notice">
+            当前筛选条件下暂无匹配结果。可尝试切换「全部批次」、放宽筛选条件，或前往 <a href="{% url 'admission_result_list' %}">历年投档</a> 自由筛选。
+          </div>
+        {% endfor %}
+      </div>
+
       {% include "admissions/pagination.html" with page=page %}
     </section>
   {% else %}

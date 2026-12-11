@@ -41,19 +41,19 @@
   </label>
   <label>
     位次从
-    <input type="number" name="rank_min" value="{{ rank_min }}">
+    <input type="number" inputmode="numeric" name="rank_min" value="{{ rank_min }}">
   </label>
   <label>
     位次到
-    <input type="number" name="rank_max" value="{{ rank_max }}">
+    <input type="number" inputmode="numeric" name="rank_max" value="{{ rank_max }}">
   </label>
   <label>
     分数从
-    <input type="number" name="score_min" value="{{ score_min }}">
+    <input type="number" inputmode="numeric" name="score_min" value="{{ score_min }}">
   </label>
   <label>
     分数到
-    <input type="number" name="score_max" value="{{ score_max }}">
+    <input type="number" inputmode="numeric" name="score_max" value="{{ score_max }}">
   </label>
   <label>
     办学性质
@@ -94,7 +94,7 @@
 
 <section>
   <p class="muted">共匹配 {{ page.paginator.count }} 条记录。</p>
-  <div class="table-wrap">
+  <div class="table-wrap desktop-table">
     <table>
       <thead>
         <tr>
@@ -157,6 +157,40 @@
       </tbody>
     </table>
   </div>
+
+  <div class="mobile-card-list">
+    {% for row in page.object_list %}
+      <article class="m-card">
+        <div class="m-card-head">
+          <a class="m-card-title" href="{% url 'college_detail' row.college_id %}">{{ row.college.name }}</a>
+          <span class="badge badge-neutral">{{ row.year }} · {{ row.batch.get_track_display }}</span>
+        </div>
+        <div class="badge-row">
+          {% if row.college.is_985 %}<span class="badge badge-985">985</span>{% endif %}
+          {% if row.college.is_211 %}<span class="badge badge-211">211</span>{% endif %}
+          {% if row.college.is_double_first_class %}<span class="badge badge-dfc">双一流</span>{% endif %}
+          {% if row.college.ownership == 'public' %}<span class="badge badge-public">公办</span>
+          {% elif row.college.ownership == 'private' %}<span class="badge badge-private">民办</span>{% endif %}
+          {% if row.college.province %}<span class="badge badge-neutral">{{ row.college.province }}</span>{% endif %}
+        </div>
+        <div>
+          <strong>{% if row.unit_major %}{{ row.unit_major.major_code }} {{ row.unit_major.major_name }}{% else %}专业组 {{ row.unit.group_code|default:"-" }}{% endif %}</strong>
+          <div class="m-card-sub">{{ row.batch.batch_name }}{% if row.unit %} · 专业组 {{ row.unit.group_code }}{% endif %}</div>
+        </div>
+        <div class="m-card-metrics">
+          <div class="m-metric"><span>最低分</span><strong>{{ row.min_score|default_if_none:"-" }}</strong></div>
+          <div class="m-metric"><span>最低位次</span><strong>{{ row.min_rank|default_if_none:"-" }}</strong></div>
+          <div class="m-metric"><span>计划 / 录取</span><strong>{{ row.plan_count|default_if_none:"-" }} / {{ row.admitted_count|default_if_none:"-" }}</strong></div>
+        </div>
+        {% if row.notes %}
+          <div class="m-card-sub">{{ row.notes }}</div>
+        {% endif %}
+      </article>
+    {% empty %}
+      <div class="notice">暂无录取结果。</div>
+    {% endfor %}
+  </div>
+
   {% include "admissions/pagination.html" with page=page %}
 </section>
 {% endblock %}

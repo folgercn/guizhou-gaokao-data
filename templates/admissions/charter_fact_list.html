@@ -45,7 +45,7 @@
 
 <section>
   <p class="muted">共 {{ page.paginator.count }} 条章程条款。</p>
-  <div class="table-wrap">
+  <div class="table-wrap desktop-table">
     <table>
       <thead>
         <tr>
@@ -83,6 +83,24 @@
       </tbody>
     </table>
   </div>
+
+  <div class="mobile-card-list">
+    {% for fact in page.object_list %}
+      <article class="m-card">
+        <div class="m-card-head">
+          <a class="m-card-title" href="{% url 'college_detail' fact.college_id %}">{{ fact.college.name }}</a>
+          <span class="badge badge-neutral">{{ fact.get_fact_type_display }}</span>
+        </div>
+        <div class="badge-row">
+          <span class="badge badge-wen">{{ fact.keyword }}</span>
+        </div>
+        <div class="m-card-body">{{ fact.snippet }}</div>
+      </article>
+    {% empty %}
+      <div class="notice">暂无章程条款。</div>
+    {% endfor %}
+  </div>
+
   {% include "admissions/pagination.html" with page=page %}
 </section>
 {% endblock %}

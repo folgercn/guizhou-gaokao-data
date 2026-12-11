@@ -28,17 +28,17 @@
   </label>
   <label>
     最低分
-    <input type="number" name="score_min" value="{{ score_min }}">
+    <input type="number" inputmode="numeric" name="score_min" value="{{ score_min }}">
   </label>
   <label>
     最高分
-    <input type="number" name="score_max" value="{{ score_max }}">
+    <input type="number" inputmode="numeric" name="score_max" value="{{ score_max }}">
   </label>
   <button type="submit">筛选</button>
 </form>
 
 <section>
-  <div class="table-wrap table-nowrap">
+  <div class="table-wrap table-nowrap desktop-table">
     <table>
       <thead>
         <tr>
@@ -80,6 +80,22 @@
       </tbody>
     </table>
   </div>
+
+  <div class="mobile-card-list">
+    {% for row in page.object_list %}
+      <article class="m-card m-score-card">
+        <div class="m-score-info">
+          <div class="m-card-sub">{{ row.year }} 年 · {{ row.get_track_display }}</div>
+          <div class="m-card-title">{{ row.score }} 分</div>
+          <div class="m-card-sub">本段 {{ row.segment_count }} 人 · 累计第 <strong>{{ row.cumulative_count }}</strong> 名{% if row.cumulative_ratio %} ({{ row.cumulative_ratio }}%){% endif %}</div>
+        </div>
+        <a class="m-action-pill" href="{% url 'home' %}?track={{ row.track }}&rank={{ row.cumulative_count }}">查同位次学校 →</a>
+      </article>
+    {% empty %}
+      <div class="notice">暂无分数段数据。</div>
+    {% endfor %}
+  </div>
+
   {% include "admissions/pagination.html" with page=page %}
 </section>
 {% endblock %}

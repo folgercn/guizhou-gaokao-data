@@ -33,7 +33,7 @@
 </form>
 
 <section>
-  <div class="table-wrap">
+  <div class="table-wrap desktop-table">
     <table>
       <thead>
         <tr>
@@ -67,6 +67,31 @@
       </tbody>
     </table>
   </div>
+
+  <div class="mobile-card-list">
+    {% for row in page.object_list %}
+      <article class="m-card">
+        <div class="m-card-head">
+          <span class="m-card-title">{{ row.name }}</span>
+          <span class="badge badge-neutral mono">{{ row.code }}</span>
+        </div>
+        <div class="badge-row">
+          {% if row.education_level %}<span class="badge badge-wen">{{ row.get_education_level_display }}</span>{% endif %}
+          {% if row.discipline %}<span class="badge badge-neutral">{{ row.discipline }}</span>{% endif %}
+        </div>
+        <div class="m-card-sub">
+          {% if kind == "major" %}
+            专业类：{{ row.category|default:"-" }}{% if row.degree_type %} · 学位：{{ row.degree_type }}{% endif %}{% if row.study_years %} · 学制：{{ row.study_years }}{% endif %}
+          {% else %}
+            {{ row.notes|default:"-" }}
+          {% endif %}
+        </div>
+      </article>
+    {% empty %}
+      <div class="notice">暂无专业目录。</div>
+    {% endfor %}
+  </div>
+
   {% include "admissions/pagination.html" with page=page %}
 </section>
 {% endblock %}

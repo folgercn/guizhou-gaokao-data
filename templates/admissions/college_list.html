@@ -78,7 +78,7 @@
 
 <section>
   <p class="muted">共 {{ page.paginator.count }} 所院校。</p>
-  <div class="table-wrap">
+  <div class="table-wrap desktop-table">
     <table>
       <thead>
         <tr>
@@ -150,6 +150,42 @@
       </tbody>
     </table>
   </div>
+
+  <div class="mobile-card-list">
+    {% for college in page.object_list %}
+      <article class="m-card">
+        <div class="m-card-head">
+          <div>
+            <a class="m-card-title" href="{% url 'college_detail' college.id %}">{{ college.name }}</a>
+            {% if college.code %}<div class="m-card-sub mono">代码 {{ college.code }}</div>{% endif %}
+          </div>
+          <span class="badge badge-neutral">{{ college.province|default:"-" }} {{ college.city }}</span>
+        </div>
+        <div class="badge-row">
+          {% if college.is_985 %}<span class="badge badge-985">985</span>{% endif %}
+          {% if college.is_211 %}<span class="badge badge-211">211</span>{% endif %}
+          {% if college.is_double_first_class %}<span class="badge badge-dfc">双一流</span>{% endif %}
+          {% if college.ownership == 'public' %}<span class="badge badge-public">公办</span>
+          {% elif college.ownership == 'private' %}<span class="badge badge-private">民办</span>
+          {% else %}<span class="badge badge-neutral">{{ college.get_ownership_display }}</span>{% endif %}
+        </div>
+        {% if college.authority %}
+          <div class="m-card-sub">主管：{{ college.authority }}</div>
+        {% endif %}
+        <div class="m-card-foot">
+          <div>
+            <a href="{% url 'admission_result_list' %}?q={{ college.name|urlencode }}">投档线</a>
+            ·
+            <a href="{% url 'charter_fact_list' %}?q={{ college.name|urlencode }}">避坑条款</a>
+          </div>
+          <a href="{% url 'college_detail' college.id %}">详情 →</a>
+        </div>
+      </article>
+    {% empty %}
+      <div class="notice">没有匹配院校。</div>
+    {% endfor %}
+  </div>
+
   {% include "admissions/pagination.html" with page=page %}
 </section>
 {% endblock %}

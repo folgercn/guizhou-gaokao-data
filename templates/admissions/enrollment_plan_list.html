@@ -15,7 +15,7 @@
   </label>
   <label>
     年份
-    <input type="number" name="year" value="{{ year }}">
+    <input type="number" inputmode="numeric" name="year" value="{{ year }}">
   </label>
   <label>
     科类
@@ -37,7 +37,7 @@
   </label>
   <label>
     学费上限
-    <input type="number" name="tuition_max" value="{{ tuition_max }}" placeholder="如 10000">
+    <input type="number" inputmode="numeric" name="tuition_max" value="{{ tuition_max }}" placeholder="如 10000">
   </label>
   <label>
     合作办学
@@ -81,15 +81,15 @@
       </label>
       <label>
         计划从
-        <input type="number" name="plan_min" value="{{ plan_min }}">
+        <input type="number" inputmode="numeric" name="plan_min" value="{{ plan_min }}">
       </label>
       <label>
         计划到
-        <input type="number" name="plan_max" value="{{ plan_max }}">
+        <input type="number" inputmode="numeric" name="plan_max" value="{{ plan_max }}">
       </label>
       <label>
         学费从
-        <input type="number" name="tuition_min" value="{{ tuition_min }}">
+        <input type="number" inputmode="numeric" name="tuition_min" value="{{ tuition_min }}">
       </label>
       {% if request.user.is_authenticated %}
         <label>
@@ -117,7 +117,7 @@
 
 <section>
   <p class="muted">共 {{ page.paginator.count }} 条招生计划。</p>
-  <div class="table-wrap">
+  <div class="table-wrap desktop-table">
     <table>
       <thead>
         <tr>
@@ -194,6 +194,38 @@
       </tbody>
     </table>
   </div>
+
+  <div class="mobile-card-list">
+    {% for row in page.object_list %}
+      <article class="m-card">
+        <div class="m-card-head">
+          <a class="m-card-title" href="{% url 'college_detail' row.unit.college_id %}">{{ row.unit.college.name }}</a>
+          <span class="badge badge-neutral">{{ row.year }} · {{ row.batch.get_track_display }}</span>
+        </div>
+        <div>
+          <strong>{% if row.unit_major %}{{ row.unit_major.major_code }} {{ row.unit_major.major_name }}{% else %}-{% endif %}</strong>
+          <div class="m-card-sub">{{ row.display_batch_name }} · 专业组 {{ row.unit.group_code }}</div>
+        </div>
+        <div class="m-card-metrics m-card-metrics-2">
+          <div class="m-metric"><span>招生计划</span><strong>{{ row.plan_count }} 人</strong></div>
+          <div class="m-metric"><span>学费 / 学制</span><strong>{% if row.unit_major.tuition %}{{ row.unit_major.tuition }}元{% else %}-{% endif %} / {{ row.unit_major.study_years|default:"-" }}</strong></div>
+          <div class="m-metric"><span>选科要求</span><strong>{{ row.unit_major.subject_requirement|default:row.unit.subject_requirement|default:"-" }}</strong></div>
+          <div class="m-metric"><span>校区</span><strong>{{ row.unit_major.campus|default:"-" }}</strong></div>
+        </div>
+        <div class="m-card-foot">
+          <span>
+            {% if row.unit.has_adjustment %}存在调剂{% else %}不调剂{% endif %}
+            {% if row.unit.is_sino_foreign or row.unit_major.is_sino_foreign %} · 合作办学{% endif %}
+            {% if row.unit_major.special_type %} · {{ row.unit_major.get_special_type_display }}{% endif %}
+          </span>
+          <a href="{% url 'college_detail' row.unit.college_id %}">院校详情 →</a>
+        </div>
+      </article>
+    {% empty %}
+      <div class="notice">暂无招生计划。</div>
+    {% endfor %}
+  </div>
+
   {% include "admissions/pagination.html" with page=page %}
 </section>
 {% endblock %}

@@ -172,6 +172,11 @@ class StudentPortalViewTests(TestCase):
         for url in public_urls:
             response = self.client.get(url)
             self.assertEqual(response.status_code, 200, f"Expected 200 for {url}")
+            self.assertContains(response, "viewport-fit=cover")
+            self.assertContains(response, 'name="format-detection" content="telephone=no"')
+            self.assertContains(response, 'class="mobile-tabbar"')
+            if url != reverse("home"):
+                self.assertContains(response, 'class="mobile-card-list"')
             self.assertNotContains(response, "OCR复核")
             self.assertNotContains(response, "污染单元")
             self.assertNotContains(response, "证据字段覆盖")
@@ -194,6 +199,7 @@ class StudentPortalViewTests(TestCase):
             {"track": "physics", "score": "580", "batch": "本科批"},
         )
         self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'class="mobile-card-list"')
         # Ensure batch dropdown has no duplicate options from AdmissionResult Meta.ordering
         self.assertEqual(response.content.decode("utf-8").count('<option value="本科批"'), 1)
         self.assertContains(response, "15000")
