@@ -319,9 +319,10 @@ def _attach_row_details(rows, prev_year, track, tier_ranges):
 
 
 def _ordered_batch_names(year, track):
-    names = list(
+    names = set(
         AdmissionResult.objects.filter(year=year, batch__track=track)
         .values_list("batch__batch_name", flat=True)
+        .order_by("batch__batch_name")
         .distinct()
     )
     return sorted(names, key=lambda name: (BATCH_PRIORITY.get(name, 99), name))

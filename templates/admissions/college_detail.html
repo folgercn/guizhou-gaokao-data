@@ -7,7 +7,7 @@
   <div class="page-title" style="margin-bottom: 10px;">
     <h1>{{ college.name }}</h1>
     <p>
-      {{ college.province|default:"-" }} {{ college.city }} · {{ college.get_ownership_display }}
+      {{ college.province|default:"-" }} {{ college.city }}
       {% if college.education_level %} · {{ college.education_level }}{% endif %}
     </p>
   </div>
@@ -99,8 +99,8 @@
       <tbody>
         {% for fact in charter_facts %}
           <tr>
-            <td><span class="badge badge-neutral">{{ fact.get_fact_type_display }}</span></td>
-            <td><strong>{{ fact.keyword }}</strong></td>
+            <td class="nowrap"><span class="badge badge-neutral">{{ fact.get_fact_type_display }}</span></td>
+            <td class="nowrap"><strong>{{ fact.keyword }}</strong></td>
             <td>{{ fact.snippet }}</td>
           </tr>
         {% empty %}

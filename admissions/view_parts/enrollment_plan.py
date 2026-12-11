@@ -149,7 +149,7 @@ def _batch_names(year, track):
     rows = EnrollmentPlan.objects.filter(year=year)
     if track:
         rows = rows.filter(batch__track=track)
-    raw_names = rows.values_list("batch__batch_name", flat=True).distinct()
+    raw_names = rows.values_list("batch__batch_name", flat=True).order_by("batch__batch_name").distinct()
     cleaned = {_clean_batch_name(name) for name in raw_names}
     return sorted(cleaned, key=lambda n: (CANONICAL_BATCH_PRIORITY.get(n, 99), n))
 

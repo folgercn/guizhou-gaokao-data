@@ -738,6 +738,10 @@ table {
   min-width: 820px;
 }
 
+.detail-grid .table-wrap table {
+  min-width: 100%;
+}
+
 th,
 td {
   border-bottom: 1px solid #eef2f7;

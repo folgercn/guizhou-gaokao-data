@@ -194,6 +194,8 @@ class StudentPortalViewTests(TestCase):
             {"track": "physics", "score": "580", "batch": "本科批"},
         )
         self.assertEqual(response.status_code, 200)
+        # Ensure batch dropdown has no duplicate options from AdmissionResult Meta.ordering
+        self.assertEqual(response.content.decode("utf-8").count('<option value="本科批"'), 1)
         self.assertContains(response, "15000")
         self.assertContains(response, "14501–15000")
         self.assertContains(response, "贵州测试大学")
