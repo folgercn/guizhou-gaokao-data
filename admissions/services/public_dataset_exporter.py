@@ -58,6 +58,7 @@ EXCLUDED_SITE_TABLES = {
     "admissions_volunteerchoice",
     "admissions_risknote",
     "admissions_mcptokenrequest",
+    "admissions_mcpaccesstoken",
 }
 
 HEADER_FILL = PatternFill("solid", fgColor="1F4E78")

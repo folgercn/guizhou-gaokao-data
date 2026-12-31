@@ -15,6 +15,7 @@ from admissions.models import (
     CollegeMajorMetric,
     CollegeRank,
     EnrollmentPlan,
+    McpAccessToken,
     ScoreSegment,
     Source,
     SourceDocument,
@@ -548,3 +549,61 @@ class McpProtocolAndAuthTests(McpDataFixturesMixin, TransactionTestCase):
             rec_payload = rec_resp.json()["result"]
             self.assertFalse(rec_payload.get("isError", False), str(rec_payload))
             self.assertIn("四川大学", str(rec_payload))
+
+    def test_dynamic_db_token_hot_auth_stats_revoke_and_expiry(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        # 未配置静态 env Token，但数据库中启用了动态 Token -> 实时放行并记录统计
+        active_obj, raw_active = McpAccessToken.issue_token(label="动态测试用户", email="dyn@example.com")
+        expired_obj, raw_expired = McpAccessToken.issue_token(
+            label="已过期用户",
+            email="exp@example.com",
+            expires_at=timezone.now() - timedelta(minutes=5),
+        )
+        # 确认数据库仅存哈希、不存明文
+        self.assertNotEqual(active_obj.token_hash, raw_active)
+        self.assertNotIn(raw_active, active_obj.token_prefix)
+
+        app = create_asgi_app(tokens=(), enable_db_tokens=True)
+        with TestClient(app) as client:
+            # 有效动态 Token 调用成功并累加调用次数
+            ok_resp = client.post(
+                "/mcp",
+                headers=self._headers(token=raw_active),
+                json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}},
+            )
+            self.assertEqual(ok_resp.status_code, 200, ok_resp.text)
+            active_obj.refresh_from_db()
+            self.assertEqual(active_obj.request_count, 1)
+            self.assertIsNotNone(active_obj.last_used_at)
+
+            # 过期动态 Token -> 401
+            exp_resp = client.post(
+                "/mcp",
+                headers=self._headers(token=raw_expired),
+                json={"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
+            )
+            self.assertEqual(exp_resp.status_code, 401)
+            expired_obj.refresh_from_db()
+            self.assertEqual(expired_obj.request_count, 0)
+
+            # 停用/吊销后立刻失效；且无任何有效 Token 时 fail-closed 返回 503
+            active_obj.is_active = False
+            active_obj.save(update_fields=["is_active"])
+            revoked_resp = client.post(
+                "/mcp",
+                headers=self._headers(token=raw_active),
+                json={"jsonrpc": "2.0", "id": 3, "method": "tools/list", "params": {}},
+            )
+            self.assertEqual(revoked_resp.status_code, 503)
+
+            # 存在其他有效令牌时，被吊销令牌应返回 401
+            McpAccessToken.issue_token(label="另一有效用户", email="other@example.com")
+            revoked_401 = client.post(
+                "/mcp",
+                headers=self._headers(token=raw_active),
+                json={"jsonrpc": "2.0", "id": 4, "method": "tools/list", "params": {}},
+            )
+            self.assertEqual(revoked_401.status_code, 401)

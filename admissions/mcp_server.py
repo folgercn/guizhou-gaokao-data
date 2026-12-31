@@ -7,10 +7,14 @@ import os
 from collections.abc import Callable
 from typing import Any
 
-from django.db import close_old_connections
+from django.db import OperationalError, close_old_connections
+from django.db.models import F, Q
+from django.utils import timezone
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 
+from admissions.models import McpAccessToken
+from admissions.models.mcp_access import hash_mcp_token
 from admissions.services.mcp_queries import (
     convert_score_and_rank,
     get_college_charter_risks,
@@ -298,13 +302,53 @@ def create_mcp_server(allowed_hosts: list[str] | None = None) -> FastMCP:
     return mcp
 
 
-class BearerAuthMiddleware:
-    """纯 ASGI 鉴权中间件：透传 lifespan、提供 /healthz、归一化 /mcp/ 并对业务路由执行 fail-closed Bearer/X-API-Key 校验。"""
+def _verify_and_touch_db_token(provided_bytes: bytes) -> bool:
+    close_old_connections()
+    try:
+        token_hash = hash_mcp_token(provided_bytes)
+        now = timezone.now()
+        token_id = (
+            McpAccessToken.objects.filter(token_hash=token_hash, is_active=True)
+            .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
+            .values_list("id", flat=True)
+            .first()
+        )
+        if not token_id:
+            return False
+        try:
+            McpAccessToken.objects.filter(id=token_id).update(
+                request_count=F("request_count") + 1,
+                last_used_at=now,
+            )
+        except OperationalError:
+            # 统计更新遇到瞬时锁冲突时不阻塞只读查询
+            pass
+        return True
+    finally:
+        close_old_connections()
 
-    def __init__(self, app: Any, tokens: tuple[str, ...]) -> None:
+
+def _has_any_active_db_token() -> bool:
+    close_old_connections()
+    try:
+        now = timezone.now()
+        return (
+            McpAccessToken.objects.filter(is_active=True)
+            .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
+            .exists()
+        )
+    finally:
+        close_old_connections()
+
+
+class BearerAuthMiddleware:
+    """纯 ASGI 鉴权中间件：透传 lifespan、提供 /healthz、归一化 /mcp/ 并支持静态 + 数据库动态 Token 热校验。"""
+
+    def __init__(self, app: Any, tokens: tuple[str, ...], enable_db_tokens: bool = True) -> None:
         self.app = app
         self.tokens = tuple(t for t in tokens if t)
         self._token_bytes = tuple(t.encode("utf-8") for t in self.tokens)
+        self.enable_db_tokens = enable_db_tokens
 
     async def _send_json(self, send: Any, status: int, payload: dict[str, Any], extra_headers: list[tuple[bytes, bytes]] | None = None) -> None:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -348,13 +392,23 @@ class BearerAuthMiddleware:
             await self._send_json(send, 200, {"status": "ok", "service": "guizhou-gaokao-mcp"})
             return
 
-        if not self.tokens:
-            await self._send_json(send, 503, {"error": "MCP server token is not configured"})
-            return
-
         provided = self._extract_token(scope.get("headers", []))
         provided_bytes = provided.encode("utf-8", errors="surrogatepass") if provided else b""
-        if not provided_bytes or not any(hmac.compare_digest(provided_bytes, expected) for expected in self._token_bytes):
+
+        authorized = False
+        if provided_bytes and self._token_bytes:
+            authorized = any(hmac.compare_digest(provided_bytes, expected) for expected in self._token_bytes)
+
+        if not authorized and provided_bytes and self.enable_db_tokens:
+            authorized = await asyncio.to_thread(_verify_and_touch_db_token, provided_bytes)
+
+        if not authorized:
+            has_any_token = bool(self._token_bytes) or (
+                self.enable_db_tokens and await asyncio.to_thread(_has_any_active_db_token)
+            )
+            if not has_any_token:
+                await self._send_json(send, 503, {"error": "MCP server token is not configured"})
+                return
             await self._send_json(
                 send,
                 401,
@@ -374,7 +428,8 @@ class BearerAuthMiddleware:
 def create_asgi_app(
     tokens: tuple[str, ...] | None = None,
     allowed_hosts: list[str] | None = None,
+    enable_db_tokens: bool = True,
 ) -> BearerAuthMiddleware:
     resolved_tokens = parse_mcp_tokens(os.getenv("GAOKAO_MCP_TOKEN")) if tokens is None else tokens
     mcp = create_mcp_server(allowed_hosts=allowed_hosts)
-    return BearerAuthMiddleware(mcp.streamable_http_app(), tokens=resolved_tokens)
+    return BearerAuthMiddleware(mcp.streamable_http_app(), tokens=resolved_tokens, enable_db_tokens=enable_db_tokens)

@@ -6,7 +6,7 @@ from .college import College, CollegeRank, CollegeTag, CollegeVerificationEviden
 from .crawl import CrawlRun
 from .document import SourceDocument
 from .major import CollegeMajor, CollegeMajorMetric, Major, MajorCategory
-from .mcp_access import McpTokenRequest
+from .mcp_access import McpAccessToken, McpTokenRequest
 from .ocr import AdmissionPlanOcrRow
 from .source import Source
 from .statistics import AdmissionResult, EnrollmentPlan, ScoreSegment
@@ -31,6 +31,7 @@ __all__ = [
     "ExamTrack",
     "Major",
     "MajorCategory",
+    "McpAccessToken",
     "McpTokenRequest",
     "RiskNote",
     "ScoreSegment",

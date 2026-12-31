@@ -10,7 +10,7 @@ from django.test import RequestFactory, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from admissions.models import McpTokenRequest
+from admissions.models import McpAccessToken, McpTokenRequest
 from admissions.services.public_dataset_exporter import export_public_dataset
 
 
@@ -208,12 +208,17 @@ class McpGuideViewTests(TestCase):
 
     def test_public_dataset_export_excludes_mcp_token_requests(self):
         secret_email = "private-applicant-never-export@example.com"
-        McpTokenRequest.objects.create(
+        req = McpTokenRequest.objects.create(
             applicant_name="保密申请人",
             email=secret_email,
             client_type=McpTokenRequest.ClientType.OTHER,
             purpose="这段私人申请留言绝对不能被公开导出。",
             created_at=timezone.now() - timedelta(minutes=1),
+        )
+        token_obj, raw_token = McpAccessToken.issue_token(
+            label="保密令牌",
+            email=secret_email,
+            request_obj=req,
         )
         out_dir = Path(settings.BASE_DIR) / "tmp" / "test_mcp_export_isolation"
         try:
@@ -222,8 +227,60 @@ class McpGuideViewTests(TestCase):
             self.assertTrue(gz_path.exists())
             sql_text = gzip.decompress(gz_path.read_bytes()).decode("utf-8")
             self.assertNotIn("admissions_mcptokenrequest", sql_text)
+            self.assertNotIn("admissions_mcpaccesstoken", sql_text)
             self.assertNotIn(secret_email, sql_text)
+            self.assertNotIn(token_obj.token_hash, sql_text)
+            self.assertNotIn(raw_token, sql_text)
             self.assertNotIn("这段私人申请留言绝对不能被公开导出", sql_text)
         finally:
             if out_dir.exists():
                 shutil.rmtree(out_dir)
+
+    def test_admin_approve_and_issue_token_and_manual_create_and_revoke(self):
+        from django.contrib.messages.storage.fallback import FallbackStorage
+
+        admin_user = get_user_model().objects.create_superuser(username="issuer-admin", email="issuer@example.com", password="secret")
+        req = McpTokenRequest.objects.create(
+            applicant_name="付测试",
+            email="fu@example.com",
+            client_type=McpTokenRequest.ClientType.ANTIGRAVITY,
+            purpose="测试后台一键审批并生成专属 Token。",
+        )
+        rf = RequestFactory()
+        request = rf.get("/admin/admissions/mcptokenrequest/")
+        request.user = admin_user
+        request.session = "session"
+        request._messages = FallbackStorage(request)
+
+        req_admin = admin.site._registry[McpTokenRequest]
+        req_admin.approve_and_issue_token(request, McpTokenRequest.objects.filter(id=req.id))
+        req.refresh_from_db()
+        self.assertEqual(req.status, McpTokenRequest.Status.APPROVED)
+        self.assertEqual(req.tokens.count(), 1)
+        issued = req.tokens.first()
+        self.assertTrue(issued.is_active)
+        self.assertTrue(issued.token_prefix.startswith("gk_mcp_"))
+        msgs = [str(m) for m in request._messages]
+        self.assertTrue(any("gk_mcp_" in msg for msg in msgs))
+
+        # 手动签发新令牌
+        tok_admin = admin.site._registry[McpAccessToken]
+        manual_req = rf.post("/admin/admissions/mcpaccesstoken/add/")
+        manual_req.user = admin_user
+        manual_req.session = "session"
+        manual_req._messages = FallbackStorage(manual_req)
+        manual_tok = McpAccessToken(label="手动签发朋友", email="friend@example.com", is_active=True)
+        tok_admin.save_model(manual_req, manual_tok, form=None, change=False)
+        self.assertTrue(manual_tok.token_prefix.startswith("gk_mcp_"))
+        self.assertEqual(len(manual_tok.token_hash), 64)
+        self.assertEqual(manual_tok.created_by, admin_user)
+        manual_msgs = [str(m) for m in manual_req._messages]
+        self.assertTrue(any("gk_mcp_" in msg for msg in manual_msgs))
+
+        # 批量停用 / 启用
+        tok_admin.revoke_tokens(manual_req, McpAccessToken.objects.filter(id=manual_tok.id))
+        manual_tok.refresh_from_db()
+        self.assertFalse(manual_tok.is_active)
+        tok_admin.activate_tokens(manual_req, McpAccessToken.objects.filter(id=manual_tok.id))
+        manual_tok.refresh_from_db()
+        self.assertTrue(manual_tok.is_active)
