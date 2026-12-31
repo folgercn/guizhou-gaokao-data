@@ -83,3 +83,5 @@ python3 -m venv .venv
 ```
 
 更多数据源清洗与后台巡检命令请参考 [docs/operations.md](operations.md) 与 [docs/data-design.md](data-design.md)。
+
+如需为大模型客户端（Antigravity / Cursor / Claude Desktop 等）提供只读 MCP 直读接口及在线申请页 `/mcp-guide/`，请参考 [docs/MCP.md](MCP.md)。

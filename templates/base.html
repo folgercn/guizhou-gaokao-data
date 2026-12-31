@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#1d4ed8">
   <meta name="format-detection" content="telephone=no">
   <title>{% block title %}贵州高考志愿通 · 普通类志愿查询平台{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=20261211m3">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=20261231mcp">
 </head>
 <body>
   <header class="topbar">
@@ -24,6 +24,7 @@
           <a href="{% url 'college_list' %}" class="{% if current == 'college_list' or current == 'college_detail' %}active{% endif %}">找大学</a>
           <a href="{% url 'charter_fact_list' %}" class="{% if current == 'charter_fact_list' %}active{% endif %}">章程避坑</a>
           <a href="{% url 'enrollment_plan_list' %}" class="{% if current == 'enrollment_plan_list' %}active{% endif %}">招生计划</a>
+          <a href="{% url 'mcp_guide' %}" class="{% if current == 'mcp_guide' %}active{% endif %}">AI / MCP</a>
         {% endwith %}
       </nav>
       <div class="nav-right">
@@ -55,6 +56,7 @@
             <a href="{% url 'document_list' %}" class="{% if current == 'document_list' or current == 'document_detail' %}active{% endif %}">原始文档</a>
             <a href="{% url 'charter_list' %}" class="{% if current == 'charter_list' %}active{% endif %}">招生章程</a>
             <a href="{% url 'crawl_logs' %}" class="{% if current == 'crawl_logs' %}active{% endif %}">采集日志</a>
+            <a href="{% url 'admin:admissions_mcptokenrequest_changelist' %}">MCP 申请</a>
             <a href="{% url 'admin:index' %}">后台维护</a>
           </div>
         </div>
@@ -72,6 +74,7 @@
         <strong>贵州高考志愿通</strong> · 数据整理自贵州省招生考试院、教育部全国高校名单及阳光高考公开资料，仅供志愿填报辅助参考，正式填报请以官方当年发布为准。
       </div>
       <div class="footer-links">
+        <a href="{% url 'mcp_guide' %}">MCP 接入</a>
         <a href="{% url 'major_catalog_list' %}">国家专业目录</a>
         <a href="{% url 'dashboard' %}">管理入口</a>
       </div>

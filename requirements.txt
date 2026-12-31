@@ -6,3 +6,5 @@ python-dotenv>=1.2
 scrapy>=2.13,<2.14
 trafilatura>=2.0,<2.1
 openpyxl>=3.1
+mcp>=1.26,<2
+uvicorn>=0.34
