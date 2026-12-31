@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#1d4ed8">
   <meta name="format-detection" content="telephone=no">
   <title>{% block title %}贵州高考志愿通 · 普通类志愿查询平台{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=20261231mcp">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=20261231footer">
 </head>
 <body>
   <header class="topbar">
@@ -71,8 +71,15 @@
 
   <footer class="site-footer">
     <div class="site-footer-inner">
-      <div>
-        <strong>贵州高考志愿通</strong> · 数据整理自贵州省招生考试院、教育部全国高校名单及阳光高考公开资料，仅供志愿填报辅助参考，正式填报请以官方当年发布为准。
+      <div class="footer-info">
+        <div>
+          <strong>贵州高考志愿通</strong> · 数据整理自贵州省招生考试院、教育部全国高校名单及阳光高考公开资料，仅供志愿填报辅助参考，正式填报请以官方当年发布为准。
+        </div>
+        <div class="footer-contact">
+          <span>GitHub：<a href="https://github.com/folgercn/guizhou-gaokao-data" target="_blank" rel="noopener noreferrer">github.com/folgercn/guizhou-gaokao-data</a></span>
+          <span class="footer-sep" aria-hidden="true">·</span>
+          <span>邮箱：<a href="mailto:folgercn@qq.com">folgercn@qq.com</a></span>
+        </div>
       </div>
       <div class="footer-links">
         <a href="{% url 'mcp_guide' %}">MCP 接入</a>

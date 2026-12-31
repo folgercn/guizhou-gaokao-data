@@ -1026,9 +1026,39 @@ summary {
   gap: 12px;
 }
 
+.footer-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.footer-contact {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.footer-contact a {
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.footer-contact a:hover,
+.footer-links a:hover {
+  color: var(--primary);
+}
+
+.footer-sep {
+  color: var(--border-strong);
+}
+
 .footer-links {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
 }
 
 .footer-links a {
@@ -1364,6 +1394,10 @@ summary {
 
   .filters-advanced-grid {
     grid-template-columns: 1fr 1fr;
+  }
+
+  .footer-sep {
+    display: none;
   }
 }
 

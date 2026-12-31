@@ -175,6 +175,12 @@ class StudentPortalViewTests(TestCase):
             self.assertContains(response, "viewport-fit=cover")
             self.assertContains(response, 'name="format-detection" content="telephone=no"')
             self.assertContains(response, 'class="mobile-tabbar"')
+            self.assertContains(
+                response,
+                'href="https://github.com/folgercn/guizhou-gaokao-data" target="_blank" rel="noopener noreferrer"',
+            )
+            self.assertContains(response, 'href="mailto:folgercn@qq.com"')
+            self.assertContains(response, "folgercn@qq.com")
             if url != reverse("home"):
                 self.assertContains(response, 'class="mobile-card-list"')
             self.assertNotContains(response, "OCR复核")
