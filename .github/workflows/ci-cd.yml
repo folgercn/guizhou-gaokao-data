@@ -154,7 +154,7 @@ jobs:
         run: |
           ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes -o ServerAliveInterval=30 \
             "${DEPLOY_USER}@${DEPLOY_HOST}" \
-            'if systemctl is-enabled --quiet guizhou-gaokao-mcp; then systemctl is-active --quiet guizhou-gaokao-mcp && curl -fsS --retry 5 --retry-delay 2 --retry-all-errors --max-time 10 http://127.0.0.1:8001/healthz; else echo "guizhou-gaokao-mcp not enabled, skipping health check"; fi'
+            'if systemctl is-enabled --quiet guizhou-gaokao-mcp; then for i in 1 2 3 4 5; do if systemctl is-active --quiet guizhou-gaokao-mcp && curl -fsS --max-time 10 http://127.0.0.1:8001/healthz; then echo ""; exit 0; fi; sleep 2; done; echo "guizhou-gaokao-mcp health check failed after retries" >&2; exit 1; else echo "guizhou-gaokao-mcp not enabled, skipping health check"; fi'
 
       - name: Run production HTTPS smoke tests
         run: |
