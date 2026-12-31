@@ -23,8 +23,10 @@
 
 - **远程端点**：`https://gaokao.d-gz.com/mcp`（Streamable HTTP，兼容 `/mcp/`）
 - **在线引导与 Token 申请页**：`https://gaokao.d-gz.com/mcp-guide/`（无需登录即可查看使用方法、提问示例、一键复制配置并提交申请留言与联系邮箱）
-- **后台审批入口**：`https://gaokao.d-gz.com/admin/admissions/mcptokenrequest/`（管理员审阅留言并发放专属 Token）
-- **鉴权方式**：请求头 `Authorization: Bearer <你的 GAOKAO_MCP_TOKEN>`（同时兼容 `X-API-Key: <你的 GAOKAO_MCP_TOKEN>`）
+- **后台审批与发卡入口**：
+  - 审批申请：https://gaokao.d-gz.com/admin/admissions/mcptokenrequest/（选中申请执行「通过并生成专属 Token（页面显示明文）」即可一键签发）
+  - 令牌管理：https://gaokao.d-gz.com/admin/admissions/mcpaccesstoken/（支持手动新增签发、查看调用次数与最后使用时间、批量停用/吊销，**实时热生效无需重启 MCP 服务**）
+- **鉴权方式**：请求头 `Authorization: Bearer <你的Token>`（同时兼容 `X-API-Key: <你的Token>`）；数据库仅存储 SHA-256 哈希，明文仅在签发时展示一次，且该表严格隔离、绝不导出至公开快照。
 
 ### 通用 JSON 配置示例（Cursor / Antigravity / 其他支持 Streamable HTTP 的客户端）
 

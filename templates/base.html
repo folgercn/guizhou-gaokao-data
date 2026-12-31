@@ -57,6 +57,7 @@
             <a href="{% url 'charter_list' %}" class="{% if current == 'charter_list' %}active{% endif %}">招生章程</a>
             <a href="{% url 'crawl_logs' %}" class="{% if current == 'crawl_logs' %}active{% endif %}">采集日志</a>
             <a href="{% url 'admin:admissions_mcptokenrequest_changelist' %}">MCP 申请</a>
+            <a href="{% url 'admin:admissions_mcpaccesstoken_changelist' %}">MCP 令牌</a>
             <a href="{% url 'admin:index' %}">后台维护</a>
           </div>
         </div>
