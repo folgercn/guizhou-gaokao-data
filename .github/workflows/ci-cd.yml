@@ -1,0 +1,206 @@
+name: CI/CD Pipeline
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      force_reload_db:
+        description: "Force reload public site database snapshot (--force)"
+        required: false
+        type: boolean
+        default: false
+      skip_ci:
+        description: "Emergency deploy: skip CI test job"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cd-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ci:
+    name: CI / Test
+    if: github.event_name != 'workflow_dispatch' || !inputs.skip_ci
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Python syntax compilation check
+        run: python -m compileall -q accounts admissions config manage.py
+
+      - name: Run Django checks and migrations check
+        run: |
+          python manage.py check
+          python manage.py makemigrations --check --dry-run
+
+      - name: Run unit tests
+        run: |
+          python manage.py test \
+            accounts.tests \
+            admissions.tests.test_mcp_service \
+            admissions.tests.test_mcp_guide_views \
+            admissions.tests.test_student_home_views \
+            admissions.tests.test_views \
+            admissions.tests.test_admission_result_views \
+            admissions.tests.test_score_segment_views \
+            admissions.tests.test_data_completeness_views \
+            admissions.tests.test_data_todo_views \
+            admissions.tests.test_enrollment_plan_views \
+            admissions.tests.test_charter_fact_views \
+            admissions.tests.test_major_catalog_views \
+            admissions.tests.test_college_verification_views \
+            admissions.tests.test_chsi_charter \
+            admissions.tests.test_ppocr_plan \
+            admissions.tests.test_ppocr_remote \
+            admissions.tests.test_ppocr_review_views \
+            admissions.tests.test_models \
+            admissions.tests.test_services
+
+  deploy:
+    name: Deploy to Production
+    needs: ci
+    if: >-
+      always() && !cancelled() && (
+        (github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.ci.result == 'success') ||
+        (github.event_name == 'workflow_dispatch' && (needs.ci.result == 'success' || inputs.skip_ci))
+      )
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://gaokao.d-gz.com
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Configure SSH client
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_HOST_KEY: ${{ secrets.DEPLOY_HOST_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$DEPLOY_HOST_KEY" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Sync repository to server via rsync
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          rsync -avz --delete \
+            --exclude='.git' \
+            --exclude='.github' \
+            --exclude='.venv' \
+            --exclude='db.sqlite3*' \
+            --exclude='.env' \
+            --exclude='__pycache__' \
+            --exclude='*.py[cod]' \
+            --exclude='tmp' \
+            --exclude='.pytest_cache' \
+            --exclude='staticfiles' \
+            --exclude='media' \
+            --exclude='*.log' \
+            --exclude='data/raw' \
+            --exclude='data/extracted' \
+            --exclude='data/processed' \
+            --exclude='data/backups' \
+            --exclude='data/exports' \
+            --exclude='data/ocr' \
+            --exclude='data/ocr_benchmark' \
+            -e "ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes -o ServerAliveInterval=30" \
+            ./ "${DEPLOY_USER}@${DEPLOY_HOST}:/opt/guizhou-gaokao-data/app/"
+
+      - name: Run server deploy script
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          FORCE_RELOAD_DB: ${{ inputs.force_reload_db && '1' || '0' }}
+        run: |
+          ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes -o ServerAliveInterval=30 \
+            "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            "FORCE_RELOAD_DB=${FORCE_RELOAD_DB} /opt/guizhou-gaokao-data/deploy.sh"
+
+      - name: Check local MCP service health
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes -o ServerAliveInterval=30 \
+            "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            'if systemctl is-enabled --quiet guizhou-gaokao-mcp; then systemctl is-active --quiet guizhou-gaokao-mcp && curl -fsS --retry 5 --retry-delay 2 --retry-all-errors --max-time 10 http://127.0.0.1:8001/healthz; else echo "guizhou-gaokao-mcp not enabled, skipping health check"; fi'
+
+      - name: Run production HTTPS smoke tests
+        run: |
+          set -euo pipefail
+          curl_opts=(--fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors --max-time 15)
+
+          echo "Checking home page..."
+          home_body="$(curl "${curl_opts[@]}" https://gaokao.d-gz.com/)"
+          grep -q "贵州高考志愿通" <<<"$home_body"
+
+          for path in \
+            "/admission-results/" \
+            "/colleges/" \
+            "/mcp-guide/" \
+            "/accounts/login/"; do
+            echo "Checking https://gaokao.d-gz.com${path}..."
+            status_code="$(curl "${curl_opts[@]}" -o /dev/null -w '%{http_code}' "https://gaokao.d-gz.com${path}")"
+            echo "  HTTP ${status_code}"
+            test "$status_code" -eq 200
+          done
+
+          echo "Checking static CSS..."
+          css_status="$(curl "${curl_opts[@]}" -I -o /dev/null -w '%{http_code}' https://gaokao.d-gz.com/static/css/app.css)"
+          echo "  HTTP ${css_status}"
+          test "$css_status" -eq 200
+
+      - name: Write deployment summary
+        env:
+          FORCE_RELOAD_DB: ${{ inputs.force_reload_db && '1' || '0' }}
+          SKIP_CI: ${{ inputs.skip_ci && 'true' || 'false' }}
+        run: |
+          {
+            echo "## Deployment Summary"
+            echo ""
+            echo "- **Commit**: \`${GITHUB_SHA}\`"
+            echo "- **Ref**: \`${GITHUB_REF}\`"
+            echo "- **Event**: \`${GITHUB_EVENT_NAME}\`"
+            echo "- **Force Reload DB**: \`${FORCE_RELOAD_DB}\`"
+            echo "- **Skip CI**: \`${SKIP_CI}\`"
+            echo "- **URL**: https://gaokao.d-gz.com"
+            echo ""
+            echo "### Smoke Tests Passed"
+            echo "- \`/\` (HTTP 200 & HTML content verified)"
+            echo "- \`/admission-results/\` (HTTP 200)"
+            echo "- \`/colleges/\` (HTTP 200)"
+            echo "- \`/mcp-guide/\` (HTTP 200)"
+            echo "- \`/accounts/login/\` (HTTP 200)"
+            echo "- \`/static/css/app.css\` (HTTP 200)"
+          } >> "$GITHUB_STEP_SUMMARY"
