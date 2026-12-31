@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+
+{% block title %}MCP 接入指南与 Token 申请 - 贵州高考志愿资料库{% endblock %}
+
+{% block content %}
+<section class="page-title mcp-hero">
+  <h1>MCP 接入指南与 Token 申请</h1>
+  <p>通过标准 MCP（Model Context Protocol）只读接口，让 Antigravity、Cursor、Claude Desktop、Cherry Studio 等 AI 客户端直接查询贵州省普通类高考（2025–2026）官方核验数据。仅开放公开业务数据，不涉及任何个人账号或志愿表隐私。</p>
+  <div class="mcp-actions">
+    <a class="primary" href="#apply">申请专属 Token ↓</a>
+    <a class="secondary-link" href="#setup">查看接入配置</a>
+  </div>
+</section>
+
+<section class="stats-grid">
+  <div class="stat-card">
+    <strong>{{ stats.admission_results }}</strong>
+    <span>投档录取记录（2025–2026）</span>
+  </div>
+  <div class="stat-card">
+    <strong>{{ stats.score_segments }}</strong>
+    <span>一分一段记录</span>
+  </div>
+  <div class="stat-card">
+    <strong>{{ stats.active_colleges }}</strong>
+    <span>在库高校</span>
+  </div>
+  <div class="stat-card">
+    <strong>{{ stats.enrollment_plans_2026 }}</strong>
+    <span>2026 招生计划条数</span>
+  </div>
+  <div class="stat-card">
+    <strong>{{ stats.charter_facts }}</strong>
+    <span>招生章程避坑条款</span>
+  </div>
+</section>
+
+<section class="card">
+  <h2>接通后可以直接这样问 AI</h2>
+  <p class="muted">无需记复杂筛选条件，直接用自然语言提问，大模型会自动调用对应的只读 MCP 工具并返回官方核验数据：</p>
+  <ul class="mcp-examples">
+    {% for item in examples %}
+      <li>「{{ item }}」</li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section class="card" id="setup">
+  <h2>3 步接入方法</h2>
+  <ol class="mcp-steps">
+    <li><strong>申请 Token：</strong>在下方留言框留下联系邮箱和使用场景，审核通过后专属只读 Token 将通过邮件发放。</li>
+    <li><strong>填入配置：</strong>在支持 Streamable HTTP 的 MCP 客户端中，添加以下配置并把 <span class="mono">&lt;替换为你的真实Token&gt;</span> 换成收到的 Token。</li>
+    <li><strong>开始对话：</strong>刷新客户端 MCP 列表，看到 <strong>8 个只读工具</strong>即接入成功。</li>
+  </ol>
+
+  <dl class="meta-list mcp-meta">
+    <dt>服务地址</dt>
+    <dd class="mono">{{ endpoint_url }}</dd>
+    <dt>传输协议</dt>
+    <dd>Streamable HTTP（兼容 <span class="mono">/mcp</span> 与 <span class="mono">/mcp/</span>）</dd>
+    <dt>鉴权方式</dt>
+    <dd class="mono">Authorization: Bearer &lt;你的Token&gt;（同时兼容 X-API-Key）</dd>
+  </dl>
+
+  <div class="code-header">
+    <strong>通用客户端 JSON 配置示例</strong>
+    <button type="button" class="copy-btn" data-copy-target="mcp-config-json">复制配置</button>
+  </div>
+  <pre id="mcp-config-json" class="mono">{{ config_json }}</pre>
+</section>
+
+<section class="card">
+  <h2>已开放的 8 个只读工具</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>工具名</th>
+          <th>能力</th>
+          <th>说明</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for tool in tools %}
+          <tr>
+            <td class="mono">{{ tool.name }}</td>
+            <td><strong>{{ tool.title }}</strong></td>
+            <td>{{ tool.desc }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card" id="apply">
+  <h2>申请 MCP Token / 留言</h2>
+  <p class="muted">目前为只读限流测试阶段，为防恶意刷取采用人工审核发放。请留下常用邮箱与简要说明：</p>
+
+  {% if submitted %}
+    <div class="alert alert-success" role="status">
+      已收到你的申请与留言！审核完成后，专属只读 Token 将发送至你预留的邮箱，请注意查收。
+    </div>
+  {% endif %}
+
+  {% if form.non_field_errors %}
+    <div class="alert alert-error" role="alert">
+      {% for error in form.non_field_errors %}
+        <div>{{ error }}</div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <form method="post" action="{% url 'mcp_guide' %}#apply" class="mcp-form" novalidate>
+    {% csrf_token %}
+    <div class="hp-field" aria-hidden="true">
+      <label for="{{ form.website.id_for_label }}">请勿填写此项</label>
+      {{ form.website }}
+    </div>
+
+    <div class="form-grid">
+      <div class="form-field">
+        <label for="{{ form.applicant_name.id_for_label }}">称呼 / 姓名 *</label>
+        {{ form.applicant_name }}
+        {% for error in form.applicant_name.errors %}
+          <div class="field-error">{{ error }}</div>
+        {% endfor %}
+      </div>
+
+      <div class="form-field">
+        <label for="{{ form.email.id_for_label }}">联系邮箱 *</label>
+        {{ form.email }}
+        {% for error in form.email.errors %}
+          <div class="field-error">{{ error }}</div>
+        {% endfor %}
+      </div>
+
+      <div class="form-field">
+        <label for="{{ form.client_type.id_for_label }}">使用客户端 *</label>
+        {{ form.client_type }}
+        {% for error in form.client_type.errors %}
+          <div class="field-error">{{ error }}</div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="form-field">
+      <label for="{{ form.purpose.id_for_label }}">使用场景与留言 *</label>
+      {{ form.purpose }}
+      {% for error in form.purpose.errors %}
+        <div class="field-error">{{ error }}</div>
+      {% endfor %}
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="primary">提交申请</button>
+      <span class="muted">隐私说明：你提交的邮箱与留言仅用于审核和发放 Token，绝不在前台公开展示，也不会打包进开源数据集。</span>
+    </div>
+  </form>
+</section>
+
+<script>
+  (function () {
+    document.querySelectorAll(".copy-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var targetId = btn.getAttribute("data-copy-target");
+        var el = targetId ? document.getElementById(targetId) : null;
+        if (!el) return;
+        var text = el.innerText || el.textContent || "";
+        var origText = btn.textContent;
+        function done(ok) {
+          btn.textContent = ok ? "已复制" : "请手动复制";
+          setTimeout(function () { btn.textContent = origText; }, 1800);
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+        } else {
+          try {
+            var ta = document.createElement("textarea");
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            var ok = document.execCommand("copy");
+            document.body.removeChild(ta);
+            done(ok);
+          } catch (e) {
+            done(false);
+          }
+        }
+      });
+    });
+  })();
+</script>
+{% endblock %}

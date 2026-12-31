@@ -49,6 +49,7 @@
 | --- | --- | --- |
 | **直接用 SQL / Python / BI 分析数据** | [`datasets/sql/`](datasets/sql/)（含建表、2025/2026 对比视图、6 个分主题 SQL + 可选 `optional/` 章程避坑压缩包） | **[SQL 数据集说明与查询案例](datasets/sql/README.md)** |
 | **把整套 18 页全功能 Web 网站跑在本地** | [`datasets/site_db/guizhou_gaokao_site_public.sql.gz`](datasets/site_db/guizhou_gaokao_site_public.sql.gz)（25.49 MB，44.27 万条全量脱敏网站业务数据） + Django 5.2 源码 | **[IT 网站架设与运维手册](docs/DEPLOY.md)** |
+| **让大模型（LLM）通过 MCP 直读查询数据** | `admissions/mcp_server.py`（8 个只读工具，Streamable HTTP + Bearer Token 鉴权） + `/mcp-guide/` 申请页 | **[MCP 接入与部署手册](docs/MCP.md)** |
 | **核查文件 SHA-256 与 36 份官方 PDF 链接** | [`datasets/MANIFEST.md`](datasets/MANIFEST.md) | **[全量数据质量核验报告](docs/verification-report.md)** |
 
 ---
@@ -66,6 +67,7 @@
 │   └── site_db/                       # 【整站部署】脱敏全量网站业务库快照 (.sql.gz)
 ├── docs/                              # 技术与核验文档
 │   ├── DEPLOY.md                      # 【IT 专业】30 秒网站架设、数据恢复与采集运维手册
+│   ├── MCP.md                         # 【LLM 接入】只读 MCP 服务（8 个工具）接入与部署手册
 │   ├── verification-report.md         # 2025/2026 全量 4 道硬核复核报告（含第三方 Excel 交叉对账）
 │   ├── data-design.md                 # 核心业务建模说明（院校 -> 专业组 -> 专业 -> 调剂风险）
 │   └── operations.md                  # 数据清洗、质检与后台维护命令参考

@@ -8,6 +8,7 @@ from .view_parts.data_completeness import data_completeness
 from .view_parts.data_todo import data_todo
 from .view_parts.enrollment_plan import enrollment_plan_list
 from .view_parts.major_catalog import major_catalog_list
+from .view_parts.mcp_guide import mcp_guide
 from .view_parts.ppocr_review import ppocr_plan_page_image, ppocr_plan_review
 from .view_parts.score_segment import score_segment_list
 from .view_parts.student_home import student_home
@@ -36,4 +37,5 @@ urlpatterns = [
     path("charters/", views.charter_list, name="charter_list"),
     path("charter-facts/", charter_fact_list, name="charter_fact_list"),
     path("logs/", views.crawl_logs, name="crawl_logs"),
+    path("mcp-guide/", mcp_guide, name="mcp_guide"),
 ]

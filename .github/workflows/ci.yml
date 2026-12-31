@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Django checks and migrations check
+        run: |
+          python manage.py check
+          python manage.py makemigrations --check --dry-run
+
+      - name: Run unit tests
+        run: |
+          python manage.py test \
+            admissions.tests.test_mcp_service \
+            admissions.tests.test_mcp_guide_views \
+            admissions.tests.test_student_home_views \
+            admissions.tests.test_views \
+            admissions.tests.test_admission_result_views \
+            admissions.tests.test_score_segment_views \
+            admissions.tests.test_data_completeness_views \
+            admissions.tests.test_data_todo_views \
+            admissions.tests.test_enrollment_plan_views \
+            admissions.tests.test_charter_fact_views \
+            admissions.tests.test_major_catalog_views \
+            admissions.tests.test_college_verification_views \
+            admissions.tests.test_models \
+            admissions.tests.test_services

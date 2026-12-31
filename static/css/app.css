@@ -1366,3 +1366,168 @@ summary {
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* MCP 接入指南与 Token 申请页样式（避免覆盖新版门户已有 .table-wrap / .badge / .card-panel） */
+.card {
+  background: #ffffff;
+  border: 1px solid #d8dee8;
+  border-radius: 10px;
+  margin-bottom: 18px;
+  padding: 20px 22px;
+}
+
+.card h2 {
+  margin: 0 0 10px;
+}
+
+.mcp-hero {
+  margin-bottom: 18px;
+}
+
+.mcp-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.secondary-link {
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  color: #1f2933;
+  padding: 7px 14px;
+}
+
+.mcp-examples,
+.mcp-steps {
+  line-height: 1.8;
+  margin: 10px 0 0;
+  padding-left: 22px;
+}
+
+.mcp-meta {
+  margin: 16px 0;
+}
+
+.code-header {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  margin: 14px 0 8px;
+}
+
+.copy-btn {
+  background: #eef2f7;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  color: #1f2933;
+  cursor: pointer;
+  font-size: 13px;
+  padding: 5px 12px;
+}
+
+.alert {
+  border-radius: 6px;
+  margin: 12px 0 16px;
+  padding: 12px 14px;
+}
+
+.alert-success {
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+}
+
+.alert-error {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+}
+
+.mcp-form {
+  display: grid;
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.form-grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.form-field label {
+  font-weight: 600;
+}
+
+.form-field input,
+.form-field select,
+.form-field textarea {
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 14px;
+  padding: 9px 10px;
+  width: 100%;
+}
+
+.field-error {
+  color: #b91c1c;
+  font-size: 13px;
+}
+
+.form-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.hp-field {
+  height: 0;
+  left: -9999px;
+  opacity: 0;
+  overflow: hidden;
+  position: absolute;
+  width: 0;
+}
+
+.login-mcp-hint {
+  background: #ffffff;
+  border: 1px solid #d8dee8;
+  border-radius: 8px;
+  margin: 16px auto 0;
+  max-width: 420px;
+  padding: 14px 18px;
+  text-align: center;
+}
+
+.login-mcp-hint p {
+  color: #475569;
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 0;
+}
+
+@media (max-width: 800px) {
+  .card {
+    padding: 16px 14px;
+  }
+
+  .code-header,
+  .form-actions {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .copy-btn {
+    min-height: 38px;
+  }
+}
