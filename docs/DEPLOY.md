@@ -85,3 +85,28 @@ python3 -m venv .venv
 更多数据源清洗与后台巡检命令请参考 [docs/operations.md](operations.md) 与 [docs/data-design.md](data-design.md)。
 
 如需为大模型客户端（Antigravity / Cursor / Claude Desktop 等）提供只读 MCP 直读接口及在线申请页 `/mcp-guide/`，请参考 [docs/MCP.md](MCP.md)。
+
+---
+
+## 五、GitHub Actions 自动 CI/CD 流水线
+
+项目采用一体化自动 CI/CD 工作流 [`.github/workflows/ci-cd.yml`](../.github/workflows/ci-cd.yml)，将测试门禁与生产发布串联，避免“未测先上线”：
+
+- **触发与门禁机制**
+  - **Pull Request（目标 `main`）**：仅运行 `CI / Test`（Python 语法编译检查、Django 系统检查、迁移一致性检查及 19 个稳定测试模块），同一 PR 的新提交自动取消旧运行。
+  - **推送 / 合并到 `main`**：先执行 `CI / Test`；**仅当测试全部通过**后才会串联触发 `Deploy to Production`，测试失败时自动阻断发布。
+  - **手动触发（`workflow_dispatch`）**：提供两个可选参数：
+    - `force_reload_db`（默认 `false`）：强制重载公开网站数据库快照（向部署脚本传递 `FORCE_RELOAD_DB=1`）。
+    - `skip_ci`（默认 `false`）：紧急回滚/发布时跳过 `CI / Test` 直接部署。
+- **部署后自动健康检查与烟雾测试**
+  - 若服务器本机 `guizhou-gaokao-mcp` 服务已启用（`systemctl is-enabled`），强制校验其处于运行状态且 `http://127.0.0.1:8001/healthz` 返回正常。
+  - 对生产 HTTPS 核心入口执行带重试的 HTTP 200 烟雾测试：`/`（含标题内容校验）、`/admission-results/`、`/colleges/`、`/mcp-guide/`、`/accounts/login/` 与 `/static/css/app.css`，并在 GitHub Actions Summary 输出本次部署报告。
+- **所需 GitHub Secrets**
+  - `DEPLOY_HOST`：生产服务器地址
+  - `DEPLOY_USER`：部署用户
+  - `DEPLOY_SSH_KEY`：部署私钥
+  - `DEPLOY_HOST_KEY`：服务器 SSH 公钥指纹（`known_hosts`）
+- **推荐仓库设置**
+  - 开启 `main` 分支保护，将 `CI / Test` 设为 Required Status Check；
+  - 开启 `Allow auto-merge`（自动合并）与 `Automatically delete head branches`（合并后自动清理功能分支）；
+  - 可在 GitHub Environment `production` 中限制 Deployment branches 仅允许 `main`（避免手动触发误发布非主分支代码）。
