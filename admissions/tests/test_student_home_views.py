@@ -1,3 +1,7 @@
+import re
+from pathlib import Path
+
+from django.conf import settings
 from django.test import TestCase
 from django.urls import reverse
 
@@ -175,10 +179,23 @@ class StudentPortalViewTests(TestCase):
             self.assertContains(response, "viewport-fit=cover")
             self.assertContains(response, 'name="format-detection" content="telephone=no"')
             self.assertContains(response, 'class="mobile-tabbar"')
+            self.assertNotContains(response, 'class="nav-right"')
+            for label in (
+                "按分查校",
+                "历年投档",
+                "一分一段",
+                "找大学",
+                "章程避坑",
+                "招生计划",
+                "AI / MCP",
+            ):
+                self.assertContains(response, label)
+            self.assertContains(response, 'class="footer-icon-link"')
             self.assertContains(
                 response,
                 'href="https://github.com/folgercn/guizhou-gaokao-data" target="_blank" rel="noopener noreferrer"',
             )
+            self.assertContains(response, 'aria-label="访问 GitHub 开源仓库"')
             self.assertContains(response, 'href="mailto:folgercn@qq.com"')
             self.assertContains(response, "folgercn@qq.com")
             if url != reverse("home"):
@@ -320,3 +337,19 @@ class StudentPortalViewTests(TestCase):
         self.assertEqual(majors_resp.status_code, 200)
         m_html = majors_resp.content.decode("utf-8")
         self.assertLess(m_html.index("计算机科学与技术"), m_html.index("中职测试专业"))
+
+    def test_mobile_main_nav_wraps_without_horizontal_clipping(self):
+        css = (Path(settings.BASE_DIR) / "static" / "css" / "app.css").read_text(encoding="utf-8")
+        media_match = re.search(
+            r"@media\s*\(max-width:\s*800px\)\s*\{(.*?)\n\}",
+            css,
+            flags=re.DOTALL,
+        )
+        self.assertIsNotNone(media_match)
+        mobile_block = media_match.group(1)
+        nav_match = re.search(r"\.main-nav\s*\{([^}]*)\}", mobile_block, flags=re.DOTALL)
+        self.assertIsNotNone(nav_match)
+        nav_rules = nav_match.group(1)
+        self.assertIn("flex-wrap: wrap;", nav_rules)
+        self.assertNotIn("flex-wrap: nowrap;", nav_rules)
+        self.assertNotIn("overflow-x: auto;", nav_rules)
