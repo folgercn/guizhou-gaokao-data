@@ -70,6 +70,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'config.context_processors.analytics',
             ],
         },
     },
@@ -131,6 +132,12 @@ LOGIN_REDIRECT_URL = 'dashboard'
 LOGOUT_REDIRECT_URL = 'home'
 
 DATA_DIR = BASE_DIR / 'data'
+
+# Analytics (Baidu Tongji)
+BAIDU_TONGJI_SITE_ID = os.getenv("BAIDU_TONGJI_SITE_ID", "").strip()
+# Django 5.2 defaults to 'same-origin', which strips Referer on cross-origin
+# requests to hm.baidu.com/hm.gif and breaks domain verification / attribution.
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
