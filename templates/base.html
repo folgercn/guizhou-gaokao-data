@@ -7,9 +7,39 @@
   <meta name="theme-color" content="#1d4ed8">
   <meta name="format-detection" content="telephone=no">
   <title>{% block title %}贵州高考志愿通 · 普通类志愿查询平台{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=20261231ui">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=20270101disclaimer">
+  {% if request.resolver_match.url_name != 'disclaimer' %}
+    <script>
+      (function () {
+        try {
+          if (window.sessionStorage.getItem("gzgk_disclaimer_accepted_v") === "{{ disclaimer_version|escapejs }}") {
+            document.documentElement.classList.add("disclaimer-accepted");
+          } else {
+            document.documentElement.classList.add("disclaimer-pending");
+          }
+        } catch (err) {
+          document.documentElement.classList.add("disclaimer-pending");
+        }
+      })();
+    </script>
+    <noscript>
+      <style>
+        .disclaimer-overlay { display: none !important; }
+        html.disclaimer-pending,
+        html.disclaimer-pending body,
+        body.disclaimer-modal-open { overflow: auto !important; }
+      </style>
+    </noscript>
+  {% endif %}
 </head>
 <body>
+  {% if request.resolver_match.url_name != 'disclaimer' %}
+    <noscript>
+      <div class="disclaimer-noscript-banner">
+        重要免责声明：本站为非官方开源公开资料检索工具，所有历史数据仅供参考、不作任何录取承诺。正式填报请务必以贵州省招生考试院及目标高校当年最新官方发布为准！
+      </div>
+    </noscript>
+  {% endif %}
   <header class="topbar">
     <div class="topbar-inner">
       <a class="brand" href="{% url 'home' %}">
@@ -82,6 +112,7 @@
       </div>
       <div class="footer-actions">
         <nav class="footer-links" aria-label="页脚导航">
+          <a href="{% url 'disclaimer' %}">免责声明</a>
           <a href="{% url 'mcp_guide' %}">MCP 接入</a>
           <a href="{% url 'major_catalog_list' %}">国家专业目录</a>
           <a href="{% url 'dashboard' %}">管理入口</a>
@@ -124,5 +155,9 @@
       </a>
     {% endwith %}
   </nav>
+  {% if request.resolver_match.url_name != 'disclaimer' %}
+    {% include "admissions/_disclaimer_modal.html" %}
+    <script src="{% static 'js/disclaimer.js' %}?v=20270101disclaimer" defer></script>
+  {% endif %}
 </body>
 </html>
