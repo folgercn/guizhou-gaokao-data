@@ -110,3 +110,17 @@ python3 -m venv .venv
   - 开启 `main` 分支保护，将 `CI / Test` 设为 Required Status Check；
   - 开启 `Allow auto-merge`（自动合并）与 `Automatically delete head branches`（合并后自动清理功能分支）；
   - 可在 GitHub Environment `production` 中限制 Deployment branches 仅允许 `main`（避免手动触发误发布非主分支代码）。
+
+---
+
+## 六、网站流量统计（百度统计）
+
+项目已内置百度统计异步脚本注入，仅在公开页面加载（后台运维路由如 `/ops/`、`/data-todo/` 等会自动排除），前台不展示可见计数器。
+
+1. 前往百度统计（`https://tongji.baidu.com`）添加站点域名（例如 `gaokao.d-gz.com`），获取统计代码 `https://hm.baidu.com/hm.js?<32位ID>` 中的 **32 位站点 ID**。
+2. 在生产服务器 `/opt/guizhou-gaokao-data/.env` 中配置（由 `prod_settings.py` 加载，且不在 CI/CD `rsync` 同步目录内，发布不会覆盖）：
+   ```dotenv
+   BAIDU_TONGJI_SITE_ID=<32位ID>
+   ```
+3. 重启 Web 服务使环境变量生效。留空或未设置时不会加载统计脚本。
+4. 在百度统计后台点击「代码安装检查」确认生效。为保证 `hm.gif` 跨域来源校验与流量归因正常，项目已将 `SECURE_REFERRER_POLICY` 设置为 `strict-origin-when-cross-origin`（保持与现代浏览器默认一致，不向第三方泄露路径与查询参数）。
