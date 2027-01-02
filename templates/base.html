@@ -8,6 +8,18 @@
   <meta name="format-detection" content="telephone=no">
   <title>{% block title %}贵州高考志愿通 · 普通类志愿查询平台{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'css/app.css' %}?v=20270101disclaimer">
+  {% if baidu_tongji_site_id %}
+  <script>
+    var _hmt = _hmt || [];
+    (function() {
+      var hm = document.createElement("script");
+      hm.src = "https://hm.baidu.com/hm.js?{{ baidu_tongji_site_id }}";
+      hm.async = true;
+      var s = document.getElementsByTagName("script")[0];
+      s.parentNode.insertBefore(hm, s);
+    })();
+  </script>
+  {% endif %}
   {% if request.resolver_match.url_name != 'disclaimer' %}
     <script>
       (function () {

@@ -2,7 +2,8 @@ import re
 from pathlib import Path
 
 from django.conf import settings
-from django.test import TestCase
+from django.contrib.auth import get_user_model
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from admissions.models import (
@@ -354,6 +355,46 @@ class StudentPortalViewTests(TestCase):
         self.assertNotIn("flex-wrap: nowrap;", nav_rules)
         self.assertNotIn("overflow-x: auto;", nav_rules)
 
+    @override_settings(BAIDU_TONGJI_SITE_ID="")
+    def test_baidu_tongji_disabled_when_site_id_empty_and_sets_referrer_policy(self):
+        response = self.client.get(reverse("home"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Referrer-Policy"], "strict-origin-when-cross-origin")
+        self.assertNotContains(response, "hm.baidu.com/hm.js")
+
+    @override_settings(BAIDU_TONGJI_SITE_ID="0123456789abcdef0123456789abcdef")
+    def test_baidu_tongji_injected_on_public_pages_only(self):
+        expected_src = "https://hm.baidu.com/hm.js?0123456789abcdef0123456789abcdef"
+        public_urls = [
+            reverse("home"),
+            reverse("admission_result_list"),
+            reverse("college_list"),
+            reverse("mcp_guide"),
+        ]
+        for url in public_urls:
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200, f"Expected 200 for {url}")
+            html = response.content.decode("utf-8")
+            head_match = re.search(r"<head>(.*?)</head>", html, flags=re.DOTALL)
+            self.assertIsNotNone(head_match, f"Missing <head> in {url}")
+            head_html = head_match.group(1)
+            self.assertIn(expected_src, head_html)
+            self.assertIn("hm.async = true;", head_html)
+
+        user = get_user_model().objects.create_user(username="ops-analytics", password="secret")
+        self.client.force_login(user)
+        for url in (reverse("dashboard"), reverse("data_todo")):
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200, f"Expected 200 for {url}")
+            self.assertNotContains(response, "hm.baidu.com/hm.js")
+
+    @override_settings(BAIDU_TONGJI_SITE_ID='";alert(1)//')
+    def test_baidu_tongji_rejects_invalid_site_id(self):
+        response = self.client.get(reverse("home"))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "hm.baidu.com/hm.js")
+        self.assertNotContains(response, "alert(1)")
+
 
 class DisclaimerViewsTest(TestCase):
     def test_disclaimer_page_renders_all_clauses_without_blocking_modal(self):
@@ -453,4 +494,3 @@ class DisclaimerViewsTest(TestCase):
             self.assertNotIn("#b91c1c", block, selector)
             self.assertNotIn("#fef2f2", block, selector)
             self.assertNotIn("#fee2e2", block, selector)
-
