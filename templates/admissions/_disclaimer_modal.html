@@ -1,0 +1,62 @@
+<div
+  class="disclaimer-overlay"
+  id="disclaimerOverlay"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="disclaimerTitle"
+  aria-describedby="disclaimerLead"
+  data-disclaimer-version="{{ disclaimer_version }}"
+>
+  <div class="disclaimer-modal">
+    <div class="disclaimer-header">
+      <div class="disclaimer-header-icon" aria-hidden="true">§</div>
+      <div class="disclaimer-header-text">
+        <h2 id="disclaimerTitle" tabindex="-1">访问前必读 · 免责声明与使用须知</h2>
+        <div class="disclaimer-header-sub">
+          <span class="disclaimer-version-tag">版本 {{ disclaimer_version }}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="disclaimer-body">
+      <div class="disclaimer-lead" id="disclaimerLead">
+        请在使用本站前仔细阅读以下内容，文中<span class="disclaimer-hl-red">红色加粗</span>为重点提示条款。点击「同意并继续访问」即视为您已完全知悉并接受全部条款。
+      </div>
+      {% include "admissions/_disclaimer_items.html" %}
+    </div>
+
+    <div class="disclaimer-footer">
+      <label class="disclaimer-consent-label" id="disclaimerConsentLabel" for="disclaimerConsentCheckbox">
+        <input type="checkbox" id="disclaimerConsentCheckbox">
+        <span class="disclaimer-consent-text">
+          我已仔细阅读并充分理解上述全部条款，知悉本站<strong>非官方系统且不作任何录取保证</strong>，愿自行核验官方原件并<strong>独立承担志愿填报决策责任</strong>。
+        </span>
+      </label>
+      <div class="disclaimer-actions">
+        <button type="button" class="disclaimer-btn-decline" id="disclaimerBtnDecline">不同意并退出</button>
+        <button type="button" class="disclaimer-btn-agree" id="disclaimerBtnAgree" disabled>同意并继续访问</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<section
+  class="disclaimer-exit-screen"
+  id="disclaimerExitScreen"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="disclaimerExitTitle"
+  aria-describedby="disclaimerExitDesc"
+  hidden
+>
+  <div class="disclaimer-exit-card">
+    <div class="disclaimer-exit-icon" aria-hidden="true">!</div>
+    <h2 id="disclaimerExitTitle" tabindex="-1">已中止访问本站查询功能</h2>
+    <p id="disclaimerExitDesc">由于您未同意《免责声明与使用须知》，本站不会向您展示查询数据。如需填报志愿，请直接访问以下国家及省级官方渠道：</p>
+    <div class="disclaimer-exit-links">
+      <a class="disclaimer-exit-link" href="https://zsksy.guizhou.gov.cn/" target="_blank" rel="noopener noreferrer">贵州省招生考试院官网 →</a>
+      <a class="disclaimer-exit-link" href="https://gaokao.chsi.com.cn/" target="_blank" rel="noopener noreferrer">教育部“阳光高考”信息平台 →</a>
+    </div>
+    <button type="button" class="disclaimer-exit-reopen" id="disclaimerBtnBack">返回重新阅读免责声明</button>
+  </div>
+</section>

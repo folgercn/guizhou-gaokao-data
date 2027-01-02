@@ -394,3 +394,103 @@ class StudentPortalViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, "hm.baidu.com/hm.js")
         self.assertNotContains(response, "alert(1)")
+
+
+class DisclaimerViewsTest(TestCase):
+    def test_disclaimer_page_renders_all_clauses_without_blocking_modal(self):
+        from admissions.view_parts.disclaimer import DISCLAIMER_VERSION
+
+        response = self.client.get(reverse("disclaimer"))
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode("utf-8")
+
+        self.assertIn(f"版本 {DISCLAIMER_VERSION}", html)
+        self.assertIn("免责声明与使用须知", html)
+        self.assertNotIn('id="disclaimerOverlay"', html)
+        self.assertNotIn('id="disclaimerExitScreen"', html)
+        self.assertNotIn("每次新打开浏览器均需阅读并同意后方可进入", html)
+        self.assertNotIn("hl-pill", html)
+
+        expected_snippets = [
+            "非官方属性声明",
+            "历史数据局限性",
+            "无咨询指导 · 无录取保证",
+            "强制官方核验义务",
+            "隐私保护提醒",
+            "独立决策与责任豁免",
+            "https://zsksy.guizhou.gov.cn/",
+            "https://gaokao.chsi.com.cn/",
+        ]
+        for snippet in expected_snippets:
+            self.assertIn(snippet, html)
+
+    def test_public_pages_mount_disclaimer_modal_and_footer_link(self):
+        from admissions.view_parts.disclaimer import DISCLAIMER_VERSION
+
+        for url_name in ("home", "admission_result_list", "mcp_guide", "login"):
+            response = self.client.get(reverse(url_name))
+            self.assertEqual(response.status_code, 200, url_name)
+            html = response.content.decode("utf-8")
+            self.assertIn('id="disclaimerOverlay"', html, url_name)
+            self.assertIn(f'data-disclaimer-version="{DISCLAIMER_VERSION}"', html, url_name)
+            self.assertIn('id="disclaimerExitScreen"', html, url_name)
+            self.assertIn('role="dialog"', html, url_name)
+            self.assertIn('aria-labelledby="disclaimerExitTitle"', html, url_name)
+            self.assertIn("disclaimer.js?v=", html, url_name)
+            self.assertIn("app.css?v=", html, url_name)
+            self.assertIn("gzgk_disclaimer_accepted_v", html, url_name)
+            self.assertIn("<noscript>", html, url_name)
+            self.assertIn(f'href="{reverse("disclaimer")}"', html, url_name)
+            self.assertIn("不同意并退出", html, url_name)
+            self.assertIn("同意并继续访问", html, url_name)
+            self.assertNotIn("每次新打开浏览器均需阅读并同意后方可进入", html, url_name)
+            self.assertNotIn("hl-pill", html, url_name)
+
+    def test_disclaimer_version_context_processor_keeps_single_source_of_truth(self):
+        from unittest.mock import patch
+
+        with patch("admissions.context_processors.DISCLAIMER_VERSION", "2099-99"):
+            for url_name in ("home", "disclaimer"):
+                response = self.client.get(reverse(url_name))
+                self.assertEqual(response.status_code, 200, url_name)
+                html = response.content.decode("utf-8")
+                self.assertIn("版本 2099-99", html, url_name)
+                if url_name == "home":
+                    self.assertIn('data-disclaimer-version="2099-99"', html)
+                    self.assertIn('=== "2099\\u002D99"', html)
+
+    def test_disclaimer_assets_visual_constraints_and_behavior(self):
+        js = (Path(settings.BASE_DIR) / "static" / "js" / "disclaimer.js").read_text(encoding="utf-8")
+        css = (Path(settings.BASE_DIR) / "static" / "css" / "app.css").read_text(encoding="utf-8")
+
+        self.assertIn("sessionStorage", js)
+        self.assertIn("gzgk_disclaimer_accepted_v", js)
+        self.assertIn("Escape", js)
+        self.assertIn("Tab", js)
+        self.assertIn("pageshow", js)
+        self.assertIn("preventDefault", js)
+        self.assertIn("inert", js)
+        self.assertIn("aria-hidden", js)
+
+        self.assertIn("html.disclaimer-accepted .disclaimer-overlay", css)
+        self.assertIn("html.disclaimer-pending", css)
+        self.assertIn(".disclaimer-overlay", css)
+        self.assertIn(".disclaimer-exit-screen", css)
+        self.assertIn(".disclaimer-item-num", css)
+        self.assertIn(".disclaimer-hl-red", css)
+        self.assertNotIn("hl-pill", css)
+
+        # 确保弹窗头部、引导语、编号与底部勾选框均未使用红色背景
+        for selector in (
+            r"\.disclaimer-header,\s*\.disclaimer-page-header\s*\{[^}]*\}",
+            r"\.disclaimer-lead\s*\{[^}]*\}",
+            r"\.disclaimer-item-num\s*\{[^}]*\}",
+            r"\.disclaimer-consent-label\s*\{[^}]*\}",
+        ):
+            match = re.search(selector, css, flags=re.DOTALL)
+            self.assertIsNotNone(match, selector)
+            block = match.group(0)
+            self.assertNotIn("#dc2626", block, selector)
+            self.assertNotIn("#b91c1c", block, selector)
+            self.assertNotIn("#fef2f2", block, selector)
+            self.assertNotIn("#fee2e2", block, selector)

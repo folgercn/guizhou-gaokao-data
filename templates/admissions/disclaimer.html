@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}免责声明与使用须知 - 贵州高考志愿通{% endblock %}
+
+{% block content %}
+<section class="disclaimer-page-card">
+  <div class="disclaimer-page-header">
+    <div class="disclaimer-header-icon" aria-hidden="true">§</div>
+    <div class="disclaimer-header-text">
+      <h1>免责声明与使用须知</h1>
+      <div class="disclaimer-header-sub">
+        <span class="disclaimer-version-tag">版本 {{ disclaimer_version }}</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="disclaimer-lead">
+    请在使用本站前仔细阅读以下内容，文中<span class="disclaimer-hl-red">红色加粗</span>为重点提示条款。正式填报志愿前，请务必以当年最新官方发布为准。
+  </div>
+
+  {% include "admissions/_disclaimer_items.html" %}
+
+  <div class="disclaimer-page-official">
+    <h2>官方权威查询渠道</h2>
+    <div class="disclaimer-page-links">
+      <a class="disclaimer-exit-link" href="https://zsksy.guizhou.gov.cn/" target="_blank" rel="noopener noreferrer">贵州省招生考试院官网 →</a>
+      <a class="disclaimer-exit-link" href="https://gaokao.chsi.com.cn/" target="_blank" rel="noopener noreferrer">教育部“阳光高考”信息平台 →</a>
+    </div>
+  </div>
+
+  <div class="disclaimer-page-actions">
+    <a class="disclaimer-page-home-btn" href="{% url 'home' %}">返回首页按分查校</a>
+  </div>
+</section>
+{% endblock %}
